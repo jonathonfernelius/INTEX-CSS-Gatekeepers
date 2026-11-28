@@ -68,12 +68,17 @@ jobs:
           aws elasticbeanstalk update-environment \
             --environment-name "$EB_ENVIRONMENT" --version-label "$version"
           aws elasticbeanstalk wait environment-updated --environment-names "$EB_ENVIRONMENT"
-          read -r deployed_version health hostname < <(
-            aws elasticbeanstalk describe-environments --environment-names "$EB_ENVIRONMENT" \
-              --query 'Environments[0].[VersionLabel,Health,CNAME]' --output text
-          )
-          if [[ "$deployed_version" != "$version" || "$health" != Green ]]; then
-            echo "::error::Expected $version to be healthy. Found version $deployed_version with health $health."
-            exit 1
-          fi
+          for attempt in {1..24}; do
+            environment=$(aws elasticbeanstalk describe-environments --environment-names "$EB_ENVIRONMENT" \
+              --query 'Environments[0].[VersionLabel,Health,CNAME]' --output text)
+            read -r deployed_version health hostname <<< "$environment"
+            if [[ "$deployed_version" == "$version" && "$health" == Green ]]; then
+              break
+            fi
+            if [[ "$attempt" -eq 24 ]]; then
+              echo "::error::Expected $version to be healthy. Found version $deployed_version with health $health."
+              exit 1
+            fi
+            sleep 5
+          done
           curl --fail --silent --show-error --retry 5 --retry-connrefused "http://$hostname/health"
