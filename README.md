@@ -52,6 +52,12 @@ about $0.39 per day or $2.73 per week before credits, plus S3 and any billable
 traffic. These baseline charges continue while the environment is idle. The
 account budget is an alert, and the recipient needs to verify their email.
 
+The initial placeholder is serving. GitHub OIDC and bundle upload succeeded,
+but the Beanstalk version update is blocked because AWS asks for ownership
+control permissions on the shared regional storage bucket. The deployment
+role has no permission to change that bucket. Resolve this before using
+this PR to test deployment on merge.
+
 ## After presentations
 
 1. In Elastic Beanstalk, select the N. Virginia region and terminate only
