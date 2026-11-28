@@ -1,0 +1,79 @@
+name: Validate and deploy
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+      - run: npm ci
+      - name: Smoke-test the placeholder
+        run: |
+          PORT=3100 node server.js &
+          trap 'kill "$!"' EXIT
+          curl --fail --silent --show-error --retry 5 --retry-connrefused http://localhost:3100/health
+          curl --fail --silent --show-error http://localhost:3100/ | grep -F 'INTEX — Deployment Successful.'
+
+  deploy:
+    needs: validate
+    if: >-
+      github.ref == 'refs/heads/main' && github.event_name != 'pull_request' &&
+      vars.AWS_REGION != '' && vars.AWS_DEPLOY_ROLE_ARN != '' &&
+      vars.EB_APPLICATION != '' && vars.EB_ENVIRONMENT != '' &&
+      vars.EB_ARTIFACT_BUCKET != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    concurrency:
+      group: intex-elastic-beanstalk
+      cancel-in-progress: false
+    permissions:
+      contents: read
+      id-token: write
+    env:
+      EB_APPLICATION: ${{ vars.EB_APPLICATION }}
+      EB_ENVIRONMENT: ${{ vars.EB_ENVIRONMENT }}
+      EB_ARTIFACT_BUCKET: ${{ vars.EB_ARTIFACT_BUCKET }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: aws-actions/configure-aws-credentials@v5
+        with:
+          aws-region: ${{ vars.AWS_REGION }}
+          role-to-assume: ${{ vars.AWS_DEPLOY_ROLE_ARN }}
+          mask-aws-account-id: true
+      - name: Deploy the application bundle
+        run: |
+          version="intex-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
+          key="intex/${version}.zip"
+          git archive --format=zip HEAD --output="$RUNNER_TEMP/app.zip" -- package.json package-lock.json server.js
+          aws s3 cp "$RUNNER_TEMP/app.zip" "s3://$EB_ARTIFACT_BUCKET/$key" --only-show-errors
+          aws elasticbeanstalk create-application-version \
+            --application-name "$EB_APPLICATION" --version-label "$version" \
+            --source-bundle "S3Bucket=$EB_ARTIFACT_BUCKET,S3Key=$key"
+          aws elasticbeanstalk update-environment \
+            --environment-name "$EB_ENVIRONMENT" --version-label "$version"
+          aws elasticbeanstalk wait environment-updated --environment-names "$EB_ENVIRONMENT"
+          read -r deployed_version health hostname < <(
+            aws elasticbeanstalk describe-environments --environment-names "$EB_ENVIRONMENT" \
+              --query 'Environments[0].[VersionLabel,Health,CNAME]' --output text
+          )
+          if [[ "$deployed_version" != "$version" || "$health" != Green ]]; then
+            echo "::error::Expected $version to be healthy. Found version $deployed_version with health $health."
+            exit 1
+          fi
+          curl --fail --silent --show-error --retry 5 --retry-connrefused "http://$hostname/health"
