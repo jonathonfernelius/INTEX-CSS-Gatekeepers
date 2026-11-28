@@ -38,10 +38,10 @@ deployment fails, check the Actions run and the Elastic Beanstalk Events page.
 
 ## AWS environment
 
-[Live placeholder](http://intex-dev.eba-g27j5zpr.us-east-1.elasticbeanstalk.com/) · [Health check](http://intex-dev.eba-g27j5zpr.us-east-1.elasticbeanstalk.com/health)
+[Live placeholder](http://intex-dev.eba-xrzciqvj.us-east-2.elasticbeanstalk.com/) · [Health check](http://intex-dev.eba-xrzciqvj.us-east-2.elasticbeanstalk.com/health)
 
 INTEX uses the `intex` application and the single-instance `intex-dev`
-environment in `us-east-1`, with Node.js 24 on Amazon Linux 2023. The
+environment in Ohio (`us-east-2`), with Node.js 24 on Amazon Linux 2023. The
 default VPC hosts one `t3.micro`, an 8 GB `gp3` root volume, and a public IPv4
 address. S3 stores deployment bundles privately. GitHub Actions assumes the
 `intex-github-deploy` role through OIDC from `main`. The application uses
@@ -52,15 +52,13 @@ about $0.39 per day or $2.73 per week before credits, plus S3 and any billable
 traffic. These baseline charges continue while the environment is idle. The
 account budget is an alert, and the recipient needs to verify their email.
 
-The initial placeholder is serving. GitHub OIDC and bundle upload succeeded,
-but the Beanstalk version update is blocked because AWS asks for ownership
-control permissions on the shared regional storage bucket. The deployment
-role has no permission to change that bucket. Resolve this before using
-this PR to test deployment on merge.
+Ohio was chosen to isolate the regional Elastic Beanstalk storage bucket
+from the existing Virginia class resources. Review the GitHub deployment
+role before hosting unrelated Beanstalk projects in Ohio in this AWS account.
 
 ## After presentations
 
-1. In Elastic Beanstalk, select the N. Virginia region and terminate only
+1. In Elastic Beanstalk, select the Ohio region and terminate only
    `intex-dev`. Wait for termination, then check that its EC2 instance, root
    volume, and public IPv4 allocation are gone.
 2. For permanent cleanup, remove the `intex` application and its versions.
