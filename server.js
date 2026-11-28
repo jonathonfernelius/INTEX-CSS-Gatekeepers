@@ -16,13 +16,13 @@ createServer((request, response) => {
 <html lang="en">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>INTEX</title>
+<title>Our INTEX Project</title>
 <style>
   body { margin: 0; min-height: 100vh; display: grid; place-items: center;
     font: 1rem system-ui, sans-serif; background: #edf3fb; color: #182b45; }
   main { padding: 2rem; text-align: center; }
 </style>
-<main><h1>INTEX — Deployment Successful.</h1></main>
+<main><h1>Our INTEX Project</h1></main>
 </html>`);
     return;
   }
