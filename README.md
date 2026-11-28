@@ -35,3 +35,49 @@ GitHub OIDC. Then set these GitHub Actions repository variables.
 Until these are set, the workflow runs validation only. Once deployed, open the
 environment URL in Elastic Beanstalk and check its `/health` endpoint. If a
 deployment fails, check the Actions run and the Elastic Beanstalk Events page.
+
+## AWS environment
+
+[Live placeholder](http://intex-dev.eba-xrzciqvj.us-east-2.elasticbeanstalk.com/) · [Health check](http://intex-dev.eba-xrzciqvj.us-east-2.elasticbeanstalk.com/health)
+
+INTEX uses the `intex` application and the single-instance `intex-dev`
+environment in Ohio (`us-east-2`), with Node.js 24 on Amazon Linux 2023. The
+default VPC hosts one `t3.micro`, an 8 GB `gp3` root volume, and a public IPv4
+address. S3 stores deployment bundles privately. GitHub Actions assumes the
+`intex-github-deploy` role through OIDC from `main`. The application uses
+`PORT`, which Elastic Beanstalk sets.
+
+At published on-demand rates, the instance, volume, and public IPv4 total
+about $0.39 per day or $2.73 per week before credits, plus S3 and any billable
+traffic. These baseline charges continue while the environment is idle. The
+account budget is an alert, and the recipient needs to verify their email.
+
+Ohio was chosen to isolate the regional Elastic Beanstalk storage bucket
+from the existing Virginia class resources. Review the GitHub deployment
+role before hosting unrelated Beanstalk projects in Ohio in this AWS account.
+
+## After presentations
+
+1. In Elastic Beanstalk, select the Ohio region and terminate only
+   `intex-dev`. Wait for termination, then check that its EC2 instance, root
+   volume, and public IPv4 allocation are gone.
+2. For permanent cleanup, remove the `intex` application and its versions.
+   Empty and delete only the private S3 bucket named by `EB_ARTIFACT_BUCKET`.
+   Leave any shared Elastic Beanstalk bucket alone.
+3. Remove the INTEX Actions repository variables and the dedicated IAM roles
+   `intex-github-deploy`, `intex-eb-service`, and `intex-eb-instance`.
+   Remove the matching instance profile first. Keep the account-wide GitHub
+   OIDC provider if another role uses it.
+4. Leave CougarCalc resources alone. Check AWS Billing after charges refresh
+   to verify that INTEX baseline usage has stopped.
+
+## When project requirements arrive
+
+Replace the placeholder and adjust the source bundle in the workflow to
+include all tracked runtime files the app needs. Update the smoke test for
+the real application and preserve the health endpoint. If PostgreSQL is
+required, plan a private RDS deployment and limit database access to the
+application security group. Store credentials in Secrets Manager and grant
+the runtime role access to just that secret. Keep schema migrations,
+dataset imports, authentication, and production configuration for the
+requirements-driven implementation.
