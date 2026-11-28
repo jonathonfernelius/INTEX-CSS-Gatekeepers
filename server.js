@@ -19,7 +19,7 @@ createServer((request, response) => {
 <title>INTEX</title>
 <style>
   body { margin: 0; min-height: 100vh; display: grid; place-items: center;
-    font: 1rem system-ui, sans-serif; background: #f3f6fa; color: #182b45; }
+    font: 1rem system-ui, sans-serif; background: #edf3fb; color: #182b45; }
   main { padding: 2rem; text-align: center; }
 </style>
 <main><h1>INTEX — Deployment Successful.</h1></main>
