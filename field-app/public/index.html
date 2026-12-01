@@ -1,0 +1,351 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>SR&amp;C Field</title>
+  <meta name="theme-color" content="#14304f">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png">
+  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+  <link rel="stylesheet" href="app.css">
+  <script src="install.js" defer></script>
+  <script src="outbox.js" defer></script>
+  <script src="app.js" defer></script>
+</head>
+<body>
+
+  <!-- ===== Log in =====
+       Stand-in until real staff login (with MFA) exists. Real login will need
+       signal once, then stay signed in on the phone for weeks so it works
+       offline in the field. -->
+  <section id="view-profile" class="view login-view" hidden>
+    <div class="login-top">
+      <img class="login-mark" src="icons/field-lockup-white.svg" alt="SR&amp;C Field" width="190" height="70">
+    </div>
+    <div class="login-card">
+      <h2>Log in</h2>
+      <p class="hint">Use the email and password the SR&amp;C office gave you.</p>
+      <p class="notice" id="login-offline" hidden>You're offline. Logging in needs Wi-Fi or signal once. After that, the app works without signal.</p>
+      <form id="profile-form" class="stack" novalidate>
+        <label class="field">Email
+          <input name="email" type="email" autocomplete="username" inputmode="email" autocapitalize="none" spellcheck="false" maxlength="200">
+        </label>
+        <label class="field">Password
+          <span class="password-wrap">
+            <input name="password" type="password" autocomplete="current-password" maxlength="200">
+            <button type="button" class="eye" id="login-eye" aria-label="Show password" aria-pressed="false">
+              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>
+            </button>
+          </span>
+        </label>
+        <p class="error" data-error role="alert" hidden></p>
+        <button class="btn primary huge" type="submit" id="login-btn">Log in</button>
+      </form>
+      <p class="hint center login-help">Forgot your password or need an account? Ask the SR&amp;C office.</p>
+    </div>
+  </section>
+
+  <!-- ===== Home ===== -->
+  <section id="view-home" class="view" hidden>
+    <header class="topbar">
+      <h1><img class="lockup" src="icons/field-lockup-white.svg" alt="SR&amp;C Field" width="120" height="44"></h1>
+      <div class="topbar-right">
+        <span class="net" id="net" role="status"></span>
+        <a class="avatar" id="account" href="#settings" aria-label="Settings and log out"></a>
+      </div>
+    </header>
+    <div class="body stack-lg">
+      <div class="greeting">
+        <span id="hello"></span>
+        <h2>My reports</h2>
+      </div>
+      <!-- Shown in Chrome when the app isn't installed yet -->
+      <div class="install-card" id="install-card" hidden>
+        <img src="icons/icon-192.png" alt="" width="48" height="48">
+        <div>
+          <strong>Install the app</strong>
+          <span>Opens from your home screen and works offline.</span>
+        </div>
+        <button type="button" class="btn primary" id="install-app">Install</button>
+        <button type="button" class="dismiss" id="install-dismiss" aria-label="Not now">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
+        </button>
+      </div>
+
+      <div class="banner" id="banner" hidden>
+        <span class="banner-icon" id="banner-icon" aria-hidden="true"></span>
+        <div>
+          <strong id="banner-title"></strong>
+          <span id="banner-text"></span>
+        </div>
+      </div>
+
+      <div class="start-buttons">
+        <button type="button" class="btn primary tile" id="new-report">
+          <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+          New report
+        </button>
+        <button type="button" class="btn outline tile" id="quick-photo-btn">
+          <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M3 8a2 2 0 0 1 2-2h2l2-2h6l2 2h2a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><circle cx="12" cy="13" r="4"/></svg>
+          Quick photo
+        </button>
+        <input type="file" accept="image/*" capture="environment" id="quick-photo" class="visually-hidden" tabindex="-1" aria-hidden="true">
+      </div>
+      <p class="hint center">At a site? Take <strong>Quick photos</strong> now and add the details later.</p>
+
+      <section id="unfinished" hidden>
+        <h2 class="group-title">Unfinished</h2>
+        <ul class="reports" id="drafts"></ul>
+      </section>
+
+      <div id="groups"></div>
+      <p class="empty" id="empty" hidden>No reports yet. Tap <strong>New report</strong> to start your first one.</p>
+
+      <button type="button" class="link" id="send-now" hidden>Send now</button>
+
+      <a class="see-all" href="#history" id="see-all" hidden>
+        <span>
+          <strong>See all sent reports</strong>
+          <span id="see-all-count"></span>
+        </span>
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg>
+      </a>
+    </div>
+  </section>
+
+  <!-- ===== Sent reports ===== -->
+  <section id="view-history" class="view" hidden>
+    <header class="stepbar">
+      <div class="stepbar-row">
+        <a class="link back-link" href="#home">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>
+          Home
+        </a>
+      </div>
+    </header>
+    <div class="body stack-lg">
+      <h2>Sent reports</h2>
+      <div id="history-groups"></div>
+      <p class="empty" id="history-empty" hidden>Nothing sent yet.</p>
+      <p class="hint center">Reports you sent in the last 30 days are kept on this phone, so you can see them without signal.</p>
+    </div>
+  </section>
+
+  <!-- ===== Report steps (1-5) share one header and footer ===== -->
+  <section id="view-step" class="view" hidden>
+    <header class="stepbar">
+      <div class="stepbar-row">
+        <button type="button" class="link back-link" id="step-cancel">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>
+          Home
+        </button>
+        <span class="step-count" id="step-count"></span>
+      </div>
+      <div class="activity-tag" id="activity-tag" hidden></div>
+      <div class="progress" aria-hidden="true"><span></span><span></span><span></span><span></span><span></span></div>
+    </header>
+
+    <div class="body step-body">
+
+      <!-- Step 1: what -->
+      <div class="step" data-step="1" hidden>
+        <h2>What did you do today?</h2>
+        <div class="stack" id="activities"></div>
+        <p class="hint">Tap one to continue.</p>
+      </div>
+
+      <!-- Step 2: where and when -->
+      <div class="step" data-step="2" hidden>
+        <h2>Where and when?</h2>
+        <div class="group">
+          <p class="q" id="q-when">When did you go?</p>
+          <div class="chips" role="group" aria-labelledby="q-when">
+            <button type="button" class="chip" data-when="today">Today</button>
+            <button type="button" class="chip" data-when="yesterday">Yesterday</button>
+            <button type="button" class="chip" data-when="other">Other day</button>
+          </div>
+          <label class="field" id="other-date" hidden>Pick the day <input type="date" id="date-input"></label>
+        </div>
+        <div class="group">
+          <p class="q" id="q-where">Where were you?</p>
+          <p class="hint" id="recent-hint" hidden>Your recent places</p>
+          <div class="chips" id="recent-places" role="group" aria-labelledby="q-where"></div>
+          <button type="button" class="chip wide dashed" id="somewhere-else">
+            Somewhere else…
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg>
+          </button>
+          <div class="stack" id="new-place" hidden>
+            <label class="field">Province
+              <select id="province-input"><option value="">Choose…</option></select>
+            </label>
+            <label class="field">Town or village <input id="city-input" maxlength="100" autocomplete="off"></label>
+          </div>
+        </div>
+      </div>
+
+      <!-- Step 3: how many -->
+      <div class="step" data-step="3" hidden>
+        <h2>How many?</h2>
+        <p class="hint">Skip any you didn't count. Tap a number to type it.</p>
+        <div class="stack" id="counters"></div>
+      </div>
+
+      <!-- Step 4: photos and note -->
+      <div class="step" data-step="4" hidden>
+        <h2>Add photos</h2>
+        <div class="photo-buttons">
+          <label class="btn primary tall">
+            <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M3 8a2 2 0 0 1 2-2h2l2-2h6l2 2h2a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><circle cx="12" cy="13" r="4"/></svg>
+            Take photo
+            <input type="file" accept="image/*" capture="environment" id="camera" class="visually-hidden">
+          </label>
+          <label class="btn outline tall">
+            <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="2"/><path d="M21 16l-5-5-9 9"/></svg>
+            From gallery
+            <input type="file" accept="image/*" multiple id="gallery" class="visually-hidden">
+          </label>
+        </div>
+        <ul class="thumbs" id="thumbs"></ul>
+        <p class="notice">No children's faces unless a parent has said yes.</p>
+        <label class="field">What happened?
+          <span class="hint">Optional. A sentence or two for donors.</span>
+          <textarea id="note-input" rows="3" maxlength="2000" placeholder="e.g. Fixed the tap at the school station. Families can fill water again."></textarea>
+        </label>
+      </div>
+
+      <!-- Step 5: review -->
+      <div class="step" data-step="5" hidden>
+        <h2>Does this look right?</h2>
+        <div class="review" id="review"></div>
+        <p class="notice blue">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l8 4v5c0 5-3.5 8-8 9-4.5-1-8-4-8-9V7z"/></svg>
+          No signal? That's fine. It saves on your phone and sends by itself later.
+        </p>
+      </div>
+
+      <p class="error" id="step-error" role="alert" hidden></p>
+    </div>
+
+    <footer class="stepfoot" id="step-foot">
+      <button type="button" class="btn outline" id="step-back">Back</button>
+      <button type="button" class="btn primary grow" id="step-next">
+        <span id="step-next-label">Next</span>
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg>
+      </button>
+      <button type="button" class="btn save grow" id="step-save" hidden>
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12l5 5 9-10"/></svg>
+        Save report
+      </button>
+    </footer>
+  </section>
+
+  <!-- ===== One sent report ===== -->
+  <section id="view-sent" class="view" hidden>
+    <header class="stepbar">
+      <div class="stepbar-row">
+        <a class="link back-link" href="#history">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>
+          Sent reports
+        </a>
+      </div>
+    </header>
+    <div class="body stack-lg">
+      <div class="greeting">
+        <span id="sent-when"></span>
+        <h2 id="sent-title"></h2>
+      </div>
+      <div class="review" id="sent-details"></div>
+      <section class="stack">
+        <h2 class="group-title" id="sent-photos-title">Photos</h2>
+        <div id="sent-photos-note"></div>
+        <ul class="thumbs" id="sent-photos"></ul>
+      </section>
+    </div>
+  </section>
+
+  <!-- ===== Settings ===== -->
+  <section id="view-settings" class="view" hidden>
+    <header class="stepbar">
+      <div class="stepbar-row">
+        <a class="link back-link" href="#home">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>
+          Home
+        </a>
+      </div>
+    </header>
+    <div class="body stack-lg">
+      <h2>Settings</h2>
+
+      <section class="stack">
+        <h2 class="group-title">Your profile</h2>
+        <div class="review" id="settings-profile"></div>
+        <p class="hint">Your name, email and role come from your SR&amp;C account. Ask the office to change them.</p>
+      </section>
+
+      <section class="stack">
+        <h2 class="group-title">Security</h2>
+        <a class="see-all" href="#password" id="password-link">
+          <span>
+            <strong>Change password</strong>
+            <span id="password-hint">Needs Wi-Fi or signal</span>
+          </span>
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg>
+        </a>
+      </section>
+
+      <button type="button" class="btn outline danger-outline" id="log-out">Log out</button>
+    </div>
+  </section>
+
+  <!-- ===== Change password (online only) ===== -->
+  <section id="view-password" class="view" hidden>
+    <header class="stepbar">
+      <div class="stepbar-row">
+        <a class="link back-link" href="#settings">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>
+          Settings
+        </a>
+      </div>
+    </header>
+    <div class="body stack-lg">
+      <h2>Change password</h2>
+      <p class="notice" id="password-offline" hidden>You're offline. Changing your password needs Wi-Fi or signal, so the office's system can check it.</p>
+      <form id="password-form" class="stack" novalidate>
+        <label class="field">Current password <input type="password" name="current" autocomplete="current-password"></label>
+        <label class="field">New password
+          <span class="hint">At least 12 characters. A short sentence is easy to remember.</span>
+          <input type="password" name="next" autocomplete="new-password">
+        </label>
+        <label class="field">Type the new password again <input type="password" name="again" autocomplete="new-password"></label>
+        <label class="check"><input type="checkbox" id="show-passwords"> Show passwords</label>
+        <p class="error" data-error role="alert" hidden></p>
+        <p class="notice ok-notice" id="password-result" role="status" hidden></p>
+        <button class="btn primary" type="submit">Change password</button>
+      </form>
+    </div>
+  </section>
+
+  <!-- Bottom sheet for quick questions (photo saved, same site?, account) -->
+  <div class="sheet-backdrop" id="sheet-backdrop" hidden>
+    <div class="sheet" id="sheet" role="dialog" aria-modal="true" aria-labelledby="sheet-title">
+      <span class="sheet-handle" aria-hidden="true"></span>
+      <div class="sheet-head">
+        <h2 id="sheet-title"></h2>
+        <button type="button" class="sheet-close" id="sheet-close" aria-label="Close">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
+        </button>
+      </div>
+      <p class="hint" id="sheet-text"></p>
+      <div class="sheet-actions" id="sheet-actions"></div>
+    </div>
+  </div>
+
+  <div class="toast" id="toast" role="status" hidden>
+    <span id="toast-text"></span>
+    <button type="button" class="toast-close" aria-label="Close message">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
+    </button>
+  </div>
+</body>
+</html>

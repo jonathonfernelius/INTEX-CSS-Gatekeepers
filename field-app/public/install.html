@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Get SR&amp;C Field</title>
+  <meta name="description" content="Install SR&amp;C Field.">
+  <meta name="theme-color" content="#14304f">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png">
+  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+  <link rel="stylesheet" href="app.css">
+  <script src="install.js" defer></script>
+  <script src="install-page.js" defer></script>
+</head>
+<body>
+  <main class="view install-page">
+    <header class="topbar"><h1><img class="lockup" src="icons/field-lockup-white.svg" alt="SR&amp;C Field" width="120" height="44"></h1></header>
+
+    <div class="body stack-lg">
+      <div class="install-hero">
+        <img src="icons/icon-192.png" alt="" width="80" height="80">
+        <h2>SR&amp;C Field</h2>
+        <p class="hint center">The SR&amp;C staff app for recording site visits and photos, even without signal.</p>
+      </div>
+
+      <div id="state-ready" class="stack">
+        <button type="button" class="btn primary huge" id="install-btn">
+          <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg>
+          Install
+        </button>
+      </div>
+
+      <div id="state-installed" class="stack" hidden>
+        <p class="notice ok-notice">SR&amp;C Field is installed on this phone.</p>
+        <a class="btn primary huge" href="./">Open the app</a>
+      </div>
+
+      <details class="help" id="help">
+        <summary>Need help installing?</summary>
+        <ol class="steps" id="manual-steps"></ol>
+        <button type="button" class="btn outline" id="copy-for-chrome" hidden>Copy link</button>
+      </details>
+    </div>
+  </main>
+
+  <div class="toast" id="toast" role="status" hidden>
+    <span id="toast-text"></span>
+    <button type="button" class="toast-close" aria-label="Close message">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
+    </button>
+  </div>
+</body>
+</html>
