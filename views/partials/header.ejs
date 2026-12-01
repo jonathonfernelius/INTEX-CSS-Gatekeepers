@@ -4,10 +4,15 @@
       <img class="logo logo-light" src="/img/logo-horizontal-white.svg" alt="" width="190" height="60">
       <img class="logo logo-dark" src="/img/logo-horizontal-navy.svg" alt="" width="190" height="60">
     </a>
-    <nav class="site-nav" aria-label="<%= isHome ? 'Page sections' : 'Main' %>">
-      <a href="<%= isHome ? '' : '/' %>#work">Our work</a>
-      <a href="<%= isHome ? '' : '/' %>#story">Our story</a>
-      <a class="nav-cta" href="<%= isHome ? '' : '/' %>#involved">Get involved</a>
+    <button class="menu-toggle" type="button" aria-expanded="false" aria-controls="primary-nav" data-menu-toggle>
+      <span class="menu-toggle-label">Menu</span>
+      <span class="menu-icon" aria-hidden="true"><span></span><span></span></span>
+    </button>
+    <nav class="site-nav" id="primary-nav" aria-label="Main navigation" data-site-nav>
+      <a href="/"<%= currentPage === 'home' ? ' aria-current="page"' : '' %>>Home</a>
+      <a href="/about"<%= currentPage === 'about' ? ' aria-current="page"' : '' %>>About us</a>
+      <a href="/our-work"<%= currentPage === 'work' ? ' aria-current="page"' : '' %>>Our work</a>
+      <a class="nav-cta" href="/get-involved"<%= currentPage === 'get-involved' ? ' aria-current="page"' : '' %>>Get involved</a>
     </nav>
   </div>
   <div class="scroll-progress" aria-hidden="true"><span data-progress></span></div>

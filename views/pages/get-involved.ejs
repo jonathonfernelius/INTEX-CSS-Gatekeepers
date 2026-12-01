@@ -1,0 +1,50 @@
+<%- include('../partials/head') %>
+
+<section class="page-hero involved-hero" aria-labelledby="page-heading">
+  <div class="wrap page-hero-inner">
+    <p class="eyebrow">Get involved</p>
+    <h1 id="page-heading">Bring what you can. Start a conversation.</h1>
+    <p class="page-deck">There are different ways to support Solomon Rise &amp; Care’s work with families and communities.</p>
+  </div>
+</section>
+
+<section class="involvement-section section-pad" aria-labelledby="paths-heading">
+  <div class="wrap">
+    <p class="eyebrow">Choose a path</p>
+    <h2 class="section-title" id="paths-heading">How would you like to help?</h2>
+    <div class="involvement-grid">
+      <% involvementPaths.forEach((path, index) => { %>
+        <article class="involvement-card">
+          <span class="number-label"><%= String(index + 1).padStart(2, '0') %></span>
+          <h3><%= path.title %></h3>
+          <p><%= path.text %></p>
+          <a class="card-link" href="/inquiry?type=<%= encodeURIComponent(path.type) %>"><%= path.action %> <span aria-hidden="true">&rarr;</span></a>
+        </article>
+      <% }) %>
+    </div>
+  </div>
+</section>
+
+<section class="in-kind-section section-pad" aria-labelledby="in-kind-heading">
+  <div class="wrap in-kind-inner">
+    <div>
+      <p class="eyebrow">Skills, goods, and time</p>
+      <h2 class="section-title" id="in-kind-heading">Support can take more than one form.</h2>
+    </div>
+    <ul class="support-list">
+      <li>Funding for programs or community-led projects</li>
+      <li>Mentoring and professional expertise</li>
+      <li>Student research and practical project support</li>
+      <li>Equipment and other in-kind contributions</li>
+    </ul>
+  </div>
+</section>
+
+<section class="page-cta section-pad" aria-labelledby="involved-cta-heading">
+  <div class="wrap page-cta-inner">
+    <div><p class="eyebrow eyebrow-light">A simple next step</p><h2 class="section-title" id="involved-cta-heading">Tell us what you have in mind.</h2></div>
+    <a class="btn btn-sun" href="/inquiry">Open the demo inquiry form</a>
+  </div>
+</section>
+
+<%- include('../partials/footer') %>

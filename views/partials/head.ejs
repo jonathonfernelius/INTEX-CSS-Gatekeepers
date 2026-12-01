@@ -4,14 +4,8 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title><%= typeof title !== 'undefined' && title ? title + ' | Solomon Rise & Care' : 'Solomon Rise & Care' %></title>
-  <meta name="description" content="Solomon Rise & Care uplifts families in the Solomon Islands through education, clean water and shelter, and job creation.">
+  <meta name="description" content="Solomon Rise & Care uplifts families in the Solomon Islands through education, clean water and shelter, and locally led work.">
   <meta name="theme-color" content="#14304F">
-  <%#
-    Runs before the first paint: swap no-js for js so animated elements
-    start hidden only when the script will reveal them, and decide whether
-    to play the logo intro: home page only, once per browser session, only
-    from the top of the page, and never for people who ask for reduced motion.
-  %>
   <script>
     (function (root) {
       root.classList.replace('no-js', 'js');
@@ -26,20 +20,16 @@
       } catch (e) {}
     })(document.documentElement);
   </script>
-  <%#
-    Type: Newsreader (an editorial serif with optical sizes) for headings and
-    Public Sans (a plain, highly legible sans) for text. Only the weights in
-    use are requested, and display=swap shows system text immediately on
-    slow connections.
-  %>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;1,6..72,400&family=Public+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;1,6..72,400&family=Public+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="<%= asset('/css/site.css') %>">
+  <link rel="stylesheet" href="<%= asset('/css/pages.css') %>">
   <link rel="icon" type="image/png" sizes="32x32" href="/img/favicon-32.png">
   <link rel="icon" type="image/png" sizes="192x192" href="/img/favicon-192.png">
   <link rel="apple-touch-icon" href="/img/apple-touch-icon.png">
   <script src="<%= asset('/js/site.js') %>" defer></script>
+  <script src="<%= asset('/js/pages.js') %>" defer></script>
 </head>
 <body>
 <a class="skip-link" href="#main">Skip to main content</a>

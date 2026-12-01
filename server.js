@@ -1,9 +1,7 @@
-// Solomon Rise & Care — web server.
+// Solomon Rise & Care public website.
 //
-// Decision: Express with server-rendered EJS. The page arrives as finished
-// HTML, so it is readable on a slow 3G connection before any JavaScript runs;
-// the animations in public/js/site.js are an enhancement on top. The team can
-// add the database, login and admin site to this same app later.
+// Pages are rendered with EJS so their main content arrives as HTML, which
+// keeps the site usable on slow connections and without JavaScript.
 
 const fs = require('node:fs');
 const path = require('node:path');
@@ -11,22 +9,20 @@ const express = require('express');
 const compression = require('compression');
 
 const content = require('./data/site-content');
+const publicPages = require('./data/public-pages');
 
 const app = express();
 const port = Number(process.env.PORT ?? 3000);
+const inquiryTypes = ['donor', 'funder', 'university', 'business', 'volunteer', 'other'];
 
 app.set('view engine', 'ejs');
 app.set('views', path.join(__dirname, 'views'));
 app.disable('x-powered-by');
-// Behind the Elastic Beanstalk load balancer, trust its forwarded headers.
 app.set('trust proxy', 1);
 
-// gzip shrinks HTML, CSS and the SVG logos by roughly two thirds, which
-// matters on costly mobile data in the Solomon Islands.
 app.use(compression());
+app.use(express.urlencoded({ extended: false, limit: '16kb' }));
 
-// Basic security headers. A stricter Content-Security-Policy can follow once
-// third-party scripts (map, analytics) are decided.
 app.use((req, res, next) => {
   res.set({
     'X-Content-Type-Options': 'nosniff',
@@ -36,14 +32,9 @@ app.use((req, res, next) => {
   next();
 });
 
-// Static files are cached for a week so repeat visits cost almost no data.
 app.use(express.static(path.join(__dirname, 'public'), { maxAge: '7d' }));
-// The map library (MapLibre) is served from the installed package.
 app.use('/vendor/maplibre', express.static(path.join(__dirname, 'node_modules', 'maplibre-gl', 'dist'), { maxAge: '7d' }));
 
-// asset('/css/site.css') -> '/css/site.css?v=<last change time>'. The link
-// changes whenever the file does, so browsers that cached an older copy for
-// a week still fetch the new one straight away.
 app.locals.asset = (file) => {
   try {
     const changed = fs.statSync(path.join(__dirname, 'public', file)).mtimeMs;
@@ -55,15 +46,56 @@ app.locals.asset = (file) => {
 
 app.get('/health', (req, res) => res.json({ status: 'ok' }));
 
-app.get('/', (req, res) => res.render('pages/home', { ...content, isHome: true }));
+app.get('/', (req, res) => res.render('pages/home', {
+  ...content, ...publicPages, title: 'Home', isHome: true, currentPage: 'home',
+}));
 
-app.get('/our-work', (req, res) => res.render('pages/work', { ...content, title: 'Our work', isHome: false }));
+app.get('/about', (req, res) => res.render('pages/about', {
+  ...content, ...publicPages, title: 'About us', isHome: false, currentPage: 'about',
+}));
 
-// Detail pages linked from the program overview.
-app.get('/our-work/:slug', (req, res, next) => {
-  const pillar = content.pillars.find((p) => p.slug === req.params.slug);
-  if (!pillar) return next();
-  res.render('pages/pillar', { ...content, pillar, title: pillar.name, isHome: false });
+app.get('/our-work', (req, res) => res.render('pages/work', {
+  ...content, ...publicPages, title: 'Our work', isHome: false, currentPage: 'work',
+}));
+
+app.get('/get-involved', (req, res) => res.render('pages/get-involved', {
+  ...content, ...publicPages, title: 'Get involved', isHome: false, currentPage: 'get-involved',
+}));
+
+app.get('/inquiry', (req, res) => {
+  const requestedType = String(req.query.type || '').toLowerCase();
+  const selectedType = inquiryTypes.includes(requestedType) ? requestedType : '';
+  res.render('pages/inquiry', {
+    ...content, ...publicPages, title: 'Contact SR&C', isHome: false,
+    currentPage: 'get-involved', selectedType, submitted: false, formError: '',
+  });
+});
+
+// Demo only: validate that the form can be completed, then discard the
+// request body. This route does not store or email visitor information.
+app.post('/inquiry', (req, res) => {
+  const requestedType = String(req.body.inquiryType || '').toLowerCase();
+  const selectedType = inquiryTypes.includes(requestedType) ? requestedType : '';
+  const contactConsent = req.body.contactConsent === 'yes';
+  const requiredText = ['name', 'email', 'country', 'message'];
+  const hasRequiredText = requiredText.every((field) => String(req.body[field] || '').trim());
+  const email = String(req.body.email || '').trim();
+  const validEmail = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);
+  const hasSelection = (value) => Array.isArray(value) ? value.length > 0 : Boolean(value);
+
+  if (!selectedType || !contactConsent || !hasRequiredText || !validEmail
+      || !hasSelection(req.body.pillars) || !hasSelection(req.body.supportType)) {
+    return res.status(400).render('pages/inquiry', {
+      ...content, ...publicPages, title: 'Contact SR&C', isHome: false,
+      currentPage: 'get-involved', selectedType, submitted: false,
+      formError: 'Complete the required fields, select an area and type of support, and agree that SR&C may contact you.',
+    });
+  }
+
+  return res.render('pages/inquiry', {
+    ...content, ...publicPages, title: 'Contact SR&C', isHome: false,
+    currentPage: 'get-involved', selectedType, submitted: true, formError: '',
+  });
 });
 
 app.use((req, res) => res.status(404).render('pages/not-found', { isHome: false }));

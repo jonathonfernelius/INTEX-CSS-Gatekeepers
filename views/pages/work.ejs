@@ -1,18 +1,82 @@
 <%- include('../partials/head') %>
 
-<section class="pillar-page">
+<section class="page-hero work-hero" aria-labelledby="page-heading">
+  <div class="wrap page-hero-inner">
+    <p class="eyebrow">What we do</p>
+    <h1 id="page-heading">Work that helps families learn, live safely, and earn.</h1>
+    <p class="page-deck">SR&amp;C works across education, basic needs, and job creation—guided by local needs and relationships.</p>
+  </div>
+</section>
+
+<section class="work-pillars section-pad" aria-labelledby="pillars-heading">
   <div class="wrap">
-    <a class="pillar-back" href="/#work"><span aria-hidden="true">&larr;</span> Back to home</a>
-    <h1 class="pillar-page-title">Our work</h1>
-    <ul class="pillars">
-      <% pillars.forEach((p) => { %>
-        <li class="pillar">
-          <div class="pillar-art-wrap" aria-hidden="true"><%- include('../partials/illustration-' + p.slug) %></div>
-          <h2 class="pillar-name"><a href="/our-work/<%= p.slug %>"><%= p.name %></a></h2>
-          <p class="pillar-summary"><%= p.summary %></p>
-        </li>
-      <% }) %>
-    </ul>
+    <p class="eyebrow">Three areas of work</p>
+    <h2 class="section-title" id="pillars-heading">Support for today and opportunity for tomorrow.</h2>
+    <div class="work-detail-grid">
+      <article class="work-detail-card">
+        <span class="number-label">01</span>
+        <h3>Education</h3>
+        <p>Help with school fees from nursery through Form 7, school essentials for families in need, and mentoring that encourages academic and spiritual growth.</p>
+        <p class="work-stat"><strong>977</strong> children and youth in school this year</p>
+      </article>
+      <article class="work-detail-card">
+        <span class="number-label">02</span>
+        <h3>Clean water &amp; safer homes</h3>
+        <p>Water tanks, washing sinks, toilets and showers support hygiene and daily life. Local crews also repair and reinforce homes for families facing hardship.</p>
+        <p class="work-stat"><strong>105</strong> WASH stations built, serving 450+ people</p>
+      </article>
+      <article class="work-detail-card">
+        <span class="number-label">03</span>
+        <h3>Job creation</h3>
+        <p>SR&amp;C hires local people in its work and is developing small businesses so employees can build experience before starting businesses of their own.</p>
+        <p class="work-stat"><strong>110</strong> local employees reported in the November 2026 briefing</p>
+      </article>
+    </div>
+    <p class="demo-note">Program figures are from SR&amp;C materials dated November 2026. Confirm current totals before publication.</p>
+  </div>
+</section>
+
+<section class="before-after-section section-pad" aria-labelledby="repair-heading">
+  <div class="wrap">
+    <div class="before-after-heading">
+      <div>
+        <p class="eyebrow">A safer place to call home</p>
+        <h2 class="section-title" id="repair-heading">From a damaged shelter to a repaired home.</h2>
+      </div>
+      <p>Housing repairs focus on safety and dignity. SR&amp;C’s profile identifies widows, older adults, and single-parent families among those who may need support.</p>
+    </div>
+    <div class="before-after-grid">
+      <figure class="before-after-card">
+        <div class="before-after-image"><%- include('../partials/photo', { photo: homeRepairPhotos.before, className: 'feature-photo', sizes: '(min-width: 800px) 50vw, 100vw' }) %><span class="image-label">Before</span></div>
+        <figcaption><%= homeRepairPhotos.before.caption %></figcaption>
+      </figure>
+      <figure class="before-after-card">
+        <div class="before-after-image"><%- include('../partials/photo', { photo: homeRepairPhotos.after, className: 'feature-photo', sizes: '(min-width: 800px) 50vw, 100vw' }) %><span class="image-label">After</span></div>
+        <figcaption><%= homeRepairPhotos.after.caption %></figcaption>
+      </figure>
+    </div>
+    <p class="photo-consent-note">Photos supplied in the SR&amp;C project materials. Confirm permission to publish before launch.</p>
+  </div>
+</section>
+
+<section class="jobs-model section-pad" aria-labelledby="jobs-heading">
+  <div class="wrap jobs-model-grid">
+    <div>
+      <p class="eyebrow">A job first, then a business</p>
+      <h2 class="section-title" id="jobs-heading">Build practical skills through real work.</h2>
+    </div>
+    <div>
+      <p>SR&amp;C’s materials describe a shift toward a job-first model: community members gain experience through employment, then can use those skills when starting a business of their own.</p>
+      <p>The association is exploring a café and shave-ice shop, as well as farming and gardens. These are described as pilots or plans, not established results.</p>
+      <a class="text-link" href="/inquiry?type=business">Support local job creation <span aria-hidden="true">&rarr;</span></a>
+    </div>
+  </div>
+</section>
+
+<section class="page-cta section-pad" aria-labelledby="work-cta-heading">
+  <div class="wrap page-cta-inner">
+    <div><p class="eyebrow eyebrow-light">Stand with communities</p><h2 class="section-title" id="work-cta-heading">Interested in supporting this work?</h2></div>
+    <a class="btn btn-sun" href="/get-involved">Explore ways to help</a>
   </div>
 </section>
 

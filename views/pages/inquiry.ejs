@@ -1,0 +1,99 @@
+<%- include('../partials/head') %>
+
+<section class="page-hero inquiry-hero" aria-labelledby="page-heading">
+  <div class="wrap page-hero-inner">
+    <p class="eyebrow">Contact SR&amp;C</p>
+    <h1 id="page-heading"><%= submitted ? 'Thanks for your interest.' : 'Tell us how you’d like to help.' %></h1>
+    <p class="page-deck">This prototype form demonstrates the inquiry flow. It does not retain submissions or send email.</p>
+  </div>
+</section>
+
+<section class="inquiry-section section-pad">
+  <div class="wrap inquiry-layout">
+    <aside class="inquiry-aside">
+      <p class="eyebrow">A real conversation</p>
+      <h2>Reach the SR&amp;C team</h2>
+      <p>For a real inquiry, contact SR&amp;C directly while this demo form is not connected.</p>
+      <p><a href="mailto:<%= contact.email %>"><%= contact.email %></a></p>
+      <p><a href="tel:+6777150132">+677 715 0132</a><br><a href="tel:+6777566868">+677 756 6868</a></p>
+    </aside>
+
+    <div class="inquiry-form-wrap">
+      <% if (submitted) { %>
+        <div class="form-success" role="status">
+          <span class="success-mark" aria-hidden="true">✓</span>
+          <h2>Demo submission received</h2>
+          <p>Your details were not stored or emailed. In a completed system, this page would confirm that SR&amp;C received your inquiry and explain what happens next.</p>
+          <a class="btn btn-outline" href="/get-involved">Back to ways to help</a>
+        </div>
+      <% } else { %>
+        <% if (formError) { %><p class="form-error" role="alert"><%= formError %></p><% } %>
+        <form class="inquiry-form" method="post" action="/inquiry">
+          <input type="hidden" name="sourcePage" value="get-involved">
+          <label class="form-field">
+            <span>I’m interested in <span aria-hidden="true">*</span></span>
+            <select name="inquiryType" required>
+              <option value="">Choose one</option>
+              <option value="donor"<%= selectedType === 'donor' ? ' selected' : '' %>>Donating</option>
+              <option value="funder"<%= selectedType === 'funder' ? ' selected' : '' %>>Funding a program</option>
+              <option value="university"<%= selectedType === 'university' ? ' selected' : '' %>>University project</option>
+              <option value="business"<%= selectedType === 'business' ? ' selected' : '' %>>Business partnership</option>
+              <option value="volunteer"<%= selectedType === 'volunteer' ? ' selected' : '' %>>Volunteering or mentoring</option>
+              <option value="other"<%= selectedType === 'other' ? ' selected' : '' %>>Something else</option>
+            </select>
+          </label>
+
+          <div class="form-two-col">
+            <label class="form-field"><span>Name <span aria-hidden="true">*</span></span><input name="name" autocomplete="name" required></label>
+            <label class="form-field"><span>Email <span aria-hidden="true">*</span></span><input type="email" name="email" autocomplete="email" required></label>
+          </div>
+          <div class="form-two-col">
+            <label class="form-field"><span>Phone (optional)</span><input type="tel" name="phone" autocomplete="tel"></label>
+            <label class="form-field"><span>Country or state <span aria-hidden="true">*</span></span>
+              <select name="country" autocomplete="country-name" required><option value="">Choose one</option><option>Solomon Islands</option><option>United States</option><option>Australia</option><option>Other</option></select>
+            </label>
+          </div>
+          <div class="form-two-col">
+            <label class="form-field"><span>Organization (optional)</span><input name="organization" autocomplete="organization"></label>
+            <label class="form-field"><span>Your role (optional)</span><input name="role" autocomplete="organization-title"></label>
+          </div>
+
+          <fieldset class="form-fieldset">
+            <legend>Areas you’re interested in <span aria-hidden="true">*</span></legend>
+            <div class="checkbox-grid">
+              <label><input type="checkbox" name="pillars" value="education"> Education</label>
+              <label><input type="checkbox" name="pillars" value="water-shelter"> Clean water and safer homes</label>
+              <label><input type="checkbox" name="pillars" value="jobs"> Job creation</label>
+              <label><input type="checkbox" name="pillars" value="humanitarian"> Humanitarian assistance</label>
+            </div>
+          </fieldset>
+
+          <fieldset class="form-fieldset">
+            <legend>Ways you may be able to help <span aria-hidden="true">*</span></legend>
+            <div class="checkbox-grid">
+              <label><input type="checkbox" name="supportType" value="funding"> Funding</label>
+              <label><input type="checkbox" name="supportType" value="student-project"> Student project</label>
+              <label><input type="checkbox" name="supportType" value="mentoring"> Mentoring</label>
+              <label><input type="checkbox" name="supportType" value="expertise"> Professional expertise</label>
+              <label><input type="checkbox" name="supportType" value="in-kind"> In-kind support</label>
+            </div>
+          </fieldset>
+
+          <div class="form-two-col">
+            <label class="form-field"><span>Giving range (optional)</span><input name="givingRange" autocomplete="off"></label>
+            <label class="form-field"><span>University or program (optional)</span><input name="program"></label>
+          </div>
+          <label class="form-field"><span>Message <span aria-hidden="true">*</span></span><textarea name="message" rows="5" required></textarea></label>
+
+          <label class="consent-check"><input type="checkbox" name="contactConsent" value="yes" required><span>I agree that SR&amp;C may contact me about this inquiry. <span aria-hidden="true">*</span></span></label>
+          <label class="consent-check newsletter-check"><input type="checkbox" name="newsletter" value="yes"><span>I’d also like to receive occasional updates.</span></label>
+
+          <button class="btn btn-sun" type="submit">Send demo inquiry</button>
+          <p class="form-demo-note">Demo only: form values are discarded after the response and are not stored or emailed.</p>
+        </form>
+      <% } %>
+    </div>
+  </div>
+</section>
+
+<%- include('../partials/footer') %>

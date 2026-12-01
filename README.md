@@ -149,3 +149,16 @@ application security group. Store credentials in Secrets Manager and grant
 the runtime role access to just that secret. Keep schema migrations,
 dataset imports, authentication, and production configuration for the
 requirements-driven implementation.
+
+## Public pages
+
+The public prototype has four main pages: `/`, `/about`, `/our-work`, and
+`/get-involved`. Path-specific calls to action open `/inquiry?type=...` with
+the selected inquiry type prefilled. The inquiry form is demonstration-only:
+it validates the required choices, then discards the request without storing
+or emailing visitor information. Connect it to the approved database and
+email workflow before treating it as a live form.
+
+Home-repair images supplied in `Background/` are resized to responsive WebP
+copies by `scripts/add-photo.py`. Confirm publication permission for each
+image before launch, as required by the project brief.

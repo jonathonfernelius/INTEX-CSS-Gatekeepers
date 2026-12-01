@@ -99,10 +99,10 @@ const pilots = [
   { name: 'HER Project', proposed: true, text: 'A possible collaboration with World Vision in Makira Province: reusable pads and health education.' },
 ];
 
-// Contact details for the "Get involved" section. Placeholders until SRCA
-// confirms who answers each kind of inquiry.
+// Public organizational contact from the supplied company profile.
+// A named contact person has not yet been confirmed.
 const contact = {
-  email: '[CONTACT EMAIL]',
+  email: 'solomonriseandcare@gmail.com',
   paths: [
     { chip: 'Donor', title: 'Give', who: 'Individual donors', text: 'Fund school fees, water stations, safe homes and new jobs.', subject: 'Giving to SR&C' },
     { chip: 'Foundation', title: 'Fund a program', who: 'Foundations and funders', text: 'Partner on a pillar, with results reported from field data.', subject: 'Funding a program' },
