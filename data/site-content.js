@@ -103,6 +103,20 @@ const pilots = [
 // A named contact person has not yet been confirmed.
 const contact = {
   email: 'solomonriseandcare@gmail.com',
+  phones: [
+    { label: '+677 715 0132', href: '+6777150132' },
+    { label: '+677 756 6868', href: '+6777566868' },
+  ],
+  officeAddress: [
+    'Unit F, ACE Compound',
+    'Kukum Highway',
+    'Honiara, Solomon Islands'
+  ],
+  mailingAddress: [
+    'PO Box 739',
+    'Honiara, Solomon Islands'
+  ],
+  registration: 'CT 134 of 2026',
   paths: [
     { chip: 'Donor', title: 'Give', who: 'Individual donors', text: 'Fund school fees, water stations, safe homes and new jobs.', subject: 'Giving to SR&C' },
     { chip: 'Foundation', title: 'Fund a program', who: 'Foundations and funders', text: 'Partner on a pillar, with results reported from field data.', subject: 'Funding a program' },
