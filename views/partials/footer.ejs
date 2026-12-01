@@ -4,21 +4,49 @@
     <a href="/" class="footer-brand" aria-label="Solomon Rise &amp; Care home">
       <img class="footer-logo" src="/img/logo-stacked-white.svg" alt="" width="132" height="133" loading="lazy">
     </a>
+
     <div class="footer-about">
       <p class="footer-mission">Uplifting families in the Solomon Islands by bridging the gap between need and opportunity, with dignity, faith and self-reliance.</p>
+
       <nav class="footer-nav" aria-label="Footer navigation">
         <a href="/about">About us</a>
         <a href="/our-work">Our work</a>
         <a href="/get-involved">Get involved</a>
       </nav>
     </div>
+
     <div class="footer-meta">
-      <p><strong>Solomon Rise &amp; Care Association</strong><br>Honiara, Solomon Islands</p>
-      <p><a href="mailto:<%= contact.email %>"><%= contact.email %></a><br>
-        <a href="tel:+6777150132">+677 715 0132</a> · <a href="tel:+6777566868">+677 756 6868</a></p>
-      <p class="footer-small">&copy; <%= new Date().getFullYear() %> Solomon Rise &amp; Care Association</p>
+      <p>
+        <strong>Solomon Rise &amp; Care Association</strong><br>
+        <% contact.officeAddress.forEach((line, i) => { %>
+          <% if (i) { %><br><% } %>
+          <%= line %>
+        <% }); %>
+      </p>
+
+      <p>
+        <a href="mailto:<%= contact.email %>"><%= contact.email %></a><br>
+
+        <% contact.phones.forEach((phone, i) => { %>
+          <% if (i) { %> · <% } %>
+          <a href="tel:<%= phone.href %>"><%= phone.label %></a>
+        <% }); %>
+      </p>
+
+      <p><a href="/inquiry">Contact us</a></p>
+
+      <p class="footer-small">
+        Registered charitable trust · <%= contact.registration %>
+      </p>
+
+      <p class="footer-small">
+        &copy; <%= new Date().getFullYear() %> Solomon Rise &amp; Care Association
+      </p>
     </div>
   </div>
 </footer>
+
+<%- include('contact-panel') %>
+
 </body>
 </html>

@@ -179,3 +179,25 @@
 @media (prefers-reduced-motion: reduce) {
   .menu-icon span { transition: none; }
 }
+
+
+/* ---------- Inquiry contact details ---------- */
+
+.inquiry-contact {
+  margin: 20px 0 0;
+  overflow-wrap: anywhere;
+}
+
+.inquiry-contact > div {
+  padding: 12px 0;
+  border-top: 1px solid rgba(255, 255, 255, 0.25);
+}
+
+.inquiry-contact dt {
+  font-weight: 700;
+  color: #fff;
+}
+
+.inquiry-contact dd {
+  margin: 4px 0 0;
+}

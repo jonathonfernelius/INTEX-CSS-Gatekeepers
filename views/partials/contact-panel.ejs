@@ -1,0 +1,60 @@
+<details class="contact-panel">
+  <summary>
+    <svg
+      aria-hidden="true"
+      width="20"
+      height="20"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      stroke-width="1.7"
+      stroke-linecap="round"
+      stroke-linejoin="round"
+    >
+      <rect x="3" y="5" width="18" height="14" rx="2"/>
+      <path d="m3 7 9 6 9-6"/>
+    </svg>
+
+    <span>Contact us</span>
+    <span class="contact-toggle" aria-hidden="true"></span>
+  </summary>
+
+  <div class="contact-panel-body">
+    <dl>
+      <div>
+        <dt>Email</dt>
+        <dd>
+          <a href="mailto:<%= contact.email %>">
+            <%= contact.email %>
+          </a>
+        </dd>
+      </div>
+
+      <div>
+        <dt>Phone</dt>
+        <dd>
+          <% contact.phones.forEach((phone, i) => { %>
+            <% if (i) { %><br><% } %>
+            <a href="tel:<%= phone.href %>">
+              <%= phone.label %>
+            </a>
+          <% }); %>
+        </dd>
+      </div>
+
+      <div>
+        <dt>Office address</dt>
+        <dd>
+          <% contact.officeAddress.forEach((line, i) => { %>
+            <% if (i) { %><br><% } %>
+            <%= line %>
+          <% }); %>
+        </dd>
+      </div>
+    </dl>
+
+    <a class="contact-inquiry" href="/inquiry">
+      Send us an inquiry <span aria-hidden="true">→</span>
+    </a>
+  </div>
+</details>
