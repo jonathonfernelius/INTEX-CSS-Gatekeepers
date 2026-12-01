@@ -12,6 +12,7 @@
     "compression": "^1.8.2",
     "ejs": "^7.0.2",
     "express": "^5.3.0",
+    "knex": "^3.3.0",
     "maplibre-gl": "^4.7.1"
   },
   "description": "Public website for Solomon Rise & Care Association (SRCA). It is an Express\r app with server-rendered EJS pages, built mobile first and kept small for slow,\r costly connections in the Solomon Islands. The health check is at `/health`.",
