@@ -60,7 +60,7 @@ jobs:
         run: |
           version="intex-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
           key="intex/${version}.zip"
-          git archive --format=zip HEAD --output="$RUNNER_TEMP/app.zip" -- package.json package-lock.json server.js
+          git archive --format=zip HEAD --output="$RUNNER_TEMP/app.zip" -- package.json package-lock.json server.js data public views
           aws s3 cp "$RUNNER_TEMP/app.zip" "s3://$EB_ARTIFACT_BUCKET/$key" --only-show-errors
           aws elasticbeanstalk create-application-version \
             --application-name "$EB_APPLICATION" --version-label "$version" \
