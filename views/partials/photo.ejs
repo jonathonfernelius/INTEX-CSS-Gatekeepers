@@ -1,0 +1,13 @@
+<%#
+  A responsive photo. Pass { photo, className, sizes, eager }.
+  srcset lists the 480px, 720px and full-size copies so the browser
+  downloads only the smallest one that looks sharp on the screen.
+  The hero passes eager: true so it starts loading first; every other
+  photo waits until it is about to scroll into view.
+%>
+<img class="<%= className || '' %>"
+     src="/img/photos/<%= photo.file %>-720.webp"
+     srcset="/img/photos/<%= photo.file %>-480.webp 480w, /img/photos/<%= photo.file %>-720.webp 720w, /img/photos/<%= photo.file %>-full.webp <%= photo.width %>w"
+     sizes="<%= typeof sizes !== 'undefined' && sizes ? sizes : '100vw' %>"
+     alt="<%= photo.alt %>" width="<%= photo.width %>" height="<%= photo.height %>"
+     <%- typeof eager !== 'undefined' && eager ? 'fetchpriority="high"' : 'loading="lazy" decoding="async"' %>>

@@ -1,0 +1,27 @@
+<%#
+  "Donate" tab and slide-out panel. The tab stays on screen (right edge on
+  desktop, bottom corner on phones). The panel is a dialog: it traps focus
+  while open and closes with Esc, the close button, or a click outside.
+  All text, amounts and the link are placeholders set in data/site-content.js.
+%>
+<button class="donate-tab" type="button" data-donate-open aria-haspopup="dialog" aria-controls="donate-panel">
+  <span>Donate</span>
+</button>
+<div class="donate-backdrop" data-donate-close hidden></div>
+<aside class="donate-panel" id="donate-panel" role="dialog" aria-modal="true" aria-labelledby="donate-heading" hidden>
+  <button class="donate-close" type="button" data-donate-close aria-label="Close">&times;</button>
+  <img class="donate-mark" src="/img/mark-navy.svg" alt="" width="96" height="67">
+  <h2 id="donate-heading"><%= donate.heading %></h2>
+  <p class="donate-text"><%= donate.text %></p>
+  <fieldset class="donate-amounts">
+    <legend class="visually-hidden">Choose an amount</legend>
+    <% donate.amounts.forEach((a, i) => { %>
+      <label class="donate-amount">
+        <input type="radio" name="amount" value="<%= a %>"<%= i === 1 ? ' checked' : '' %>>
+        <span>$<%= a %></span>
+      </label>
+    <% }) %>
+  </fieldset>
+  <a class="btn btn-sun donate-go" href="<%= donate.url %>" data-donate-link data-base="<%= donate.url %>">Donate now</a>
+  <p class="donate-note"><%= donate.note %></p>
+</aside>

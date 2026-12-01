@@ -1,7 +1,75 @@
-# INTEX deployment placeholder
+# Solomon Rise & Care — INTEX Fall 2026
 
-This Node.js page is temporary until the team receives the project requirements.
-It serves the placeholder at `/` and a JSON health check at `/health`.
+Public website for Solomon Rise & Care Association (SRCA). It is an Express
+app with server-rendered EJS pages, built mobile first and kept small for slow,
+costly connections in the Solomon Islands. The health check is at `/health`.
+
+## Project layout
+
+| Path | What it holds |
+| --- | --- |
+| `server.js` | Routes and security headers |
+| `data/site-content.js` | Home page content (results, pillars, story, photos). Will be replaced by database queries |
+| `views/partials/` | Shared head, header, footer and responsive photo |
+| `views/pages/` | The home page and the 404 page |
+| `public/css/site.css` | All styles. Colours are CSS variables at the top |
+| `public/js/site.js` | Animations and interactions (no libraries) |
+| `public/img/` | Logos and favicons used by the site |
+| `brand-kit/` | Full SRCA brand kit (guide, SVG and PNG logos). Not deployed |
+
+## The site
+
+The home page has these sections: hero, results, three pillar cards, "Our
+model", who we are, and an "I'm a..." picker for getting involved. Each
+pillar also has a placeholder page at `/our-work/<pillar>`. Text in
+`[BRACKETS]` is a placeholder for facts SRCA still needs to provide. Don't
+replace it with invented details.
+
+- **Logo intro.** On the first visit in a browser session the hero logo draws
+  itself as a sunrise over the dimmed photo, the person waves, and the logo
+  glides into place. Any click, key or scroll skips it. The animated logo is
+  generated from the brand file: run `python3 scripts/build-intro.py` if the
+  logo changes. Timing is in the "Intro" section of `public/css/site.css`.
+- **Header.** No logo while the hero is on screen; it fades in after.
+- **Donate.** A tab (right edge on desktop, bottom corner on phones) opens a
+  panel. Its text, amounts and link are placeholders in `donate` in
+  `data/site-content.js`; set `url` to SRCA's giving page once chosen.
+- **Pillar illustrations.** Put the team's drawings in
+  `public/img/illustrations/` as `education.svg`, `water-shelter.svg` and
+  `jobs.svg`. The cards pick them up automatically; until then they show a
+  marked placeholder.
+
+All motion is plain JavaScript in `public/js/site.js`, is off for visitors
+who set "reduce motion", and the page still shows all of its content without
+JavaScript.
+
+## Photos
+
+Home page photos live in `public/img/photos/` and are listed in `homePhotos`
+in `data/site-content.js`. Each one has 480px, 720px and full-size WebP
+copies, so phones download only what they need. To add or swap a photo:
+
+```bash
+python scripts/add-photo.py path/to/photo.jpg srca-garden
+```
+
+Paste the line it prints into `homePhotos` and write real alt text.
+
+- `srca-*` photos come from SRCA's own kickoff deck. SRCA still needs to
+  confirm consent for everyone shown (a guardian's for children).
+- `hero-market` is a third-party stand-in for development only. **Replace it
+  before launch.**
+
+## Colours and type
+
+Colours are the "Sunrise" palette from `brand-kit/BRAND-GUIDE.md`, set as
+CSS variables at the top of `public/css/site.css`. The guide's Sunrise
+Orange (`#C75B1E`) is 4.25:1 on white, just below the 4.5:1 that WCAG AA
+requires for body text, so small orange text uses `--sun-text` (`#AD4E17`).
+
+Type is Newsreader for headings and Public Sans for text, both free Google
+Fonts. This replaces the brand guide's Outfit, which the team found too
+generic for the site.
 
 ## Run locally
 
@@ -71,11 +139,11 @@ role before hosting unrelated Beanstalk projects in Ohio in this AWS account.
 4. Leave CougarCalc resources alone. Check AWS Billing after charges refresh
    to verify that INTEX baseline usage has stopped.
 
-## When project requirements arrive
+## Next steps for infrastructure
 
-Replace the placeholder and adjust the source bundle in the workflow to
-include all tracked runtime files the app needs. Update the smoke test for
-the real application and preserve the health endpoint. If PostgreSQL is
+The deploy workflow bundles `server.js`, `data/`, `public/` and `views/`. Add
+any new runtime folder to the `git archive` line in
+`.github/workflows/deploy.yml`. If PostgreSQL is
 required, plan a private RDS deployment and limit database access to the
 application security group. Store credentials in Secrets Manager and grant
 the runtime role access to just that secret. Keep schema migrations,

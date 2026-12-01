@@ -1,0 +1,31 @@
+<%#
+  Placeholder page for one pillar, linked from the program overview.
+  It reuses the pillar's content from data/site-content.js; the team will
+  expand these pages later.
+%>
+<%- include('../partials/head') %>
+
+<section class="pillar-page">
+  <div class="wrap pillar-page-inner">
+    <div class="pillar-page-text">
+      <a class="pillar-back" href="/our-work"><span aria-hidden="true">&larr;</span> Three ways we help</a>
+      <h1 class="pillar-page-title"><%= pillar.name %></h1>
+      <p class="pillar-page-stat"><strong><%= pillar.stat.value %></strong> <%= pillar.stat.label %></p>
+      <p class="pillar-page-lede"><%= pillar.lede %></p>
+      <ul class="pillar-page-points">
+        <% pillar.points.forEach(pt => { %><li><%= pt %></li><% }) %>
+      </ul>
+      <p class="pillar-page-note">[PLACEHOLDER: full page with goals, projects, stories and results for this pillar.]</p>
+      <div class="pillar-page-actions">
+        <button class="btn btn-sun" type="button" data-donate-open aria-haspopup="dialog" aria-controls="donate-panel">Donate now</button>
+        <a class="btn btn-outline" href="/#involved">Get involved</a>
+      </div>
+    </div>
+    <figure class="pillar-page-figure">
+      <%- include('../partials/photo', { photo: homePhotos[pillar.slug], className: 'pillar-page-img', sizes: '(min-width: 900px) 45vw, 100vw', eager: true }) %>
+      <figcaption><%= homePhotos[pillar.slug].caption %></figcaption>
+    </figure>
+  </div>
+</section>
+
+<%- include('../partials/footer') %>

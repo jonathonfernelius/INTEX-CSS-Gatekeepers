@@ -1,0 +1,14 @@
+<header class="site-header<%= isHome ? ' over-hero' : ' is-solid' %>" data-header>
+  <div class="wrap header-inner">
+    <a class="brand" href="/" aria-label="Solomon Rise &amp; Care, home">
+      <img class="logo logo-light" src="/img/logo-horizontal-white.svg" alt="" width="190" height="60">
+      <img class="logo logo-dark" src="/img/logo-horizontal-navy.svg" alt="" width="190" height="60">
+    </a>
+    <nav class="site-nav" aria-label="<%= isHome ? 'Page sections' : 'Main' %>">
+      <a href="<%= isHome ? '' : '/' %>#work">Our work</a>
+      <a href="<%= isHome ? '' : '/' %>#story">Our story</a>
+      <a class="nav-cta" href="<%= isHome ? '' : '/' %>#involved">Get involved</a>
+    </nav>
+  </div>
+  <div class="scroll-progress" aria-hidden="true"><span data-progress></span></div>
+</header>

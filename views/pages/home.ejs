@@ -1,0 +1,175 @@
+<%- include('../partials/head') %>
+
+<section class="hero" aria-labelledby="hero-heading">
+  <div class="hero-media">
+    <%- include('../partials/photo', { photo: homePhotos.hero, className: 'hero-img', sizes: '(orientation: portrait) 167vh, 100vw', eager: true }) %>
+  </div>
+  <div class="hero-dim" aria-hidden="true"></div>
+  <div class="wrap hero-content">
+    <div class="hero-brand"><%- include('../partials/hero-logo') %></div>
+    <h1 id="hero-heading" data-after-intro>Helping families build a future in the Solomon Islands</h1>
+    <p class="hero-info" data-after-intro>From Honiara, our local team helps children stay in school, improves access to clean water and safe homes, and creates jobs.</p>
+    <div class="hero-actions" data-after-intro>
+      <button class="btn btn-sun" type="button" data-donate-open aria-haspopup="dialog" aria-controls="donate-panel">Donate now</button>
+      <a class="link-light" href="#work">Explore our work <span aria-hidden="true">&darr;</span></a>
+    </div>
+  </div>
+  <script>
+    (function () {
+      if (!document.documentElement.classList.contains('has-intro')) return;
+      var logo = document.querySelector('[data-hero-logo]');
+      var box = logo.getBoundingClientRect();
+      if (!box.width) return;
+      var scale = Math.min(2.4, window.innerWidth * 0.78 / box.width);
+      var dx = window.innerWidth / 2 - (box.left + box.width / 2);
+      var dy = window.innerHeight / 2 - (box.top + box.height / 2);
+      logo.style.transform = 'translate(' + dx + 'px,' + dy + 'px) scale(' + scale + ')';
+    })();
+  </script>
+</section>
+
+<section class="work" id="work" aria-labelledby="work-heading">
+  <div class="wrap">
+    <h2 id="work-heading" class="section-title">What we do</h2>
+    <p class="work-intro">Our Honiara team helps families meet immediate needs and build toward greater self-reliance. That means keeping children in school, making homes safer, and creating local jobs.</p>
+    <ul class="pillars">
+      <% pillars.forEach((p) => { %>
+        <li class="pillar">
+          <div class="pillar-art-wrap" aria-hidden="true"><%- include('../partials/illustration-' + p.slug) %></div>
+          <div class="pillar-copy">
+            <h3 class="pillar-name"><%= p.name %></h3>
+            <p class="pillar-summary"><%= p.summary %></p>
+          </div>
+        </li>
+      <% }) %>
+    </ul>
+    <div class="work-action">
+      <a class="work-more" href="/our-work">Explore our programs <span aria-hidden="true">&rarr;</span></a>
+    </div>
+  </div>
+</section>
+
+<section class="results" id="impact" aria-labelledby="results-heading">
+  <div class="wrap">
+    <h2 id="results-heading" class="section-title">Our impact so far</h2>
+    <%- include('../partials/impact-mark-shapes') %>
+    <ul class="stats">
+      <% results.items.forEach((r) => { %>
+        <li class="stat<%= r.mark === 'child' ? ' stat-feature' : '' %>" data-impact>
+          <div class="stat-text">
+            <span class="stat-value" aria-hidden="true" data-count="<%= r.value %>"><%= r.value %><%= r.suffix %></span>
+            <span class="visually-hidden"><%= r.value %><%= r.suffix %></span>
+            <span class="stat-label"><%= r.label %></span>
+          </div>
+          <div class="stat-marks">
+            <%- include('../partials/impact-marks', { r, columns: r.mark === 'child' ? 50 : 18 }) %>
+          </div>
+        </li>
+      <% }) %>
+    </ul>
+    <div class="results-notes">
+      <p>One mark for each person supported or water station built.</p>
+      <p><%= results.source %>, <%= results.asOf %>.</p>
+    </div>
+  </div>
+</section>
+
+<section class="impact-map" id="where" aria-labelledby="impact-map-heading">
+  <div class="wrap impact-map-inner">
+    <div>
+      <h2 id="impact-map-heading" class="section-title">Impact map</h2>
+      <h3>Honiara, Guadalcanal</h3>
+      <p>Our team is based in Honiara. Our education work reaches children in nearby communities.</p>
+    </div>
+    <figure class="map-figure">
+      <div class="map" id="where-map" data-map role="img" aria-label="Map of the Solomon Islands with a pin on Honiara, on the north coast of Guadalcanal.">
+        <img class="impact-map-image" src="/img/impact-map.svg" width="640" height="324" loading="lazy" decoding="async" alt="">
+      </div>
+    </figure>
+  </div>
+</section>
+
+<%# ---------- Our model ---------- %>
+<section class="story" id="story" aria-labelledby="story-heading">
+  <div class="wrap story-inner">
+    <div class="story-heading">
+      <p class="story-kicker">Our model</p>
+      <h2 id="story-heading" class="section-title">From a first job to running a business</h2>
+    </div>
+    <figure class="story-figure">
+      <%- include('../partials/photo', { photo: homePhotos.model, className: 'story-img', sizes: '(min-width: 900px) 40vw, 100vw' }) %>
+      <figcaption><%= homePhotos.model.caption %></figcaption>
+    </figure>
+    <ol class="model-steps" data-model-steps>
+      <li><h3>Start with a job</h3><p>SR&amp;C starts small businesses and hires people from the community.</p></li>
+      <li><h3>Learn on the job</h3><p>Employees build practical skills and gain experience through everyday work.</p></li>
+      <li><h3>Prepare to run a business</h3><p>Employees can draw on that experience when they start a business of their own.</p></li>
+    </ol>
+    <div class="story-pilots">
+      <h3>The model in practice</h3>
+      <ul class="pilot-list">
+        <% pilots.forEach((p) => { %>
+          <li>
+            <strong><%= p.name %></strong>
+            <% if (p.proposed) { %><span class="pilot-status">Proposed pilot</span><% } %>
+            <p><%= p.text %></p>
+          </li>
+        <% }) %>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<%# ---------- Who we are ---------- %>
+<section class="team" aria-labelledby="team-heading">
+  <div class="wrap team-inner">
+    <div class="team-text" data-reveal>
+      <h2 id="team-heading" class="visually-hidden">Who we are</h2>
+      <blockquote class="mission">
+        <p>&ldquo;Uplift families in the Solomon Islands by bridging the gap between need and opportunity, with dignity, faith and self-reliance.&rdquo;</p>
+        <footer>Our mission</footer>
+      </blockquote>
+      <p>SR&amp;C was founded in 2025 by a couple serving a mission in the Solomon Islands. Today a local team of 110, based in Honiara, carries out the work. Local Church leaders, Relief Society sisters and ministering visits identify the families most in need.</p>
+    </div>
+    <figure class="team-figure" data-reveal style="--delay: 120ms">
+      <%- include('../partials/photo', { photo: homePhotos.team, className: 'team-img', sizes: '(min-width: 900px) 50vw, 100vw' }) %>
+      <figcaption><%= homePhotos.team.caption %></figcaption>
+    </figure>
+  </div>
+</section>
+
+<%#
+  ---------- Get involved: "I'm a..." picker ----------
+  Choosing who you are swaps in one short description and the right next
+  step. Without JavaScript every option shows, one after another.
+%>
+<section class="involved" id="involved" aria-labelledby="involved-heading">
+  <div class="wrap">
+    <h2 id="involved-heading" class="section-title section-title-light" data-reveal>Get involved</h2>
+    <div class="paths" data-paths data-reveal>
+      <div class="path-chips" role="tablist" aria-label="Choose what describes you">
+        <span class="path-lead" aria-hidden="true">I&rsquo;m a&hellip;</span>
+        <% contact.paths.forEach((p, i) => { %>
+          <button class="path-chip" type="button" role="tab" id="path-tab-<%= i %>" aria-controls="path-panel-<%= i %>" aria-selected="<%= i === 0 %>" tabindex="<%= i === 0 ? 0 : -1 %>"><%= p.chip %></button>
+        <% }) %>
+      </div>
+      <div class="path-panels">
+        <% contact.paths.forEach((p, i) => { %>
+          <div class="path-panel<%= i === 0 ? ' is-active' : '' %>" role="tabpanel" id="path-panel-<%= i %>" aria-labelledby="path-tab-<%= i %>">
+            <p class="path-who"><%= p.who %></p>
+            <h3 class="path-title"><%= p.title %></h3>
+            <p class="path-text"><%= p.text %></p>
+            <div class="path-actions">
+              <% if (p.chip === 'Donor') { %>
+                <button class="btn btn-sun" type="button" data-donate-open aria-haspopup="dialog" aria-controls="donate-panel">Donate now</button>
+              <% } %>
+              <a class="btn btn-ghost" href="mailto:<%= contact.email %>?subject=<%= encodeURIComponent(p.subject) %>">Get in touch</a>
+            </div>
+          </div>
+        <% }) %>
+      </div>
+    </div>
+  </div>
+</section>
+
+<%- include('../partials/footer') %>

@@ -1,0 +1,19 @@
+<%- include('../partials/head') %>
+
+<section class="pillar-page">
+  <div class="wrap">
+    <a class="pillar-back" href="/#work"><span aria-hidden="true">&larr;</span> Back to home</a>
+    <h1 class="pillar-page-title">Our work</h1>
+    <ul class="pillars">
+      <% pillars.forEach((p) => { %>
+        <li class="pillar">
+          <div class="pillar-art-wrap" aria-hidden="true"><%- include('../partials/illustration-' + p.slug) %></div>
+          <h2 class="pillar-name"><a href="/our-work/<%= p.slug %>"><%= p.name %></a></h2>
+          <p class="pillar-summary"><%= p.summary %></p>
+        </li>
+      <% }) %>
+    </ul>
+  </div>
+</section>
+
+<%- include('../partials/footer') %>
