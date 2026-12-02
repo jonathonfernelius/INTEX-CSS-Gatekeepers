@@ -10,6 +10,7 @@
 const { randomBytes } = require('node:crypto');
 const fs = require('node:fs');
 const fsp = require('node:fs/promises');
+const { pipeline } = require('node:stream/promises');
 const http = require('node:http');
 const path = require('node:path');
 
@@ -19,6 +20,7 @@ const STORAGE = process.env.FIELD_STORAGE ?? path.join(__dirname, 'storage');
 const options = require('./public/options.json');
 const auth = require('./auth');
 const { saveReport, readReport } = require('./aurora');
+const photoStorage = require('./photos');
 
 const pilotEmail = process.env.FIELD_AURORA_STAFF_EMAIL?.trim().toLowerCase();
 const sessions = new Map();
@@ -115,11 +117,17 @@ async function createEntry(req, res, db, staff) {
   if (staff && entry.recordedBy.email.trim().toLowerCase() !== staff.email) {
     return send(res, 403, { error: 'Log in as the staff member who created this report' });
   }
-  if (db && entry.photoIds.length) {
-    return send(res, 422, { error: 'Submit a report without photos for this Aurora test' });
-  }
   if (db && new Set(entry.metrics.map((metric) => metric.type)).size !== entry.metrics.length) {
     return send(res, 422, { error: 'Each metric type may appear only once' });
+  }
+
+  let photoMetric;
+  if (db && entry.photoIds.length) {
+    if (!photoStorage.enabled) return send(res, 503, { error: 'Photo storage is unavailable' });
+    photoMetric = entry.photoMetric ?? (entry.metrics.length === 1 ? entry.metrics[0].type : null);
+    if (!entry.metrics.some((metric) => metric.type === photoMetric)) {
+      return send(res, 422, { error: 'Choose which report metric the photos support' });
+    }
   }
 
   const record = {
@@ -134,7 +142,8 @@ async function createEntry(req, res, db, staff) {
     province: entry.province,
     metrics: entry.metrics,
     note: (entry.note ?? '').trim(),
-    photoIds: entry.photoIds,
+    photoIds: staff ? entry.photoIds.map((id) => id.toLowerCase()) : entry.photoIds,
+    photoMetric,
     status: 'Pending',
     createdOnPhoneAt: entry.createdAt,
     receivedAt: new Date().toISOString(),
@@ -160,6 +169,38 @@ async function createEntry(req, res, db, staff) {
 
 function entryFile(id) {
   return path.join(STORAGE, 'aurora-entries', `${id.toLowerCase()}.json`);
+}
+
+async function handleAuroraPhoto(req, res, db, staff, entryId, photoId) {
+  if (!UUID.test(entryId) || !UUID.test(photoId)) return send(res, 400, { error: 'Bad id' });
+  if (!photoStorage.enabled) return send(res, 503, { error: 'Photo storage is unavailable' });
+  const report = await readReport(db, entryFile(entryId), staff.email);
+  if (!report?.photoMetric || !report.photoIds.includes(photoId.toLowerCase())) {
+    return send(res, 404, { error: 'Photo is not part of this report' });
+  }
+
+  if (req.method === 'PUT') {
+    const type = (req.headers['content-type'] ?? '').split(';')[0];
+    if (!Object.hasOwn(PHOTO_TYPES, type)) return send(res, 415, { error: 'Photos must be WebP, JPEG or PNG' });
+    let body;
+    try {
+      body = await readBody(req, MAX_PHOTO);
+    } catch (err) {
+      return send(res, err.status ?? 400, { error: 'Could not read the photo' });
+    }
+    if (!photoStorage.matchesImage(type, body)) return send(res, 415, { error: 'The photo does not match its image format' });
+    const duplicate = await photoStorage.savePhoto(db, report, photoId, type, body);
+    return send(res, duplicate ? 200 : 201, { ok: true, duplicate });
+  }
+
+  const image = await photoStorage.readPhoto(db, report, photoId);
+  if (!image) return send(res, 404, { error: 'Photo not found' });
+  res.writeHead(200, {
+    'Content-Type': image.ContentType,
+    'Content-Length': image.ContentLength,
+    'Cache-Control': 'private, no-store',
+  });
+  await pipeline(image.Body, res);
 }
 
 async function savePhoto(req, res, entryId, photoId) {
@@ -379,7 +420,9 @@ async function handler(req, res, db) {
         const report = await readReport(db, entryFile(one[1]), staff.email);
         return report ? send(res, 200, report) : send(res, 404, { error: 'Not found' });
       }
-      if (photo) return send(res, 404, { error: 'Photo uploads are outside this Aurora test' });
+      if (photo && (req.method === 'PUT' || req.method === 'GET')) {
+        return await handleAuroraPhoto(req, res, db, staff, photo[1], photo[2]);
+      }
     }
     if (pathname === '/api/entries' && req.method === 'POST') return await createEntry(req, res, staff ? db : null, staff);
     if (pathname === '/api/entries' && req.method === 'GET' && !req.originalUrl && !pilotEmail) return await listEntries(res);

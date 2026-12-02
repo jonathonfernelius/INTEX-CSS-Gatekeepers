@@ -208,3 +208,9 @@ Log in with the configured test account, submit a demo report with a metric
 and zero photos, then open it under Sent Reports to see its Aurora report ID.
 The report endpoint reads the saved report and metric values back from Aurora.
 Leaving `FIELD_AURORA_STAFF_EMAIL` unset keeps the existing file-backed mode.
+
+Set `FIELD_PHOTO_BUCKET` to enable private S3 uploads in the pilot. Set
+`FIELD_PHOTO_REGION` if the bucket is outside Ohio. A photo report needs at
+least one counted metric. If the report has multiple metrics, the field app
+asks which metric the attached photos support. The app's AWS role needs
+`s3:PutObject` and `s3:GetObject` on the bucket's `field-reports/*` prefix.
