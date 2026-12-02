@@ -284,6 +284,13 @@
 }
 .before-after-range::-webkit-slider-thumb { appearance: none; width: 1px; height: 1px; }
 .before-after-range::-moz-range-thumb { width: 1px; height: 1px; border: 0; }
+.before-after-grid.has-pointer-drag {
+  cursor: ew-resize;
+  touch-action: pan-y;
+  touch-action: pan-y pinch-zoom;
+  user-select: none;
+}
+.has-pointer-drag .before-after-range { pointer-events: none; }
 .before-after-divider:not([hidden]) {
   position: absolute;
   inset: 0;
