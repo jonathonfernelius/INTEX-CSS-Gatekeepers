@@ -1,0 +1,64 @@
+<%- include('partials/head', { title, active: 'staff' }) %>
+<% if (notice) { %><div class="notice notice-success" role="status"><%= notice %></div><% } %>
+<% if (error) { %><div class="notice notice-error" role="alert"><%= error %></div><% } %>
+<div class="staff-layout">
+  <section class="panel">
+    <div class="panel-heading"><div><h2>Create staff login</h2></div></div>
+    <form method="post" action="/admin/staff" class="stack-form staff-form" data-staff-form>
+      <label>Email address<input name="StaffEmail" type="email" maxlength="254" autocomplete="off" required value="<%= form.StaffEmail || '' %>"></label>
+      <div class="staff-form-grid">
+        <label>First name<input name="StaffFirst" maxlength="100" required value="<%= form.StaffFirst || '' %>"></label>
+        <label>Last name<input name="StaffLast" maxlength="100" required value="<%= form.StaffLast || '' %>"></label>
+      </div>
+      <label>Clearance<select name="Clearance" required><% clearances.forEach((clearance) => { %><option value="<%= clearance %>" <%= (form.Clearance || 'FieldStaff') === clearance ? 'selected' : '' %>><%= clearance %></option><% }) %></select></label>
+      <p class="form-hint clearance-help">Admin can access this admin workspace. FieldStaff is intended for field-app access. None blocks online sign-in and sync while keeping this record for history. Offline data on a device cannot be revoked until it reconnects.</p>
+      <label>Temporary password<input name="password" type="password" minlength="12" maxlength="256" autocomplete="new-password" required></label>
+      <p class="form-hint">The password is salted and hashed before it is stored. It cannot be viewed later.</p>
+      <label class="checkbox-row"><input type="checkbox" name="StaffMFA" value="true" <%= form.StaffMFA ? 'checked' : '' %>><span>MFA enabled</span></label>
+      <p class="notice notice-error mfa-warning">MFA sign-in is not implemented yet. Enabling this flag will prevent this account from signing in.</p>
+      <button class="button button-primary" type="submit">Create staff account</button>
+    </form>
+  </section>
+  <section class="panel staff-list-panel">
+    <div class="panel-heading"><div><h2>Staff accounts</h2></div><span class="result-count" data-staff-count aria-live="polite"><%= staff.length %> total</span></div>
+    <div class="staff-list-filters" role="search" aria-label="Search staff accounts">
+      <label for="staff-search">Search staff
+        <input id="staff-search" type="search" placeholder="Name or email" autocomplete="off" data-staff-search>
+      </label>
+      <label for="staff-clearance-filter">Clearance
+        <select id="staff-clearance-filter" data-staff-clearance>
+          <option value="">All clearances</option>
+          <% clearances.forEach((clearance) => { %><option value="<%= clearance %>"><%= clearance %></option><% }) %>
+        </select>
+      </label>
+    </div>
+    <% if (staff.length) { %>
+      <div class="table-scroll" role="region" aria-label="Staff accounts" tabindex="0"><table class="staff-table" aria-label="Staff accounts">
+        <thead><tr><th scope="col">Email</th><th scope="col">Name</th><th scope="col">Clearance</th><th scope="col">MFA</th><th scope="col" aria-label="Edit account"></th></tr></thead>
+        <tbody><% staff.forEach((account) => { %><tr data-staff-row data-clearance="<%= account.Clearance %>">
+          <td data-label="Email"><%= account.StaffEmail %></td>
+          <td data-label="Name"><%= account.StaffFirst %> <%= account.StaffLast %></td>
+          <td data-label="Clearance"><span class="role-pill"><%= account.Clearance %></span></td>
+          <td data-label="MFA"><%= account.StaffMFA ? 'Enabled' : 'Off' %></td>
+          <td class="staff-actions" data-label="">
+            <a class="table-link staff-action-button staff-edit-icon" href="/admin/staff/<%= encodeURIComponent(account.StaffEmail) %>/edit" aria-label="Edit staff account for <%= account.StaffEmail %>" title="Edit staff account">
+              <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L8 18l-4 1 1-4Z"/></svg>
+            </a>
+          </td>
+        </tr><% }) %></tbody>
+      </table></div>
+    <% } else { %><div class="empty-state"><h2>No staff accounts found</h2><p>Create the first account using the form.</p></div><% } %>
+    <p class="document-empty" data-staff-no-results hidden>No staff accounts match these filters.</p>
+    <p class="form-hint">Passwords are never displayed. Accounts linked to field records or audit history cannot be deleted.</p>
+  </section>
+</div>
+<script>
+document.querySelectorAll('[data-staff-form]').forEach((form) => {
+  form.addEventListener('submit', (event) => {
+    if (form.querySelector('[name="StaffMFA"]').checked
+      && !window.confirm('MFA sign-in is not implemented yet. This account will be unable to sign in. Continue?')) event.preventDefault();
+  });
+});
+</script>
+<script src="<%= asset('/js/admin-staff.js') %>" defer></script>
+<%- include('partials/foot') %>

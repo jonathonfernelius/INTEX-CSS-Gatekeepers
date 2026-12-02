@@ -313,7 +313,7 @@ function verify(res, email, password) {
   return person;
 }
 
-async function login(req, res) {
+async function login(req, res, db) {
   const body = await readJson(req, res);
   if (!body) return;
   const person = verify(res, body.email, body.password);
@@ -322,6 +322,11 @@ async function login(req, res) {
   if (pilotEmail) {
     if (person.email !== pilotEmail || auth.checkPassword('srca-demo-2026', person.passwordHash)) {
       return send(res, 403, { error: 'Use the configured field test account with its private password' });
+    }
+    if (!db) return send(res, 503, { error: 'Staff access cannot be checked right now' });
+    const access = await db('Staff').where({ StaffEmail: person.email }).select('Clearance').first();
+    if (!access || access.Clearance === 'None') {
+      return send(res, 403, { error: 'This staff account does not have access to the field app' });
     }
     const now = Date.now();
     for (const [token, session] of sessions) {
@@ -416,7 +421,7 @@ async function handler(req, res, db) {
     const one = pathname.match(/^\/api\/entries\/([^/]+)$/);
 
     if (pathname === '/health') return send(res, 200, { status: 'ok' });
-    if (pathname === '/api/login' && req.method === 'POST') return await login(req, res);
+    if (pathname === '/api/login' && req.method === 'POST') return await login(req, res, db);
     if (pathname === '/api/logout' && req.method === 'POST') {
       sessions.delete(sessionToken(req));
       return send(res, 200, { ok: true }, { 'Set-Cookie': sessionCookie('', 0) });
@@ -428,11 +433,17 @@ async function handler(req, res, db) {
 
     let staff;
     if (pilotEmail && (pathname === '/api/entries' || one || photo)) {
-      const session = sessions.get(sessionToken(req));
+      const token = sessionToken(req);
+      const session = sessions.get(token);
       if (!session || session.expires <= Date.now()) {
         return send(res, 401, { error: 'Log in again to sync field reports' });
       }
       if (!db) return send(res, 503, { error: 'Aurora is not configured' });
+      const access = await db('Staff').where({ StaffEmail: session.staff.email }).select('Clearance').first();
+      if (!access || access.Clearance === 'None') {
+        sessions.delete(token);
+        return send(res, 403, { error: 'This staff account no longer has access to the field app' }, { 'Set-Cookie': sessionCookie('', 0) });
+      }
       staff = session.staff;
 
       if (one && req.method === 'GET') {

@@ -1,0 +1,82 @@
+<%- include('partials/head', { title, active: 'documents' }) %>
+<div class="notice notice-info" role="note">
+  <strong>Frontend demo only.</strong> These sample rows are not connected to S3 or the database. Choosing a file adds it to this page for the current visit; it does not upload or save it. Downloading a sample row creates a clearly marked placeholder PDF.
+</div>
+
+<div class="document-sections">
+  <section class="panel document-section" aria-labelledby="newsletters-heading">
+    <div class="panel-heading">
+      <div><h2 id="newsletters-heading">Newsletters</h2></div>
+      <span class="result-count" data-document-count aria-live="polite"><%= newsletters.length %> documents</span>
+    </div>
+    <div class="document-search" role="search">
+      <label for="newsletter-search">Search newsletter names<input id="newsletter-search" type="search" placeholder="Search by file name" autocomplete="off" data-document-search></label>
+    </div>
+    <form class="document-upload" data-document-form>
+      <label for="newsletter-file">Choose a newsletter file</label>
+      <div class="document-upload-controls">
+        <input id="newsletter-file" type="file" accept=".pdf,.doc,.docx" required>
+        <button class="button button-primary" type="submit">Add newsletter</button>
+      </div>
+      <p class="form-hint">PDF, DOC, or DOCX. The demo only adds the file name to this list.</p>
+      <p class="document-feedback" role="status" aria-live="polite" data-upload-message></p>
+    </form>
+    <ul class="document-list" data-document-list aria-label="Newsletter documents" tabindex="0">
+      <% newsletters.forEach((document) => { %>
+        <li class="document-row">
+          <span class="document-type" aria-hidden="true">PDF</span>
+          <div class="document-details"><strong><%= document.name %></strong><small>Sample item · <%= document.size %> · <%= document.date %></small></div>
+          <div class="document-actions">
+            <button class="button document-action-button button-download" type="button" data-download-document data-sample-download data-download-name="<%= document.name %>" aria-label="Download demo placeholder for <%= document.name %>" title="Download">
+              <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m7 10 5 5 5-5"/><path d="M12 15V3"/></svg>
+            </button>
+            <button class="button document-action-button button-delete" type="button" data-delete-document aria-label="Delete <%= document.name %> from demo list" title="Delete">
+              <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="m19 6-1 14H6L5 6"/><path d="M10 11v5M14 11v5"/></svg>
+            </button>
+          </div>
+        </li>
+      <% }) %>
+    </ul>
+    <p class="document-empty" data-document-empty hidden>No newsletters in this section yet.</p>
+    <p class="document-no-results" data-document-no-results hidden>No newsletter names match your search.</p>
+  </section>
+
+  <section class="panel document-section" aria-labelledby="governance-heading">
+    <div class="panel-heading">
+      <div><h2 id="governance-heading">Governance documents</h2></div>
+      <span class="result-count" data-document-count aria-live="polite"><%= governance.length %> documents</span>
+    </div>
+    <div class="document-search" role="search">
+      <label for="governance-search">Search governance document names<input id="governance-search" type="search" placeholder="Search by file name" autocomplete="off" data-document-search></label>
+    </div>
+    <form class="document-upload" data-document-form>
+      <label for="governance-file">Choose a governance document</label>
+      <div class="document-upload-controls">
+        <input id="governance-file" type="file" accept=".pdf,.doc,.docx" required>
+        <button class="button button-primary" type="submit">Add document</button>
+      </div>
+      <p class="form-hint">PDF, DOC, or DOCX. The demo only adds the file name to this list.</p>
+      <p class="document-feedback" role="status" aria-live="polite" data-upload-message></p>
+    </form>
+    <ul class="document-list" data-document-list aria-label="Governance documents" tabindex="0">
+      <% governance.forEach((document) => { %>
+        <li class="document-row">
+          <span class="document-type" aria-hidden="true">PDF</span>
+          <div class="document-details"><strong><%= document.name %></strong><small>Sample item · <%= document.size %> · <%= document.date %></small></div>
+          <div class="document-actions">
+            <button class="button document-action-button button-download" type="button" data-download-document data-sample-download data-download-name="<%= document.name %>" aria-label="Download demo placeholder for <%= document.name %>" title="Download">
+              <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m7 10 5 5 5-5"/><path d="M12 15V3"/></svg>
+            </button>
+            <button class="button document-action-button button-delete" type="button" data-delete-document aria-label="Delete <%= document.name %> from demo list" title="Delete">
+              <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="m19 6-1 14H6L5 6"/><path d="M10 11v5M14 11v5"/></svg>
+            </button>
+          </div>
+        </li>
+      <% }) %>
+    </ul>
+    <p class="document-empty" data-document-empty hidden>No governance documents in this section yet.</p>
+    <p class="document-no-results" data-document-no-results hidden>No document names match your search.</p>
+  </section>
+</div>
+<script src="<%= asset('/js/admin-documents.js') %>" defer></script>
+<%- include('partials/foot') %>

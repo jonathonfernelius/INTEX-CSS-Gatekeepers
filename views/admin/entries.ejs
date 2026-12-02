@@ -8,12 +8,12 @@
 </div>
 <div class="table-card">
   <% if (!entries.length) { %><div class="empty-state"><h2>No field records yet</h2><p>Records submitted by field staff will appear here for review.</p></div><% } else { %>
-  <div class="table-scroll"><table><thead><tr><th>Record</th><th>Project / business</th><th>Pillar</th><th>Location</th><th>Recorded by</th><th>Status</th><th></th></tr></thead><tbody>
+  <div class="table-scroll responsive-table-wrap" role="region" aria-label="Field record results" tabindex="0"><table class="responsive-table" aria-label="Field records"><thead><tr><th scope="col">Record</th><th scope="col">Project / business</th><th scope="col">Pillar</th><th scope="col">Location</th><th scope="col">Recorded by</th><th scope="col">Status</th><th scope="col" aria-label="Actions"></th></tr></thead><tbody>
   <% entries.forEach((entry) => { %><tr>
-    <td><strong>#<%= entry.EntryID %></strong><small><%= new Date(entry.Date).toLocaleDateString() %> · <%= entry.EntryType %></small></td>
-    <td><%= entry.ProjOrBus %></td><td><%= entry.Pillar %></td><td><%= entry.City %>, <%= entry.Province %></td>
-    <td><%= [entry.StaffFirst, entry.StaffLast].join(' ') %></td><td><span class="status-pill status-<%= entry.Status.toLowerCase() %>"><%= entry.Status %></span></td>
-    <td><a class="table-link" href="/admin/entries/<%= entry.EntryID %>">Review</a></td>
+    <td data-label="Record"><span class="table-cell-content"><strong>#<%= entry.EntryID %></strong><small><%= new Date(entry.Date).toLocaleDateString() %> · <%= entry.EntryType %></small></span></td>
+    <td data-label="Project / business"><span class="table-cell-content"><%= entry.ProjOrBus %></span></td><td data-label="Pillar"><span class="table-cell-content"><%= entry.Pillar %></span></td><td data-label="Location"><span class="table-cell-content"><%= entry.City %>, <%= entry.Province %></span></td>
+    <td data-label="Recorded by"><span class="table-cell-content"><%= [entry.StaffFirst, entry.StaffLast].join(' ') %></span></td><td data-label="Status"><span class="table-cell-content"><span class="status-pill status-<%= entry.Status.toLowerCase() %>"><%= entry.Status %></span></span></td>
+    <td data-label="Actions"><span class="table-cell-content"><a class="table-link" href="/admin/entries/<%= entry.EntryID %>">Review</a></span></td>
   </tr><% }) %></tbody></table></div><% } %>
 </div>
 <%- include('partials/foot') %>

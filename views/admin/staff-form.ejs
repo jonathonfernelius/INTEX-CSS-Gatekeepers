@@ -1,0 +1,36 @@
+<%- include('partials/head', { title, active: 'staff' }) %>
+<section class="panel staff-edit-panel">
+  <div class="panel-heading"><div><h2>Edit <%= staff.StaffFirst %> <%= staff.StaffLast %></h2></div></div>
+  <% if (error) { %><div class="notice notice-error" role="alert"><%= error %></div><% } %>
+  <form method="post" action="/admin/staff/<%= encodeURIComponent(staffRecordEmail) %>" class="stack-form staff-form" data-staff-form>
+    <label>Email address<input name="StaffEmail" type="email" maxlength="254" autocomplete="off" required value="<%= staff.StaffEmail %>"></label>
+    <p class="form-hint">Changing the email updates database references. Sync any offline field reports before changing a field staff member’s email.</p>
+    <div class="staff-form-grid">
+      <label>First name<input name="StaffFirst" maxlength="100" required value="<%= staff.StaffFirst %>"></label>
+      <label>Last name<input name="StaffLast" maxlength="100" required value="<%= staff.StaffLast %>"></label>
+    </div>
+    <label>Clearance<select name="Clearance" required><% clearances.forEach((clearance) => { %><option value="<%= clearance %>" <%= staff.Clearance === clearance ? 'selected' : '' %>><%= clearance %></option><% }) %></select></label>
+      <p class="form-hint clearance-help">Admin can access this admin workspace. FieldStaff is intended for field-app access. None blocks online sign-in and sync while keeping this record for history. Offline data on a device cannot be revoked until it reconnects.</p>
+    <label>Set a new password<input name="password" type="password" minlength="12" maxlength="256" autocomplete="new-password"></label>
+    <p class="form-hint">Leave blank to keep the current password. Any new password is salted and hashed before storage.</p>
+    <label class="checkbox-row"><input type="checkbox" name="StaffMFA" value="true" <%= staff.StaffMFA ? 'checked' : '' %>><span>MFA enabled</span></label>
+    <p class="notice notice-error mfa-warning">MFA sign-in is not implemented yet. Enabling this flag will prevent this account from signing in.</p>
+    <div class="toolbar-actions"><button class="button button-primary" type="submit">Save changes</button><a class="button button-secondary" href="/admin/staff">Cancel</a></div>
+  </form>
+  <section class="delete-account" aria-labelledby="delete-account-heading">
+    <h3 id="delete-account-heading">Delete staff record</h3>
+    <p>Deletion is blocked when field records or audit history refer to this account. Choose None above to remove access and keep the history.</p>
+    <form method="post" action="/admin/staff/<%= encodeURIComponent(staffRecordEmail) %>/delete" onsubmit="return confirm('Delete this staff account? This cannot be undone.');">
+      <button class="button button-danger" type="submit">Delete staff account</button>
+    </form>
+  </section>
+</section>
+<script>
+document.querySelectorAll('[data-staff-form]').forEach((form) => {
+  form.addEventListener('submit', (event) => {
+    if (form.querySelector('[name="StaffMFA"]')?.checked
+      && !window.confirm('MFA sign-in is not implemented yet. This account will be unable to sign in. Continue?')) event.preventDefault();
+  });
+});
+</script>
+<%- include('partials/foot') %>

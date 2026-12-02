@@ -1,5 +1,4 @@
 <%- include('partials/head', { title, active: 'inquiries' }) %>
-<a class="back-link" href="/admin/inquiries">← All inquiries</a>
 <% if (saved) { %><div class="notice notice-success" role="status">Inquiry updated.</div><% } %>
 <div class="detail-grid">
   <section class="panel">
@@ -20,12 +19,13 @@
     </dl>
   </section>
   <section class="panel">
-    <p class="eyebrow">Internal workflow</p><h2>Update inquiry</h2>
+    <h2>Update inquiry</h2>
     <form method="post" action="/admin/inquiries/<%= inquiry.InquiryID %>" class="stack-form">
       <label>Status<select name="status" required><% statuses.forEach((item) => { %><option value="<%= item %>" <%= inquiry.Status === item ? 'selected' : '' %>><%= item %></option><% }) %></select></label>
       <label>Assigned staff<select name="responder"><option value="">Unassigned</option><% staff.forEach((person) => { %><option value="<%= person.StaffEmail %>" <%= inquiry.Responder === person.StaffEmail ? 'selected' : '' %>><%= [person.StaffFirst, person.StaffLast].join(' ') %> · <%= person.StaffEmail %></option><% }) %></select></label>
       <label>Internal notes<textarea name="internalNotes" rows="7"><%= inquiry.InternalNotes || '' %></textarea></label>
       <button class="button button-primary" type="submit">Save changes</button>
+      <a class="button button-secondary" href="/admin/inquiries">Cancel</a>
     </form>
     <p class="form-hint">Internal notes are visible to signed-in administrators only.</p>
   </section>

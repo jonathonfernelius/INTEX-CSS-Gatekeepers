@@ -3,10 +3,10 @@
 <div class="content-workspace">
   <aside class="content-list panel">
     <p class="eyebrow">Site sections</p><h2>Content library</h2>
-    <button class="content-item is-selected" type="button" data-content-item><span><strong>Home page</strong><small>Hero, mission, results</small></span><span class="status-pill">Published</span></button>
-    <button class="content-item" type="button" data-content-item><span><strong>Our work</strong><small>Pillars and project stories</small></span><span class="status-pill">Published</span></button>
-    <button class="content-item" type="button" data-content-item><span><strong>About us</strong><small>Mission, history, founders</small></span><span class="status-pill">Published</span></button>
-    <button class="content-item" type="button" data-content-item><span><strong>Get involved</strong><small>Donor and partner pathways</small></span><span class="status-pill">Published</span></button>
+    <button class="content-item is-selected" type="button" data-content-item aria-pressed="true"><span><strong>Home page</strong><small>Hero, mission, results</small></span><span class="status-pill">Published</span></button>
+    <button class="content-item" type="button" data-content-item aria-pressed="false"><span><strong>Our work</strong><small>Pillars and project stories</small></span><span class="status-pill">Published</span></button>
+    <button class="content-item" type="button" data-content-item aria-pressed="false"><span><strong>About us</strong><small>Mission, history, founders</small></span><span class="status-pill">Published</span></button>
+    <button class="content-item" type="button" data-content-item aria-pressed="false"><span><strong>Get involved</strong><small>Donor and partner pathways</small></span><span class="status-pill">Published</span></button>
   </aside>
   <section class="panel content-editor">
     <div class="panel-heading"><div><p class="eyebrow">Draft editor · Home page</p><h2>Update public copy</h2></div><span class="status-pill status-draft" data-draft-state>No draft changes</span></div>
@@ -16,15 +16,15 @@
       <label>Hero introduction<textarea name="introduction" rows="3">From Honiara, our local team helps children stay in school, improves access to clean water and safe homes, and creates jobs.</textarea></label>
       <label>Mission statement<textarea name="mission" rows="3">Uplift families in the Solomon Islands by bridging the gap between need and opportunity, with dignity, faith and self-reliance.</textarea></label>
       <div class="content-actions">
-        <button class="button button-secondary" type="button" data-preview>Preview draft</button>
+        <button class="button button-secondary" type="button" data-preview aria-controls="content-preview" aria-expanded="false">Preview draft</button>
         <button class="button button-secondary" type="button" data-save-draft>Save draft</button>
         <button class="button button-primary" type="button" data-publish>Publish update</button>
       </div>
     </form>
   </section>
 </div>
-<section class="panel preview-panel" data-preview-panel hidden>
-  <div class="panel-heading"><div><p class="eyebrow">Preview only</p><h2 data-preview-headline></h2></div><button class="text-button" type="button" data-close-preview>Close preview</button></div>
+<section class="panel preview-panel" data-preview-panel id="content-preview" aria-live="polite" tabindex="-1" hidden>
+  <div class="panel-heading"><div><p class="eyebrow">Preview only</p><h2 data-preview-headline></h2></div><button class="text-button" type="button" data-close-preview aria-label="Close draft preview">Close preview</button></div>
   <p data-preview-intro></p><blockquote data-preview-mission></blockquote>
 </section>
 <script src="<%= asset('/js/admin-content.js') %>" defer></script>

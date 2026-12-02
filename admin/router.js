@@ -69,6 +69,57 @@ function csvCell(value) {
   const text = value == null ? '' : String(value);
   return '"' + text.replace(/"/g, '""') + '"';
 }
+
+const defaultClearances = ['Admin', 'FieldStaff', 'None'];
+const staffListColumns = ['StaffEmail', 'StaffFirst', 'StaffLast', 'Clearance', 'StaffMFA'];
+function hashPassword(password) {
+  const salt = crypto.randomBytes(16);
+  const hash = crypto.scryptSync(password, salt, 64);
+  return salt.toString('hex') + ':' + hash.toString('hex');
+}
+function normalizeStaffInput(body) {
+  return {
+    StaffEmail: String(body.StaffEmail || '').trim().toLowerCase(),
+    StaffFirst: String(body.StaffFirst || '').trim(),
+    StaffLast: String(body.StaffLast || '').trim(),
+    Clearance: String(body.Clearance || '').trim(),
+    StaffMFA: body.StaffMFA === 'true',
+    password: String(body.password || ''),
+  };
+}
+function validateStaffInput(values, clearances, passwordRequired) {
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(values.StaffEmail) || values.StaffEmail.length > 254) return 'Enter a valid email address no longer than 254 characters.';
+  if (!values.StaffFirst || values.StaffFirst.length > 100) return 'First name is required and must be 100 characters or fewer.';
+  if (!values.StaffLast || values.StaffLast.length > 100) return 'Last name is required and must be 100 characters or fewer.';
+  if (!values.Clearance || values.Clearance.length > 100 || !clearances.includes(values.Clearance)) return 'Choose a recognized staff clearance.';
+  if (passwordRequired && values.password.length < 12) return 'Set a password with at least 12 characters.';
+  if (values.password && values.password.length < 12) return 'A new password must be at least 12 characters.';
+  if (values.password.length > 256) return 'Password must be 256 characters or fewer.';
+  return '';
+}
+async function loadStaffPageData(db) {
+  const staff = await db('Staff').select(staffListColumns).orderBy('StaffLast').orderBy('StaffFirst');
+  return { staff, clearances: defaultClearances };
+}
+async function renderStaffPage(res, db, options = {}) {
+  const data = await loadStaffPageData(db);
+  return res.status(options.status || 200).render('admin/staff', {
+    title: 'Staff accounts', active: 'staff', ...data,
+    error: options.error || '', form: options.form || {}, notice: options.notice || '',
+  });
+}
+async function renderStaffEditPage(res, db, email, options = {}) {
+  const staff = await db('Staff').where({ StaffEmail: email }).select(staffListColumns).first();
+  if (!staff) return res.status(404).render('admin/not-found', { title: 'Staff account not found' });
+  return res.status(options.status || 200).render('admin/staff-form', {
+    title: 'Edit staff account', active: 'staff', staff, staffRecordEmail: email,
+    clearances: defaultClearances, error: options.error || '',
+  });
+}
+function staffNotice(code) {
+  return ({ created: 'Staff account created.', updated: 'Staff account updated.', deleted: 'Staff account deleted.' })[code] || '';
+}
+
 function createAdminRouter(db) {
   const router = express.Router();
 
@@ -135,13 +186,136 @@ function createAdminRouter(db) {
 
   router.get('/', async (req, res, next) => {
     try {
-      const [inq, pending, approved] = await Promise.all([
+      const monthStart = new Date();
+      monthStart.setUTCDate(1);
+      monthStart.setUTCHours(0, 0, 0, 0);
+      const [inq, pending, approved, newInquiries, monthInquiries, staffCount] = await Promise.all([
         db('Inquiry').count({ count: '*' }).first(),
         db('Entry').where('Status', 'Pending').count({ count: '*' }).first(),
         db('Entry').where('Status', 'Approved').count({ count: '*' }).first(),
+        db('Inquiry').where('Status', 'New').count({ count: '*' }).first(),
+        db('Inquiry').where('Date', '>=', monthStart).count({ count: '*' }).first(),
+        db('Staff').count({ count: '*' }).first(),
       ]);
-      return res.render('admin/dashboard', { title: 'Overview', counts: { inquiries: Number(inq.count), pending: Number(pending.count), approved: Number(approved.count) } });
+      return res.render('admin/dashboard', { title: 'Overview', counts: {
+        inquiries: Number(inq.count), pending: Number(pending.count), approved: Number(approved.count),
+        newInquiries: Number(newInquiries.count), monthInquiries: Number(monthInquiries.count), staff: Number(staffCount.count),
+      } });
     } catch (err) { return next(err); }
+  });
+
+  router.get('/staff', async (req, res, next) => {
+    try { return await renderStaffPage(res, db, { notice: staffNotice(String(req.query.notice || '')) }); }
+    catch (err) { return next(err); }
+  });
+  router.post('/staff', async (req, res, next) => {
+    try {
+      const data = await loadStaffPageData(db);
+      const values = normalizeStaffInput(req.body);
+      const error = validateStaffInput(values, data.clearances, true);
+      if (error) return await renderStaffPage(res, db, { error, form: values, status: 400 });
+      await db.transaction(async (trx) => {
+        await trx('Staff').insert({
+          StaffEmail: values.StaffEmail, StaffFirst: values.StaffFirst, StaffLast: values.StaffLast,
+          Clearance: values.Clearance, StaffPasswordHash: hashPassword(values.password), StaffMFA: values.StaffMFA,
+        });
+        await addAudit(trx, req.admin.email, 'Staff', values.StaffEmail, 'created', { clearance: values.Clearance, mfaEnabled: values.StaffMFA });
+      });
+      return res.redirect('/admin/staff?notice=created');
+    } catch (err) {
+      if (err.code === '23505') return await renderStaffPage(res, db, { error: 'A staff account already uses that email address.', form: normalizeStaffInput(req.body), status: 409 });
+      return next(err);
+    }
+  });
+  router.get('/staff/:staffEmail/edit', async (req, res, next) => {
+    try {
+      const email = String(req.params.staffEmail || '').trim().toLowerCase();
+      const staff = await db('Staff').where({ StaffEmail: email }).select(staffListColumns).first();
+      if (!staff) return res.status(404).render('admin/not-found', { title: 'Staff account not found' });
+      const data = await loadStaffPageData(db);
+      return res.render('admin/staff-form', { title: 'Edit staff account', active: 'staff', staff, staffRecordEmail: email, clearances: data.clearances, error: '' });
+    } catch (err) { return next(err); }
+  });
+  router.post('/staff/:staffEmail', async (req, res, next) => {
+    try {
+      const oldEmail = String(req.params.staffEmail || '').trim().toLowerCase();
+      const before = await db('Staff').where({ StaffEmail: oldEmail }).first();
+      if (!before) return res.status(404).render('admin/not-found', { title: 'Staff account not found' });
+      const data = await loadStaffPageData(db);
+      const values = normalizeStaffInput(req.body);
+      const failure = validateStaffInput(values, data.clearances, false);
+      if (failure) return res.status(400).render('admin/staff-form', {
+        title: 'Edit staff account', active: 'staff', staff: { ...values, StaffEmail: values.StaffEmail || oldEmail }, staffRecordEmail: oldEmail,
+        clearances: data.clearances, error: failure,
+      });
+      if (before.Clearance === 'Admin' && values.Clearance !== 'Admin') {
+        const admins = await db('Staff').where('Clearance', 'Admin').count({ count: '*' }).first();
+        if (Number(admins.count) <= 1) return res.status(400).render('admin/staff-form', {
+          title: 'Edit staff account', active: 'staff', staff: { ...values, StaffEmail: values.StaffEmail || oldEmail }, staffRecordEmail: oldEmail,
+          clearances: data.clearances, error: 'You cannot remove Admin clearance from the last administrator.',
+        });
+      }
+      const changedEmail = values.StaffEmail !== oldEmail;
+      const newHash = values.password ? hashPassword(values.password) : before.StaffPasswordHash;
+      await db.transaction(async (trx) => {
+        const updated = {
+          StaffEmail: values.StaffEmail, StaffFirst: values.StaffFirst, StaffLast: values.StaffLast,
+          Clearance: values.Clearance, StaffPasswordHash: newHash, StaffMFA: values.StaffMFA,
+        };
+        if (changedEmail) {
+          await trx('Staff').insert(updated);
+          await trx('Inquiry').where('Responder', oldEmail).update({ Responder: values.StaffEmail });
+          await trx('Entry').where('StaffEmail', oldEmail).update({ StaffEmail: values.StaffEmail });
+          await trx('AdminAuditLog').where('StaffEmail', oldEmail).update({ StaffEmail: values.StaffEmail });
+          await trx('Staff').where('StaffEmail', oldEmail).del();
+        } else {
+          await trx('Staff').where('StaffEmail', oldEmail).update(updated);
+        }
+        const actorEmail = req.admin.email === oldEmail && changedEmail ? values.StaffEmail : req.admin.email;
+        await addAudit(trx, actorEmail, 'Staff', values.StaffEmail, 'updated', {
+          clearance: values.Clearance, emailChanged: changedEmail, passwordChanged: Boolean(values.password), mfaEnabled: values.StaffMFA,
+        });
+      });
+      if (changedEmail) for (const session of sessions.values()) {
+        if (session.email === oldEmail) {
+          session.email = values.StaffEmail;
+          session.name = [values.StaffFirst, values.StaffLast].join(' ');
+        }
+      }
+      return res.redirect('/admin/staff?notice=updated');
+    } catch (err) {
+      if (err.code === '23505') {
+        const data = await loadStaffPageData(db);
+        return res.status(409).render('admin/staff-form', {
+          title: 'Edit staff account', active: 'staff',
+          staff: { ...normalizeStaffInput(req.body), StaffEmail: String(req.body.StaffEmail || req.params.staffEmail).trim().toLowerCase() }, staffRecordEmail: String(req.params.staffEmail).trim().toLowerCase(),
+          clearances: data.clearances, error: 'A staff account already uses that email address.',
+        });
+      }
+      return next(err);
+    }
+  });
+  router.post('/staff/:staffEmail/delete', async (req, res, next) => {
+    try {
+      const email = String(req.params.staffEmail || '').trim().toLowerCase();
+      const target = await db('Staff').where({ StaffEmail: email }).first('StaffEmail', 'Clearance');
+      if (!target) return res.status(404).render('admin/not-found', { title: 'Staff account not found' });
+      if (email === req.admin.email) return await renderStaffEditPage(res, db, email, { error: 'You cannot delete the account you are currently using.', status: 400 });
+      if (target.Clearance === 'Admin') {
+        const admins = await db('Staff').where('Clearance', 'Admin').count({ count: '*' }).first();
+        if (Number(admins.count) <= 1) return await renderStaffEditPage(res, db, email, { error: 'You cannot delete the last administrator.', status: 400 });
+      }
+      await db.transaction(async (trx) => {
+        await addAudit(trx, req.admin.email, 'Staff', email, 'deleted', {});
+        await trx('Staff').where('StaffEmail', email).del();
+      });
+      return res.redirect('/admin/staff?notice=deleted');
+    } catch (err) {
+      if (err.code === '23503') return await renderStaffEditPage(res, db, String(req.params.staffEmail || '').trim().toLowerCase(), {
+        error: 'This account is linked to field records or audit history and cannot be deleted. Choose None to disable access and preserve its history.', status: 409,
+      });
+      return next(err);
+    }
   });
 
   router.get('/inquiries', async (req, res, next) => {
@@ -293,6 +467,19 @@ function createAdminRouter(db) {
       });
       return res.redirect('/admin/entries/' + id + '?saved=1');
     } catch (err) { return next(err); }
+  });
+
+  router.get('/documents', (req, res) => {
+    const newsletters = [
+      { name: 'Community Newsletter — Spring 2026.pdf', size: '1.4 MB', date: 'Demo record' },
+      { name: 'Community Newsletter — Winter 2025.pdf', size: '980 KB', date: 'Demo record' },
+    ];
+    const governance = [
+      { name: 'Annual Report 2025.pdf', size: '2.1 MB', date: 'Demo record' },
+      { name: 'Constitution and Bylaws.pdf', size: '640 KB', date: 'Demo record' },
+      { name: 'Child Safeguarding Policy.pdf', size: '510 KB', date: 'Demo record' },
+    ];
+    return res.render('admin/documents', { title: 'Document library', active: 'documents', newsletters, governance });
   });
 
   router.get('/content', (req, res) => res.render('admin/content', { title: 'Content publishing preview' }));
