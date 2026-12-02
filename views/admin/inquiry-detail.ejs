@@ -1,5 +1,4 @@
 <%- include('partials/head', { title, active: 'inquiries' }) %>
-<% if (saved) { %><div class="notice notice-success" role="status">Inquiry updated.</div><% } %>
 <div class="detail-grid">
   <section class="panel">
     <div class="panel-heading"><div><p class="eyebrow">Inquiry #<%= inquiry.InquiryID %></p><h2><%= [inquiry.UserFirst, inquiry.UserLast].filter(Boolean).join(' ') || inquiry.UserEmail %></h2></div><span class="status-pill"><%= inquiry.Status %></span></div>

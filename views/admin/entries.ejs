@@ -1,4 +1,5 @@
 <%- include('partials/head', { title, active: 'entries' }) %>
+<% if (notice) { %><div class="notice notice-success" role="status"><%= notice %></div><% } %>
 <div class="toolbar">
   <form class="filter-form" method="get" action="/admin/entries">
     <label>Status<select name="status"><option value="">All statuses</option><% statuses.forEach((item) => { %><option value="<%= item %>" <%= status === item ? 'selected' : '' %>><%= item %></option><% }) %></select></label>

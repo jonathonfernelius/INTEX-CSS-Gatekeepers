@@ -340,10 +340,16 @@ small {
   gap:14px;
   margin-bottom:16px
 }
+.inquiry-toolbar {
+  align-items:flex-start
+}
 .toolbar-actions {
   display:flex;
   align-items:center;
   gap:12px
+}
+.result-count {
+  white-space:nowrap
 }
 .toolbar-actions .button {
   white-space:nowrap
@@ -351,8 +357,9 @@ small {
 .filter-form {
   display:flex;
   align-items:end;
-  gap:12px;
-  flex-wrap:wrap
+  gap:10px;
+  flex-wrap:nowrap;
+  min-width:0
 }
 .filter-form label,.stack-form label {
   display:grid;
@@ -361,7 +368,7 @@ small {
   font-weight:700;
   color:#344255
 }
-.filter-form select,.stack-form input,.stack-form select,.stack-form textarea {
+.filter-form input,.filter-form select,.stack-form input,.stack-form select,.stack-form textarea {
   width:100%;
   min-height:42px;
   border:1px solid #cbd3dc;
@@ -369,6 +376,31 @@ small {
   background:#fff;
   padding:9px 11px;
   color:#25364a
+}
+.filter-form label:first-child {
+  flex:1 1 205px;
+  min-width:190px
+}
+.filter-form label:not(:first-child) {
+  flex:0 1 145px;
+  min-width:105px
+}
+.filter-form button {
+  flex:0 0 auto;
+  white-space:nowrap
+}
+@media(max-width:1100px) {
+  .inquiry-toolbar {
+    flex-direction:column;
+    align-items:stretch
+  }
+  .filter-form {
+    width:100%;
+    flex-wrap:wrap
+  }
+  .toolbar-actions {
+    align-self:flex-end
+  }
 }
 .stack-form textarea {
   resize:vertical
@@ -758,15 +790,20 @@ td small {
   .stat-card strong {
     font-size:2.2rem
   }
-  .toolbar {
+  .inquiry-toolbar {
     align-items:start;
     flex-direction:column
   }
   .filter-form {
-    width:100%
+    width:100%;
+    flex-wrap:wrap
   }
   .filter-form label {
-    flex:1;
+    flex:1 1 135px;
+    min-width:135px
+  }
+  .filter-form label:first-child {
+    flex:1 1 135px;
     min-width:135px
   }
   .filter-form button {

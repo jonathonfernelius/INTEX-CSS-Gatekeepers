@@ -336,6 +336,7 @@ function createAdminRouter(db) {
         statuses: inquiryStatuses,
         types: ['donor', 'funder', 'university', 'business', 'volunteer', 'other'],
         pillars: ['education', 'water-shelter', 'jobs', 'humanitarian'],
+        notice: req.query.notice === 'updated' ? 'Inquiry updated.' : '',
       });
     } catch (err) { return next(err); }
   });
@@ -410,7 +411,7 @@ function createAdminRouter(db) {
         await trx('Inquiry').where('InquiryID', id).update({ Status: status, Responder: responder, InternalNotes: internalNotes || null });
         await addAudit(trx, req.admin.email, 'Inquiry', id, 'updated', { fromStatus: before.Status, toStatus: status, responder, internalNotesChanged: (before.InternalNotes || '') !== internalNotes });
       });
-      return res.redirect('/admin/inquiries/' + id + '?saved=1');
+      return res.redirect('/admin/inquiries?notice=updated');
     } catch (err) { return next(err); }
   });
 
@@ -421,7 +422,10 @@ function createAdminRouter(db) {
         .select('e.EntryID', 'e.StaffEmail', 'e.ProjOrBus', 'e.Pillar', 'e.EntryType', 'e.Date', 'e.City', 'e.Province', 'e.Note', 'e.Status', 'e.CreatedAt', 's.StaffFirst', 's.StaffLast')
         .orderBy('e.Date', 'desc');
       if (['Pending', 'Approved', 'Rejected'].includes(status)) query.where('e.Status', status);
-      return res.render('admin/entries', { title: 'Record review', entries: await query, status, statuses: ['Pending', 'Approved', 'Rejected'] });
+      return res.render('admin/entries', {
+        title: 'Record review', entries: await query, status, statuses: ['Pending', 'Approved', 'Rejected'],
+        notice: req.query.notice === 'updated' ? 'Record status updated.' : '',
+      });
     } catch (err) { return next(err); }
   });
 
@@ -450,7 +454,7 @@ function createAdminRouter(db) {
         db('EntryMetricPhoto as ep').join('Photo as p', 'ep.PhotoID', 'p.PhotoID').where('ep.EntryID', entry.EntryID).select('p.PhotoID', 'p.Description'),
       ]);
       const photoItems = photos.map((photo) => ({ ...photo, url: '/admin/entries/' + entry.EntryID + '/photos/' + photo.PhotoID }));
-      return res.render('admin/entry-detail', { title: 'Record review', entry, metrics, photos: photoItems, saved: req.query.saved === '1' });
+      return res.render('admin/entry-detail', { title: 'Record review', entry, metrics, photos: photoItems });
     } catch (err) { return next(err); }
   });
 
@@ -465,7 +469,7 @@ function createAdminRouter(db) {
         await trx('Entry').where('EntryID', id).update({ Status: status });
         await addAudit(trx, req.admin.email, 'Entry', id, 'status changed', { fromStatus: before.Status, toStatus: status });
       });
-      return res.redirect('/admin/entries/' + id + '?saved=1');
+      return res.redirect('/admin/entries?notice=updated');
     } catch (err) { return next(err); }
   });
 

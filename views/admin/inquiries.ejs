@@ -1,12 +1,13 @@
 <%- include('partials/head', { title, active: 'inquiries' }) %>
-<div class="toolbar">
+<% if (notice) { %><div class="notice notice-success" role="status"><%= notice %></div><% } %>
+<div class="toolbar inquiry-toolbar">
   <form class="filter-form" method="get" action="/admin/inquiries">
     <label>Search<input name="q" value="<%= filters.search %>" placeholder="Name, email, organization"></label>
-    <label>Status<select name="status"><option value="">All statuses</option><% statuses.forEach((item) => { %><option value="<%= item %>" <%= filters.status === item ? 'selected' : '' %>><%= item %></option><% }) %></select></label>
-    <label>Type<select name="type"><option value="">All types</option><% types.forEach((item) => { %><option value="<%= item %>" <%= filters.type === item ? 'selected' : '' %>><%= item %></option><% }) %></select></label>
-    <label>Pillar<select name="pillar"><option value="">All pillars</option><% pillars.forEach((item) => { %><option value="<%= item %>" <%= filters.pillar === item ? 'selected' : '' %>><%= item %></option><% }) %></select></label>
-    <label>Owner<select name="owner"><option value="">All owners</option><% staff.forEach((person) => { %><option value="<%= person.StaffEmail %>" <%= filters.owner === person.StaffEmail ? 'selected' : '' %>><%= [person.StaffFirst, person.StaffLast].join(' ') %></option><% }) %></select></label>
-    <button class="button button-secondary" type="submit">Filter</button>
+    <label>Status<select name="status"><option value="">All</option><% statuses.forEach((item) => { %><option value="<%= item %>" <%= filters.status === item ? 'selected' : '' %>><%= item %></option><% }) %></select></label>
+    <label>Type<select name="type"><option value="">All</option><% types.forEach((item) => { %><option value="<%= item %>" <%= filters.type === item ? 'selected' : '' %>><%= item %></option><% }) %></select></label>
+    <label>Pillar<select name="pillar"><option value="">All</option><% pillars.forEach((item) => { %><option value="<%= item %>" <%= filters.pillar === item ? 'selected' : '' %>><%= item %></option><% }) %></select></label>
+    <label>Owner<select name="owner"><option value="">All</option><% staff.forEach((person) => { %><option value="<%= person.StaffEmail %>" <%= filters.owner === person.StaffEmail ? 'selected' : '' %>><%= [person.StaffFirst, person.StaffLast].join(' ') %></option><% }) %></select></label>
+    <button class="button button-primary" type="submit">Apply Filter</button>
   </form>
   <div class="toolbar-actions">
     <span class="result-count"><%= inquiries.length %> shown</span>

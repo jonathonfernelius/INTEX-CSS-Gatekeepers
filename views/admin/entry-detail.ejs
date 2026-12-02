@@ -1,6 +1,4 @@
 <%- include('partials/head', { title, active: 'entries' }) %>
-<a class="back-link" href="/admin/entries">← All field records</a>
-<% if (saved) { %><div class="notice notice-success" role="status">Record status updated.</div><% } %>
 <div class="detail-grid">
   <section class="panel">
     <div class="panel-heading"><div><p class="eyebrow">Field record #<%= entry.EntryID %></p><h2><%= entry.ProjOrBus %></h2></div><span class="status-pill status-<%= entry.Status.toLowerCase() %>"><%= entry.Status %></span></div>
@@ -17,11 +15,12 @@
     <% if (!photos.length) { %><p class="muted">No photos are linked to this record.</p><% } else { %><ul class="photo-list"><% photos.forEach((photo) => { %><li><img class="evidence-photo" src="<%= photo.url %>" alt="<%= photo.Description %>" loading="lazy"><span><%= photo.Description %></span></li><% }) %></ul><% } %>
   </section>
   <section class="panel">
-    <p class="eyebrow">Review decision</p><h2>Approve public reporting</h2>
+    <h2>Approve public reporting</h2>
     <p class="muted">Approved records are the source for future public results. Check the metrics and context before approving.</p>
     <form method="post" action="/admin/entries/<%= entry.EntryID %>/status" class="stack-form">
       <label>Review status<select name="status" required><option value="Pending" <%= entry.Status === 'Pending' ? 'selected' : '' %>>Pending</option><option value="Approved" <%= entry.Status === 'Approved' ? 'selected' : '' %>>Approved</option><option value="Rejected" <%= entry.Status === 'Rejected' ? 'selected' : '' %>>Rejected</option></select></label>
       <button class="button button-primary" type="submit">Save review decision</button>
+      <a class="button button-secondary" href="/admin/entries">Cancel</a>
     </form>
   </section>
 </div>
