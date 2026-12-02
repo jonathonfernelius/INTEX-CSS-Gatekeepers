@@ -88,8 +88,10 @@
 
   if (panel) {
     var link = panel.querySelector('[data-donate-link]');
+    var closeButton = panel.querySelector('.donate-close');
+    var hideTimeout;
     var focusables = function () {
-      return Array.prototype.slice.call(panel.querySelectorAll('button, a[href], input'));
+      return panel.querySelectorAll('button:not([disabled]), a[href], input[name="amount"]:checked');
     };
     var updateLink = function () {
       var chosen = panel.querySelector('input[name="amount"]:checked');
@@ -98,19 +100,23 @@
 
     var openPanel = function (trigger) {
       opener = trigger;
+      window.clearTimeout(hideTimeout);
+      panel.inert = false;
       panel.hidden = false;
       backdrop.hidden = false;
       updateLink();
       window.requestAnimationFrame(function () {
+        if (panel.inert) return;
         root.classList.add('donate-open');
-        panel.querySelector('.donate-close').focus();
+        closeButton.focus();
       });
       document.addEventListener('keydown', onKey);
     };
     var closePanel = function () {
+      panel.inert = true;
       root.classList.remove('donate-open');
       document.removeEventListener('keydown', onKey);
-      window.setTimeout(function () { panel.hidden = true; backdrop.hidden = true; }, reduceMotion ? 0 : 500);
+      hideTimeout = window.setTimeout(function () { panel.hidden = true; backdrop.hidden = true; }, reduceMotion ? 0 : 500);
       if (opener) opener.focus();
     };
     // Esc closes; Tab stays inside the panel while it is open.
@@ -160,9 +166,19 @@
     });
   });
 
-  // ----- Impact: one mark per person or station, lit in loosely shuffled reading order -----
+  // ----- Impact: one mark per person or station, lit in random order -----
+  // All rows start together when the first one comes into view and fill at
+  // the same steady pace (linear, same duration), so they finish together.
+  var IMPACT_MS = 1000;
   var impactRows = document.querySelectorAll('[data-impact]');
   if (impactRows.length && !reduceMotion && 'IntersectionObserver' in window) {
+    var shuffle = function (list) {
+      for (var i = list.length - 1; i > 0; i--) {
+        var j = Math.floor(Math.random() * (i + 1));
+        var swap = list[i]; list[i] = list[j]; list[j] = swap;
+      }
+      return list;
+    };
     var fillRow = function (row, instant) {
       impactObserver.unobserve(row);
       row.setAttribute('data-filled', '');
@@ -175,25 +191,25 @@
         return;
       }
 
-      var order = Array.from(row.querySelectorAll('.marks use'), function (mark, index) {
-        return { mark: mark, at: index + Math.random() * 60 };
-      }).sort(function (a, b) { return a.at - b.at; });
+      var order = shuffle(Array.from(row.querySelectorAll('.marks use')));
+      var total = Number(number.dataset.count) || order.length;
       var start = null;
       var lit = 0;
       function step(now) {
         if (start === null) start = now;
-        var progress = Math.min(1, (now - start) / 1600);
-        var eased = 1 - Math.pow(1 - progress, 2);
-        var target = Math.round(eased * order.length);
-        while (lit < target) order[lit++].mark.classList.add('on');
-        number.textContent = progress < 1 ? String(target) : finalText;
+        var progress = Math.min(1, (now - start) / IMPACT_MS);
+        var target = Math.round(progress * order.length);
+        while (lit < target) order[lit++].classList.add('on');
+        // The number counts people, which can differ from the mark count.
+        number.textContent = progress < 1 ? String(Math.round(progress * total)) : finalText;
         if (progress < 1) window.requestAnimationFrame(step);
       }
       window.requestAnimationFrame(step);
     };
     var impactObserver = new IntersectionObserver(function (entries) {
-      entries.forEach(function (entry) {
-        if (entry.isIntersecting && !entry.target.hasAttribute('data-filled')) fillRow(entry.target, false);
+      if (!entries.some(function (entry) { return entry.isIntersecting; })) return;
+      impactRows.forEach(function (row) {
+        if (row.classList.contains('is-counting') && !row.hasAttribute('data-filled')) fillRow(row, false);
       });
     }, { rootMargin: '0px 0px -15% 0px', threshold: 0.35 });
 
@@ -528,4 +544,65 @@
   } else {
     revealables.forEach(function (el) { el.classList.add('is-visible'); });
   }
+
+  // ----- Homepage island graphic -----
+  document.querySelectorAll('[data-islands]').forEach(function (wrap) {
+    var tip = wrap.querySelector('[data-islands-tip]');
+    var islands = wrap.querySelectorAll('[data-island]');
+    var active = null;
+
+    if (!reduceMotion && 'IntersectionObserver' in window) {
+      wrap.classList.add('is-waiting');
+      var riseObserver = new IntersectionObserver(function (entries) {
+        if (!entries[0].isIntersecting) return;
+        wrap.classList.remove('is-waiting');
+        wrap.classList.add('is-risen');
+        riseObserver.disconnect();
+      }, { threshold: 0.35 });
+      riseObserver.observe(wrap);
+    }
+
+    function show(island) {
+      if (active) active.classList.remove('is-active');
+      active = island;
+      island.classList.add('is-active');
+      var name = document.createElement('strong');
+      name.textContent = island.dataset.island;
+      var province = document.createElement('span');
+      province.textContent = island.dataset.province;
+      tip.replaceChildren(name, province);
+      if (island.dataset.note) {
+        var note = document.createElement('span');
+        note.className = 'islands-tip-note';
+        note.textContent = island.dataset.note;
+        tip.append(note);
+      }
+
+      var box = island.getBoundingClientRect();
+      var frame = wrap.getBoundingClientRect();
+      tip.hidden = false;
+      var half = tip.offsetWidth / 2;
+      var x = Math.min(Math.max(box.left + box.width / 2 - frame.left, half), frame.width - half);
+      var below = box.top - tip.offsetHeight - 12 < 80;
+      tip.classList.toggle('is-below', below);
+      tip.style.left = x + 'px';
+      tip.style.top = (below ? box.bottom : box.top) - frame.top + 'px';
+    }
+
+    function hide() {
+      if (active) active.classList.remove('is-active');
+      active = null;
+      tip.hidden = true;
+    }
+
+    islands.forEach(function (island) {
+      island.addEventListener('pointerenter', function (event) { if (event.pointerType === 'mouse') show(island); });
+      island.addEventListener('pointerleave', function (event) { if (event.pointerType === 'mouse') hide(); });
+      island.addEventListener('click', function () { show(island); });
+      island.addEventListener('focus', function () { show(island); });
+      island.addEventListener('blur', hide);
+    });
+    document.addEventListener('click', function (event) { if (active && !wrap.contains(event.target)) hide(); });
+    document.addEventListener('keydown', function (event) { if (event.key === 'Escape' && active) hide(); });
+  });
 })();

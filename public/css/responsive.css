@@ -57,12 +57,20 @@ fieldset {
 
 .header-inner {
   gap: clamp(12px, 2vw, 32px);
+}
+
+.header-inner,
+.hero-brand-bar {
   min-height: 72px;
+}
+
+.brand,
+.hero-clean .hero-logo {
+  width: clamp(150px, 15vw, 220px);
 }
 
 .brand {
   flex-shrink: 0;
-  width: clamp(125px, 15vw, 220px);
   max-width: 55%;
 }
 
@@ -73,19 +81,6 @@ fieldset {
 .site-nav a {
   font-size: clamp(0.9rem, 0.8rem + 0.15vw, 1.15rem);
   white-space: nowrap;
-}
-
-/* Keep the Get Involved button visible
-   against the homepage photograph. */
-
-.site-header.over-hero:not(.is-solid) .site-nav .nav-cta {
-  color: #fff;
-  border-color: rgba(255, 255, 255, 0.8);
-}
-
-.site-header.over-hero:not(.is-solid) .site-nav .nav-cta:hover {
-  color: var(--navy);
-  background: #fff;
 }
 
 /* Switch to the existing mobile menu before
@@ -129,18 +124,6 @@ fieldset {
     white-space: normal;
   }
 
-  .js .site-header .site-nav .nav-cta,
-  .js .site-header.over-hero:not(.is-solid) .site-nav .nav-cta {
-    color: var(--navy);
-    border-color: var(--navy);
-    text-align: center;
-  }
-
-  .js .site-nav .nav-cta:hover {
-    background: var(--navy);
-    color: #fff;
-  }
-
   .site-nav a::after {
     display: none;
   }
@@ -168,170 +151,6 @@ fieldset {
   .no-js .site-nav a {
     color: var(--navy);
     white-space: normal;
-  }
-
-}
-
-
-/* ---------- Homepage hero ---------- */
-
-.hero {
-  min-height: 100vh;
-  min-height: 100svh;
-  height: auto;
-  align-items: flex-end;
-}
-
-.hero-content {
-  width: 100%;
-  max-width: clamp(1200px, 90vw, 2200px);
-  padding-top: clamp(108px, 15vh, 180px);
-  padding-bottom: clamp(48px, 8vh, 120px);
-}
-
-.hero h1 {
-  font-size: clamp(2.25rem, 1.2rem + 3.5vw, 8rem);
-  max-width: 15ch;
-  line-height: 1.04;
-  margin-bottom: 0.4em;
-}
-
-.hero-logo {
-  width: clamp(180px, 19vw, 400px);
-  max-width: 75%;
-}
-
-.hero-brand {
-  margin-bottom: clamp(16px, 2vw, 32px);
-}
-
-.hero-info {
-  font-size: clamp(1rem, 0.85rem + 0.45vw, 1.6rem);
-  max-width: 36ch;
-  line-height: 1.55;
-}
-
-.hero-actions {
-  gap: clamp(12px, 2vw, 28px);
-  margin-top: clamp(20px, 3vh, 36px);
-}
-
-.hero-img {
-  object-fit: cover;
-  object-position: 68% 30%;
-}
-
-
-/* Wide compositions: text left, subject right. */
-
-@media (min-width: 64.01em) {
-
-  .hero-media::after {
-    background:
-      linear-gradient(
-        90deg,
-        rgba(14, 36, 64, 0.96) 0%,
-        rgba(14, 36, 64, 0.80) 30%,
-        rgba(14, 36, 64, 0.15) 65%,
-        rgba(14, 36, 64, 0) 85%
-      ),
-      linear-gradient(
-        180deg,
-        rgba(14, 36, 64, 0.55),
-        transparent 25%
-      );
-  }
-
-}
-
-
-/* Extremely wide displays: prevent the content
-   from sitting in a tiny area at the bottom. */
-
-@media (min-aspect-ratio: 21/9) and (min-width: 64.01em) {
-
-  .hero {
-    align-items: center;
-  }
-
-  .hero-content {
-    padding-top: clamp(100px, 12vh, 180px);
-    padding-bottom: clamp(50px, 8vh, 120px);
-  }
-
-  .hero h1 {
-    font-size: clamp(2.5rem, 5.5vh, 8rem);
-  }
-
-}
-
-
-/* Narrow and portrait compositions. */
-
-@media (max-width: 64em), (max-aspect-ratio: 4/5) {
-
-  .hero-content {
-    padding-top: clamp(180px, 32vh, 440px);
-    padding-bottom: clamp(48px, 7vh, 100px);
-  }
-
-  .hero h1 {
-    font-size: clamp(2.1rem, 1.2rem + 4vw, 5rem);
-    max-width: 17ch;
-  }
-
-  .hero-img {
-    object-position: 65% 20%;
-  }
-
-  .hero-media::after {
-    background:
-      linear-gradient(
-        0deg,
-        rgba(14, 36, 64, 0.99) 0%,
-        rgba(14, 36, 64, 0.90) 30%,
-        rgba(14, 36, 64, 0.45) 55%,
-        transparent 82%
-      ),
-      linear-gradient(
-        180deg,
-        rgba(14, 36, 64, 0.6),
-        transparent 22%
-      );
-  }
-
-}
-
-
-/* Short windows, landscape phones and zoomed pages.
-   Let users scroll to the rest of the hero. */
-
-@media (max-height: 600px) {
-
-  .hero-content {
-    padding-top: 108px;
-    padding-bottom: 48px;
-  }
-
-  .hero-brand {
-    margin-bottom: 16px;
-  }
-
-}
-
-@media (max-width: 25em) {
-
-  .hero h1 {
-    font-size: clamp(1.9rem, 8vw, 2.5rem);
-  }
-
-  .hero-actions {
-    align-items: stretch;
-    flex-direction: column;
-  }
-
-  .hero-actions .link-light {
-    align-self: center;
   }
 
 }
@@ -378,7 +197,6 @@ fieldset {
 .pillars,
 .pilot-list,
 .mission-pillars,
-.work-detail-grid,
 .island-community-grid {
   grid-template-columns:
     repeat(auto-fit, minmax(min(100%, 240px), 1fr));
@@ -456,12 +274,6 @@ fieldset {
     repeat(auto-fit, minmax(min(100%, 320px), 1fr));
 
   gap: clamp(24px, 4vw, 72px);
-}
-
-.island-teaser-photo {
-  height: auto;
-  aspect-ratio: 4 / 3;
-  object-fit: cover;
 }
 
 .island-origin-figure img {
@@ -600,31 +412,6 @@ fieldset {
 }
 
 
-/* ---------- Footer ---------- */
-
-.footer-inner {
-  grid-template-columns:
-    repeat(auto-fit, minmax(min(100%, 260px), 1fr));
-
-  gap: clamp(24px, 4vw, 56px);
-  align-items: start;
-}
-
-.footer-meta,
-.footer-about {
-  min-width: 0;
-  overflow-wrap: anywhere;
-}
-
-.footer-nav {
-  flex-wrap: wrap;
-}
-
-.site-footer {
-  padding-bottom: 100px;
-}
-
-
 /* ---------- Older browser fallback ---------- */
 
 @supports not (width: min(100%, 240px)) {
@@ -641,7 +428,7 @@ fieldset {
   .inquiry-layout,
   .form-two-col,
   .checkbox-grid,
-  .footer-inner {
+  .footer-top {
     grid-template-columns: 1fr;
   }
 
@@ -675,37 +462,8 @@ fieldset {
     font-size: clamp(1.2rem, 1.1vw, 5rem);
   }
 
-  .hero-content {
-    width: 100%;
-    max-width: 92vw;
-    padding-bottom: 8vh;
-  }
-
-  .hero h1 {
-    font-size: 6vw;
-    max-width: 15ch;
-  }
-
-  .hero-logo {
-    width: 19vw;
-    max-width: 75%;
-  }
-
-  .hero-info {
-    font-size: 1.4vw;
-    max-width: 40ch;
-  }
-
-  .hero-actions {
-    gap: 1.8vw;
-  }
-
-  .hero-actions .btn,
-  .hero-actions .link-light {
-    font-size: 1.2vw;
-  }
-
-  .header-inner {
+  .header-inner,
+  .hero-brand-bar {
     min-height: 5vw;
   }
 

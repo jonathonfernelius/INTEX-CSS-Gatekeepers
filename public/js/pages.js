@@ -30,3 +30,32 @@
     if (!menu.contains(event.target) && !menuButton.contains(event.target)) closeMenu();
   });
 })();
+
+(function () {
+  'use strict';
+
+  var comparison = document.querySelector('[data-photo-compare]');
+  if (!comparison) return;
+
+  var photos = comparison.querySelector('.before-after-grid');
+  var slider = comparison.querySelector('.before-after-range');
+  var divider = comparison.querySelector('.before-after-divider');
+  var hint = comparison.querySelector('.before-after-hint');
+
+  function showSplit() {
+    var before = slider.valueAsNumber;
+    photos.style.setProperty('--split', before + '%');
+    slider.setAttribute('aria-valuetext', before + '% before, ' + (100 - before) + '% after');
+  }
+
+  slider.addEventListener('input', function () {
+    hint.hidden = true;
+    showSplit();
+  });
+
+  showSplit();
+  comparison.classList.add('is-comparison');
+  slider.hidden = false;
+  divider.hidden = false;
+  hint.hidden = false;
+})();

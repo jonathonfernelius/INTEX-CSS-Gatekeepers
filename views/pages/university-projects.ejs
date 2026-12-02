@@ -1,0 +1,154 @@
+<%- include('../partials/head') %>
+<%
+  // University projects board. Project data lives in data/university-projects.js
+  // (passed in as `board`). The filters are a plain GET form and the discipline
+  // tags are plain links, so everything works without JavaScript;
+  // public/js/university-projects.js filters in place when it can.
+  const shownCount = board.projects.filter((p) => shownSlugs.has(p.slug)).length;
+  const isFiltered = Boolean(filters.pillar || filters.discipline || filters.mode);
+  const countBy = (test) => board.projects.filter(test).length;
+%>
+
+<section class="board-hero" aria-labelledby="page-heading">
+  <div class="wrap board-hero-inner">
+    <div>
+      <p class="eyebrow">Get involved · Universities</p>
+      <h1 id="page-heading">Student projects with SR&amp;C</h1>
+      <p class="board-hero-deck">University teams work on practical problems drawn from SR&amp;C’s programs in the Solomon Islands, with funding released at agreed milestones.</p>
+    </div>
+    <dl class="hero-facts">
+      <div><dt>Example projects</dt><dd><%= board.projects.length %></dd></div>
+      <div><dt>Program areas</dt><dd><%= Object.keys(board.pillars).length %></dd></div>
+      <div><dt>Fully remote</dt><dd><%= countBy((p) => p.mode === 'remote') %></dd></div>
+    </dl>
+  </div>
+</section>
+
+<section class="board-section" id="projects" aria-labelledby="board-heading">
+  <div class="wrap">
+    <div class="board-top">
+      <div>
+        <p class="eyebrow">Project board</p>
+        <h2 class="board-title" id="board-heading">Example projects</h2>
+      </div>
+      <p class="example-flag">Illustrative examples based on SR&amp;C’s current programs. Details in [brackets] are pending confirmation.</p>
+    </div>
+
+    <form class="board-filters" method="get" action="/university-projects#projects" data-board-filters>
+      <fieldset class="seg-group">
+        <legend>Program area</legend>
+        <div class="seg">
+          <label><input type="radio" name="pillar" value=""<%= filters.pillar ? '' : ' checked' %>><span>All</span></label>
+          <% Object.entries(board.pillars).forEach(([key, label]) => { %>
+            <label><input type="radio" name="pillar" value="<%= key %>"<%= filters.pillar === key ? ' checked' : '' %>><span><%= label %> <small>(<%= countBy((p) => p.pillar === key) %>)</small></span></label>
+          <% }) %>
+        </div>
+      </fieldset>
+      <fieldset class="seg-group">
+        <legend>Location</legend>
+        <div class="seg">
+          <label><input type="radio" name="mode" value=""<%= filters.mode ? '' : ' checked' %>><span>Any</span></label>
+          <% Object.entries(board.modes).forEach(([key, label]) => { %>
+            <label><input type="radio" name="mode" value="<%= key %>"<%= filters.mode === key ? ' checked' : '' %>><span><%= label %></span></label>
+          <% }) %>
+        </div>
+      </fieldset>
+      <div class="filter-row">
+        <label class="filter-select">
+          <span>Discipline</span>
+          <select name="discipline">
+            <option value="">All disciplines</option>
+            <% Object.entries(board.disciplines).forEach(([key, label]) => { %>
+              <option value="<%= key %>"<%= filters.discipline === key ? ' selected' : '' %>><%= label %></option>
+            <% }) %>
+          </select>
+        </label>
+        <button class="btn btn-outline filter-submit" type="submit">Apply filters</button>
+        <a class="filter-clear" href="/university-projects#projects" data-filter-clear<%= isFiltered ? '' : ' hidden' %>>Reset filters</a>
+      </div>
+    </form>
+
+    <p class="board-count" role="status" data-board-count>Showing <%= shownCount %> of <%= board.projects.length %> projects</p>
+
+    <ul class="project-grid" data-project-list>
+      <% board.projects.forEach((project) => { %>
+        <li class="project-card" id="project-<%= project.slug %>"
+            data-pillar="<%= project.pillar %>"
+            data-disciplines="<%= project.disciplines.join(' ') %>"
+            data-mode="<%= project.mode %>"<%= shownSlugs.has(project.slug) ? '' : ' hidden' %>>
+          <div class="project-head">
+            <p class="project-pillar"><%= board.pillars[project.pillar] %></p>
+            <p class="project-status status-<%= project.status %>"><%= board.statuses[project.status] %></p>
+          </div>
+          <h3><%= project.title %></h3>
+          <p class="project-problem"><%= project.problem %></p>
+          <dl class="project-meta">
+            <div><dt>Location</dt><dd><%= board.modes[project.mode] %></dd></div>
+            <div>
+              <dt>Disciplines</dt>
+              <dd class="discipline-tags">
+                <% project.disciplines.forEach((d) => { %><a href="/university-projects?discipline=<%= d %>#projects" data-discipline="<%= d %>"><%= board.disciplines[d] %></a><% }) %>
+              </dd>
+            </div>
+          </dl>
+          <details class="project-more">
+            <summary>Scope and deliverables</summary>
+            <dl class="project-facts">
+              <div><dt>Student role</dt><dd><%= project.tasks %></dd></div>
+              <div><dt>Term</dt><dd><%= project.term %></dd></div>
+              <div><dt>Deliverables</dt><dd><%= project.deliverables.join('; ') %></dd></div>
+            </dl>
+            <a class="card-link" href="/inquiry?type=university">Ask about this project <span aria-hidden="true">&rarr;</span></a>
+          </details>
+        </li>
+      <% }) %>
+    </ul>
+
+    <p class="board-empty" data-board-empty<%= shownCount ? ' hidden' : '' %>>
+      No projects match these filters. <a href="/university-projects#projects" data-filter-clear-inline>Reset filters</a> or <a href="/inquiry?type=university">propose a project</a>.
+    </p>
+  </div>
+</section>
+
+<section class="steps-section section-pad" aria-labelledby="steps-heading">
+  <div class="wrap">
+    <p class="eyebrow">Process</p>
+    <h2 class="board-title" id="steps-heading">How a partnership works</h2>
+    <ol class="partner-steps">
+      <% board.partnershipSteps.forEach((step, index) => { %>
+        <li>
+          <span class="number-label"><%= String(index + 1).padStart(2, '0') %></span>
+          <h3><%= step.title %></h3>
+          <p><%= step.text %></p>
+        </li>
+      <% }) %>
+    </ol>
+  </div>
+</section>
+
+<section class="faq-section section-pad" aria-labelledby="board-faq-heading">
+  <div class="wrap faq-grid">
+    <div>
+      <p class="eyebrow">FAQ</p>
+      <h2 class="board-title" id="board-faq-heading">Common questions</h2>
+    </div>
+    <div class="faq-list">
+      <% board.faqs.forEach((item) => { %>
+        <details>
+          <summary><%= item.q %></summary>
+          <p><%= item.a %></p>
+        </details>
+      <% }) %>
+    </div>
+  </div>
+</section>
+
+<section class="page-cta section-pad" aria-labelledby="board-cta-heading">
+  <div class="wrap page-cta-inner">
+    <div><p class="eyebrow eyebrow-light">Next step</p><h2 class="section-title" id="board-cta-heading">Discuss a project with SR&amp;C.</h2></div>
+    <a class="btn btn-sun" href="/inquiry?type=university">Start an inquiry</a>
+  </div>
+</section>
+
+<script src="<%= asset('/js/university-projects.js') %>" defer></script>
+<%- include('../partials/footer') %>
