@@ -375,7 +375,7 @@
       var counts = {};
       entry.metrics.forEach(function (m) { counts[m.type] = m.value; });
       return {
-        id: entry.id, activityId: activity.id, when: whenFor(entry.date), date: entry.date,
+        id: entry.id, activityId: activity.id, photoMetric: entry.photoMetric, when: whenFor(entry.date), date: entry.date,
         place: { city: entry.city, province: entry.province }, newPlace: !known,
         counts: counts, note: entry.note || '', step: STEPS,
         startedAt: entry.createdAt, updatedAt: new Date().toISOString(),
@@ -953,6 +953,9 @@
       if (bad) return bad + ' must be a number, 0 or more.';
     }
     if (n === 4 && photosBusy) return 'Wait for the photos to finish.';
+    if (n === 4 && photos.length && !photoMetric()) {
+      return countsList().length ? 'Choose which metric the photos support.' : 'Add a number for the metric these photos support.';
+    }
     return '';
   }
 
@@ -1101,8 +1104,28 @@
       });
       list.appendChild(el('li', {}, [el('img', { src: p.url, alt: 'Photo ' + (i + 1) }), remove]));
     });
+    var metrics = countsList();
+    $('#photo-metric-field').hidden = !photos.length || metrics.length < 2;
+    var selector = $('#photo-metric');
+    selector.replaceChildren(el('option', { value: '', text: 'Choose a metric' }));
+    metrics.forEach(function (metric) {
+      selector.appendChild(el('option', { value: metric.type, text: metric.type }));
+    });
+    selector.value = photoMetric() || '';
     for (var b = 0; b < photosBusy; b++) list.appendChild(el('li', { class: 'busy', text: 'Shrinking…' }));
   }
+
+  function photoMetric() {
+    if (!photos.length) return null;
+    var metrics = countsList();
+    if (metrics.length === 1) return metrics[0].type;
+    return metrics.some(function (metric) { return metric.type === draft.photoMetric; }) ? draft.photoMetric : null;
+  }
+
+  $('#photo-metric').addEventListener('change', function (e) {
+    draft.photoMetric = e.target.value;
+    saveDraft();
+  });
 
   ['#camera', '#gallery'].forEach(function (sel) {
     $(sel).addEventListener('change', function (e) {
@@ -1161,6 +1184,7 @@
       city: draft.place.city.trim(),
       metrics: countsList(),
       note: (draft.note || '').trim(),
+      photoMetric: photoMetric(),
       photoIds: photos.map(function (ph) { return ph.id; }),
       createdAt: new Date().toISOString(),
     };
