@@ -34,6 +34,46 @@
 (function () {
   'use strict';
 
+  var copyButton = document.querySelector('[data-copy-site]');
+  var feedback = document.querySelector('[data-copy-feedback]');
+  if (!copyButton || !feedback) return;
+
+  var websiteUrl = 'https://solomonrise.org/';
+
+  function showResult(message) {
+    feedback.textContent = message;
+  }
+
+  copyButton.addEventListener('click', function () {
+    if (navigator.clipboard && window.isSecureContext) {
+      navigator.clipboard.writeText(websiteUrl)
+        .then(function () { showResult('Website link copied.'); })
+        .catch(function () { showResult('Copy was not available. You can share https://solomonrise.org/'); });
+      return;
+    }
+
+    var temporaryInput = document.createElement('textarea');
+    temporaryInput.value = websiteUrl;
+    temporaryInput.setAttribute('readonly', '');
+    temporaryInput.style.position = 'fixed';
+    temporaryInput.style.opacity = '0';
+    document.body.appendChild(temporaryInput);
+    temporaryInput.select();
+
+    try {
+      var copied = document.execCommand('copy');
+      showResult(copied ? 'Website link copied.' : 'Copy was not available. You can share https://solomonrise.org/');
+    } catch (error) {
+      showResult('Copy was not available. You can share https://solomonrise.org/');
+    }
+
+    document.body.removeChild(temporaryInput);
+  });
+})();
+
+(function () {
+  'use strict';
+
   var comparison = document.querySelector('[data-photo-compare]');
   if (!comparison) return;
 

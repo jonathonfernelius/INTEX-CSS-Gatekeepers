@@ -357,13 +357,9 @@ fieldset {
   max-width: calc(100% - 24px);
 }
 
-.contact-panel[open] {
-  bottom: 76px;
-}
-
 .contact-panel-body {
-  max-height: calc(100vh - 150px);
-  max-height: calc(100dvh - 150px);
+  max-height: min(480px, calc(100vh - 110px));
+  max-height: min(480px, calc(100dvh - 110px));
   overflow-y: auto;
   overflow-wrap: anywhere;
 }
@@ -402,10 +398,6 @@ fieldset {
 @media (max-width: 300px) {
 
   .contact-panel {
-    bottom: 76px;
-  }
-
-  .contact-panel[open] {
     bottom: 76px;
   }
 

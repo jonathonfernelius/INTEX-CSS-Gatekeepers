@@ -2,8 +2,7 @@
 BEGIN;
 ALTER TABLE "Inquiry"
   ADD COLUMN "Status" VARCHAR(40) NOT NULL DEFAULT 'New',
-  ADD COLUMN "InternalNotes" TEXT,
-  ADD COLUMN "ContactConsentAt" TIMESTAMPTZ;
+  ADD COLUMN "InternalNotes" TEXT;
 ALTER TABLE "Inquiry" ADD CONSTRAINT "CK_Inquiry_Status"
   CHECK ("Status" IN ('New', 'Contacted', 'In conversation', 'Partner/Donor', 'Closed'));
 CREATE INDEX "IX_Inquiry_Status_Date" ON "Inquiry" ("Status", "Date" DESC);

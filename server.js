@@ -172,17 +172,16 @@ app.post('/inquiry', async (req, res) => {
   const list = (value) => (Array.isArray(value) ? value : value ? [value] : []).map((item) => String(item).trim());
   const pillars = list(req.body.pillars);
   const supportTypes = list(req.body.supportType);
-  const contactConsent = req.body.contactConsent === 'yes';
   const required = ['name', 'email', 'country', 'message'].every((field) => String(req.body[field] || '').trim());
   const email = String(req.body.email || '').trim().toLowerCase();
   const validEmail = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);
   const validChoices = pillars.length > 0 && pillars.every((item) => validPillars.includes(item))
     && supportTypes.length > 0 && supportTypes.every((item) => validSupport.includes(item));
-  if (!inquiryTypes.includes(selectedType) || !contactConsent || !required || !validEmail || !validChoices) {
+  if (!inquiryTypes.includes(selectedType) || !required || !validEmail || !validChoices) {
     return res.status(400).render('pages/inquiry', {
       ...content, ...publicPages, title: 'Contact SR&C', isHome: false,
       currentPage: 'get-involved', selectedType, submitted: false,
-      formError: 'Complete the required fields, select an area and type of support, and agree that SR&C may contact you.',
+      formError: 'Complete the required fields and select an area and type of support.',
     });
   }
 
@@ -214,7 +213,6 @@ app.post('/inquiry', async (req, res) => {
         UserEmail: email, InquiryType: selectedType, Organization: organization, Role: role,
         Country: country, SupportType: supportTypes.join(', ').slice(0, 150),
         GivingRange: givingRange, Program: program, Message: message, SourcePage: sourcePage,
-        ContactConsentAt: new Date(),
       }).returning('InquiryID');
       const inquiryId = typeof inserted[0] === 'object' ? inserted[0].InquiryID : inserted[0];
       await trx('InquiryPillar').insert(pillars.map((pillar) => ({ InquiryID: inquiryId, Pillar: pillar })));

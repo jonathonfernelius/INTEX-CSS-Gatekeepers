@@ -186,7 +186,7 @@ Staff table. Sign in at /admin/login. Administrators are identified by
 Staff.Clearance = Admin.
 
 Inquiry status, staff assignment, and internal notes are saved to PostgreSQL.
-New website inquiries are stored with their contact-consent timestamp, pillars,
+New website inquiries are stored with their selected pillars,
 and normalized support-type rows. Entry review updates the existing
 Entry.Status field. Administrative changes are recorded in AdminAuditLog.
 Private field photos are shown through short-lived signed S3 links when

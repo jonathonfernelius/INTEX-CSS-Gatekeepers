@@ -681,7 +681,6 @@ button.btn.btn-ghost, button.btn.btn-outline { border: 1.5px solid; }
   transition: background-color 0.2s;
 }
 .contact-panel summary:is(:hover, :focus-visible) { background: var(--navy-deep); }
-.contact-panel[open] summary { border-radius: 14px 14px 0 0; }
 
 .contact-panel summary::-webkit-details-marker {
   display: none;
@@ -708,20 +707,25 @@ button.btn.btn-ghost, button.btn.btn-outline { border: 1.5px solid; }
 }
 
 .contact-panel[open] {
-  width: 320px;
   border-radius: 14px;
 }
 
 .contact-panel-body {
+  position: absolute;
+  left: 0;
+  bottom: calc(100% + 10px);
+  box-sizing: border-box;
+  width: min(320px, calc(100vw - 24px));
   padding: 16px;
   background: var(--paper);
   color: var(--navy);
   border: 1px solid var(--line);
-  border-top: 0;
-  border-radius: 0 0 14px 14px;
+  border-radius: 14px;
+  box-shadow: 0 8px 24px rgba(14, 36, 64, 0.18);
   overflow-y: auto;
   overflow-wrap: anywhere;
-  max-height: calc(100vh - 100px);
+  max-height: min(480px, calc(100vh - 110px));
+  max-height: min(480px, calc(100dvh - 110px));
 }
 
 .contact-panel-body dl {
@@ -774,11 +778,8 @@ button.btn.btn-ghost, button.btn.btn-outline { border: 1.5px solid; }
     max-width: calc(100vw - 24px);
   }
 
-  .contact-panel[open] {
-    bottom: 76px;
-  }
-
   .contact-panel-body {
-    max-height: calc(100vh - 152px);
+    max-height: min(480px, calc(100vh - 110px));
+    max-height: min(480px, calc(100dvh - 110px));
   }
 }

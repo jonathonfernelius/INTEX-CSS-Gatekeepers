@@ -15,7 +15,7 @@
       <div><dt>Giving range</dt><dd><%= inquiry.GivingRange || 'Not provided' %></dd></div>
       <div><dt>University / program</dt><dd><%= inquiry.Program || 'Not provided' %></dd></div>
       <div><dt>Message</dt><dd class="message-text"><%= inquiry.Message || 'No message' %></dd></div>
-      <div><dt>Received</dt><dd><%= new Date(inquiry.Date).toLocaleString() %></dd></div><div><dt>Contact consent</dt><dd><%= inquiry.ContactConsentAt ? new Date(inquiry.ContactConsentAt).toLocaleString() : 'Not recorded' %></dd></div>
+      <div><dt>Received</dt><dd><%= new Date(inquiry.Date).toLocaleString() %></dd></div>
       <div><dt>Newsletter</dt><dd><%= inquiry.Newsletter ? 'Opted in' : 'No' %></dd></div>
     </dl>
   </section>
@@ -31,5 +31,3 @@
   </section>
 </div>
 <%- include('partials/foot') %>
-
-
