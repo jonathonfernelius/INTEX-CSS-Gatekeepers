@@ -152,7 +152,7 @@ async function createEntry(req, res, db, staff) {
   if (db) {
     const result = await saveReport(db, entryFile(record.id), record);
     if (result.error) return send(res, result.status, { error: result.error });
-    return send(res, result.duplicate ? 200 : 201, { ok: true, ...result });
+    return send(res, result.duplicate ? 200 : 201, { ok: true, duplicate: result.duplicate });
   }
 
   // 'wx' fails if the file exists, so a retried upload of the same entry
@@ -438,7 +438,9 @@ async function handler(req, res, db) {
       if (one && req.method === 'GET') {
         if (!UUID.test(one[1])) return send(res, 400, { error: 'Bad id' });
         const report = await readReport(db, entryFile(one[1]), staff.email);
-        return report ? send(res, 200, report) : send(res, 404, { error: 'Not found' });
+        if (!report) return send(res, 404, { error: 'Not found' });
+        const { auroraEntryId, entryId, ...details } = report;
+        return send(res, 200, details);
       }
       if (photo && (photo[3] ? req.method === 'POST' : req.method === 'PUT' || req.method === 'GET')) {
         return await handleAuroraPhoto(req, res, db, staff, photo[1], photo[2], photo[3]);

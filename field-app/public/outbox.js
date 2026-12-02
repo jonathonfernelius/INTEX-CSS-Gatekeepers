@@ -274,10 +274,7 @@ var Outbox = (function () {
         if (isPermanent(res.status)) return update(entry.id, { status: 'failed', error: await errorText(res) });
         throw new Error('Server busy (' + res.status + ')');
       }
-      var acknowledgement = await res.json();
-      var updateFields = { entrySent: true };
-      if (Number.isInteger(acknowledgement.entryId)) updateFields.auroraEntryId = acknowledgement.entryId;
-      entry = await update(entry.id, updateFields);
+      entry = await update(entry.id, { entrySent: true });
     }
 
     var photos = await photosFor(entry.id);

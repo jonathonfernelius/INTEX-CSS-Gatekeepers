@@ -553,7 +553,6 @@
       ['Note', e.note || 'No note'],
       ['Recorded by', e.recordedBy.name],
     ];
-    if (e.auroraEntryId) rows.push(['Aurora report ID', String(e.auroraEntryId)]);
     var box = $('#sent-details');
     box.textContent = '';
     rows.forEach(function (r) {
