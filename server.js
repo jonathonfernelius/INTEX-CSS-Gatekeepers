@@ -37,6 +37,7 @@ const content = require('./data/site-content');
 const publicPages = require('./data/public-pages');
 const { createAdminRouter } = require('./admin/router');
 const universityProjects = require('./data/university-projects');
+const { getDocumentUrl } = require('./services/documentService');
 
 const app = express();
 const port = Number(process.env.PORT ?? 3000);
@@ -141,6 +142,105 @@ app.get('/privacy', (req, res) => res.render('pages/privacy', {
   isHome: false,
   currentPage: 'privacy',
 }));
+
+
+// Public newsletters and governance documents.
+async function renderDocuments(req, res, category, title, description) {
+  res.set('Cache-Control', 'no-store');
+
+  try {
+    const documents = await knex('Document')
+      .select('DocumentID', 'Title', 'Description', 'PublishedAt')
+      .where({
+        Category: category,
+        IsPublished: true
+      })
+      .orderBy('PublishedAt', 'desc');
+
+    return res.render('pages/documents', {
+      ...content,
+      ...publicPages,
+      title,
+      description,
+      isHome: false,
+      currentPage: category,
+      documents,
+      category,
+      documentError: ''
+    });
+  } catch (error) {
+    console.error('Document retrieval failed:', error);
+
+    return res.status(503).render('pages/documents', {
+      ...content,
+      ...publicPages,
+      title,
+      description,
+      isHome: false,
+      currentPage: category,
+      documents: [],
+      category,
+      documentError: 'Documents are temporarily unavailable. Please try again later.'
+    });
+  }
+}
+
+app.get('/newsletters', (req, res) => {
+  return renderDocuments(
+    req,
+    res,
+    'newsletters',
+    'Newsletters',
+    'Stay connected with Solomon Rise & Care through our latest news, stories, and updates.'
+  );
+});
+
+app.get('/governance', (req, res) => {
+  return renderDocuments(
+    req,
+    res,
+    'governance',
+    'Governance & Accountability',
+    'Learn more about our commitment to transparency, responsible stewardship, and accountability.'
+  );
+});
+
+// Open a published PDF using a temporary S3 URL.
+app.get('/documents/:id/view', async (req, res) => {
+  res.set('Cache-Control', 'no-store');
+
+  const documentId = Number(req.params.id);
+
+  if (!Number.isInteger(documentId) || documentId <= 0 || documentId > 2147483647) {
+    return res.sendStatus(404);
+  }
+
+  try {
+    const document = await knex('Document')
+      .where({
+        DocumentID: documentId,
+        IsPublished: true
+      })
+      .first();
+
+    if (!document) {
+      return res.sendStatus(404);
+    }
+
+    const url = await getDocumentUrl(
+      document.Category,
+      document.StorageKey
+    );
+
+    return res.redirect(url);
+  } catch (error) {
+    console.error('Document access failed:', error);
+    return res.status(503).type('text').send(
+      'This document is temporarily unavailable. Please try again later.'
+    );
+  }
+});
+
 
 // University projects board. The filter form submits here as a plain GET,
 // so filtering works without JavaScript; public/js/university-projects.js
