@@ -547,6 +547,7 @@
       ['Note', e.note || 'No note'],
       ['Recorded by', e.recordedBy.name],
     ];
+    if (e.auroraEntryId) rows.push(['Aurora report ID', String(e.auroraEntryId)]);
     var box = $('#sent-details');
     box.textContent = '';
     rows.forEach(function (r) {
@@ -825,6 +826,7 @@
       if (unfinished) parts.push(plural(unfinished, 'unfinished report'));
       if (!confirm('You have ' + parts.join(' and ') + '. They stay on this phone and will be there when you log back in. Log out?')) return;
     }
+    fetch('api/logout', { method: 'POST', keepalive: true }).catch(function () {});
     localStorage.removeItem('srca-profile');
     $('#profile-form').password.value = '';
     $('#profile-form [data-error]').hidden = true;

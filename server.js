@@ -15,7 +15,9 @@ const knex = require('knex')({
         password: process.env.DB_PASSWORD,
         database: process.env.DB_NAME,
         port: process.env.DB_PORT || 5432,
-        ssl: { rejectUnauthorized: false }
+        ssl: process.env.FIELD_AURORA_STAFF_EMAIL
+            ? { ca: process.env.DB_CA_CERT, rejectUnauthorized: true }
+            : { rejectUnauthorized: false }
     },
     pool: { min: 0, max: 3 },
 });
@@ -49,7 +51,9 @@ app.use('/vendor/maplibre', express.static(path.join(__dirname, 'node_modules', 
 
 // SR&C Field, the staff app for field reports (field-app/). Everything under
 // /field is handled there, including its install page at /field/install.
-app.use('/field', require('./field-app/server').handler);
+const field = require('./field-app/server');
+const fieldDb = ['DB_HOST', 'DB_USER', 'DB_PASSWORD', 'DB_NAME'].every((key) => process.env[key]) ? knex : null;
+app.use('/field', (req, res) => field.handler(req, res, fieldDb));
 
 app.locals.asset = (file) => {
   try {

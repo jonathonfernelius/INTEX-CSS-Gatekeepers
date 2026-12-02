@@ -203,7 +203,7 @@ var Outbox = (function () {
   // A problem the server rejected (bad data) won't fix itself by retrying;
   // anything else (no signal, timeout, server down) is retried later.
   function isPermanent(status) {
-    return status >= 400 && status < 500 && status !== 408 && status !== 429;
+    return status >= 400 && status < 500 && status !== 401 && status !== 408 && status !== 429;
   }
 
   async function request(url, init) {
@@ -235,7 +235,10 @@ var Outbox = (function () {
         if (isPermanent(res.status)) return update(entry.id, { status: 'failed', error: await errorText(res) });
         throw new Error('Server busy (' + res.status + ')');
       }
-      entry = await update(entry.id, { entrySent: true });
+      var acknowledgement = await res.json();
+      var updateFields = { entrySent: true };
+      if (Number.isInteger(acknowledgement.entryId)) updateFields.auroraEntryId = acknowledgement.entryId;
+      entry = await update(entry.id, updateFields);
     }
 
     var photos = await photosFor(entry.id);
