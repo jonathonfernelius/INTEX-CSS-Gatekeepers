@@ -4,7 +4,7 @@
 importScripts('outbox.js');
 
 // Change this name to force every phone to re-download all app files.
-var CACHE = 'srca-field-v17';
+var CACHE = 'srca-field-v18';
 var APP_FILES = [
   './',
   'install',

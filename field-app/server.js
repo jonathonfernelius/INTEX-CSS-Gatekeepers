@@ -171,12 +171,32 @@ function entryFile(id) {
   return path.join(STORAGE, 'aurora-entries', `${id.toLowerCase()}.json`);
 }
 
-async function handleAuroraPhoto(req, res, db, staff, entryId, photoId) {
+async function handleAuroraPhoto(req, res, db, staff, entryId, photoId, action) {
   if (!UUID.test(entryId) || !UUID.test(photoId)) return send(res, 400, { error: 'Bad id' });
   if (!photoStorage.enabled) return send(res, 503, { error: 'Photo storage is unavailable' });
   const report = await readReport(db, entryFile(entryId), staff.email);
   if (!report?.photoMetric || !report.photoIds.includes(photoId.toLowerCase())) {
     return send(res, 404, { error: 'Photo is not part of this report' });
+  }
+
+  if (action) {
+    const details = await readJson(req, res);
+    if (res.headersSent) return;
+    if (!details || typeof details !== 'object') return send(res, 400, { error: 'Photo details are required' });
+    const { contentType, size } = details;
+    if (typeof contentType !== 'string' || !Object.hasOwn(PHOTO_TYPES, contentType)) {
+      return send(res, 415, { error: 'Photos must be WebP, JPEG or PNG' });
+    }
+    if (!Number.isSafeInteger(size) || size < 12 || size > MAX_PHOTO) {
+      return send(res, 422, { error: 'The photo must be an image under 3 MB' });
+    }
+    if (action === 'upload') {
+      const url = await photoStorage.prepareUpload(report, photoId, contentType, size);
+      return send(res, 200, { url });
+    }
+    const duplicate = await photoStorage.completeUpload(db, report, photoId, contentType, size);
+    if (duplicate === null) return send(res, 422, { error: 'The uploaded file did not match the expected photo' });
+    return send(res, duplicate ? 200 : 201, { ok: true, duplicate });
   }
 
   if (req.method === 'PUT') {
@@ -392,7 +412,7 @@ async function handler(req, res, db) {
   res.setHeader('X-Frame-Options', 'DENY');
   try {
     const { pathname } = new URL(req.url, 'http://localhost');
-    const photo = pathname.match(/^\/api\/entries\/([^/]+)\/photos\/([^/]+)$/);
+    const photo = pathname.match(/^\/api\/entries\/([^/]+)\/photos\/([^/]+)(?:\/(upload|complete))?$/);
     const one = pathname.match(/^\/api\/entries\/([^/]+)$/);
 
     if (pathname === '/health') return send(res, 200, { status: 'ok' });
@@ -420,12 +440,16 @@ async function handler(req, res, db) {
         const report = await readReport(db, entryFile(one[1]), staff.email);
         return report ? send(res, 200, report) : send(res, 404, { error: 'Not found' });
       }
-      if (photo && (req.method === 'PUT' || req.method === 'GET')) {
-        return await handleAuroraPhoto(req, res, db, staff, photo[1], photo[2]);
+      if (photo && (photo[3] ? req.method === 'POST' : req.method === 'PUT' || req.method === 'GET')) {
+        return await handleAuroraPhoto(req, res, db, staff, photo[1], photo[2], photo[3]);
       }
     }
     if (pathname === '/api/entries' && req.method === 'POST') return await createEntry(req, res, staff ? db : null, staff);
     if (pathname === '/api/entries' && req.method === 'GET' && !req.originalUrl && !pilotEmail) return await listEntries(res);
+    if (photo?.[3] === 'upload' && req.method === 'POST' && !pilotEmail) {
+      return send(res, 200, { direct: false });
+    }
+    if (photo?.[3]) return send(res, 404, { error: 'Not found' });
     if (photo && req.method === 'PUT') return await savePhoto(req, res, photo[1], photo[2]);
     if (photo && req.method === 'GET') return await getPhoto(req, res, photo[1], photo[2]);
     if (one && req.method === 'GET') return await getEntry(res, one[1]);

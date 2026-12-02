@@ -1,7 +1,12 @@
 const { S3Client, PutObjectCommand, GetObjectCommand } = require('@aws-sdk/client-s3');
 
+const { getSignedUrl } = require('@aws-sdk/s3-request-presigner');
+
 const bucket = process.env.FIELD_PHOTO_BUCKET;
-const client = bucket ? new S3Client({ region: process.env.FIELD_PHOTO_REGION || 'us-east-2' }) : null;
+const client = bucket ? new S3Client({
+  region: process.env.FIELD_PHOTO_REGION || 'us-east-2',
+  requestChecksumCalculation: 'WHEN_REQUIRED',
+}) : null;
 
 function storageKey(report, photoId) {
   return `field-reports/${report.entryId}/${photoId.toLowerCase()}`;
@@ -28,6 +33,33 @@ async function savePhoto(db, report, photoId, contentType, body) {
     if (err.$metadata?.httpStatusCode !== 412) throw err;
   }
 
+  return registerPhoto(db, report, key);
+}
+
+function prepareUpload(report, photoId, contentType, size) {
+  const command = new PutObjectCommand({
+    Bucket: bucket,
+    Key: storageKey(report, photoId),
+    ContentType: contentType,
+    ContentLength: size,
+    IfNoneMatch: '*',
+  });
+  return getSignedUrl(client, command, {
+    expiresIn: 300,
+    signableHeaders: new Set(['content-type', 'content-length', 'if-none-match']),
+  });
+}
+
+async function completeUpload(db, report, photoId, contentType, size) {
+  const key = storageKey(report, photoId);
+  const image = await client.send(new GetObjectCommand({ Bucket: bucket, Key: key, Range: 'bytes=0-11' }));
+  const prefix = Buffer.from(await image.Body.transformToByteArray());
+  if (Number(image.ContentRange?.split('/')[1]) !== size ||
+      image.ContentType !== contentType || !matchesImage(contentType, prefix)) return null;
+  return registerPhoto(db, report, key);
+}
+
+async function registerPhoto(db, report, key) {
   return db.transaction(async (trx) => {
     await trx('Photo').insert({ StorageKey: key, Description: 'Field report evidence photo' })
       .onConflict('StorageKey').ignore();
@@ -54,4 +86,4 @@ async function readPhoto(db, report, photoId) {
   return client.send(new GetObjectCommand({ Bucket: bucket, Key: key }));
 }
 
-module.exports = { enabled: Boolean(client), matchesImage, savePhoto, readPhoto };
+module.exports = { enabled: Boolean(client), matchesImage, savePhoto, prepareUpload, completeUpload, readPhoto };
