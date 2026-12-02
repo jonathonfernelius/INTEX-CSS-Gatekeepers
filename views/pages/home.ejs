@@ -153,8 +153,7 @@
       <a class="text-link" href="/about">More about us <span aria-hidden="true">&rarr;</span></a>
     </div>
     <figure class="team-figure" data-reveal style="--delay: 120ms">
-      <%- include('../partials/photo', { photo: { file: 'island-origin-founders', width: 2880, height: 2160, alt: 'Corey and Janis Lindley with community members at the coast in the Solomon Islands.' }, className: 'team-img', sizes: '(min-width: 850px) 50vw, calc(100vw - 32px)' }) %>
-      <figcaption>Corey and Janis Lindley with community members in the Solomon Islands</figcaption>
+      <%- include('../partials/photo', { photo: { file: 'island-origin-founders', width: 2880, height: 2160, alt: 'Corey and Janis Lindley with community members at the coast in the Solomon Islands.' }, className: 'team-img', sizes: '(min-width: 850px) 220px, 190px' }) %>
     </figure>
   </div>
 </section>
@@ -193,5 +192,7 @@
     </div>
   </div>
 </section>
+
+<%- include('../partials/share-strip') %>
 
 <%- include('../partials/footer') %>

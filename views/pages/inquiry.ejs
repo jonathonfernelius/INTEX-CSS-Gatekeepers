@@ -1,27 +1,10 @@
 <%- include('../partials/head') %>
 
-<section class="inquiry-hero" aria-labelledby="page-heading">
-  <div class="inquiry-hero-photo">
-    <%- include('../partials/photo', {
-      photo: { file: 'srca-jobs', width: 879, height: 1239, alt: 'A group works together to lay concrete blocks beside a building.' },
-      className: 'inquiry-hero-image',
-      sizes: '(min-width: 760px) 52vw, 100vw',
-      eager: true,
-    }) %>
-  </div>
-  <div class="inquiry-hero-copy">
+<section class="inquiry-section section-pad" aria-labelledby="page-heading">
+  <div class="wrap inquiry-title">
     <h1 id="page-heading"><%= submitted ? 'Thanks for your interest.' : 'How would you like to help?' %></h1>
     <p>Get in touch about giving, volunteering, or partnering with Solomon Rise &amp; Care.</p>
-    <div class="inquiry-hero-actions">
-      <a class="btn btn-ghost" href="mailto:<%= contact.email %>">Email us</a>
-      <% if (!submitted) { %>
-        <a class="link-light" href="#inquiry-form">Go to inquiry form <span aria-hidden="true">&darr;</span></a>
-      <% } %>
-    </div>
   </div>
-</section>
-
-<section class="inquiry-section section-pad">
   <div class="wrap inquiry-layout">
     <aside class="inquiry-aside">
       <h2>Contact details</h2>
