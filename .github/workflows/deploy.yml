@@ -20,15 +20,31 @@ jobs:
       - uses: actions/setup-node@v6
         with:
           node-version: 24
-      - run: npm ci
-      - name: Smoke-test the site
+      - name: Package the application bundle
         run: |
+          git archive --format=zip HEAD --output="$RUNNER_TEMP/app.zip" -- \
+            package.json package-lock.json server.js admin config data public services views field-app
+      - name: Smoke-test the packaged application
+        run: |
+          mkdir "$RUNNER_TEMP/app"
+          unzip -q "$RUNNER_TEMP/app.zip" -d "$RUNNER_TEMP/app"
+          cd "$RUNNER_TEMP/app"
+          npm ci --omit=dev
           PORT=3100 node server.js &
-          trap 'kill "$!"' EXIT
+          app_pid=$!
+          trap 'kill "$app_pid" 2>/dev/null || true' EXIT
           curl --fail --silent --show-error --retry 5 --retry-connrefused http://localhost:3100/health
           curl --fail --silent --show-error http://localhost:3100/ | grep -F 'id="hero-heading"' > /dev/null
           curl --fail --silent --show-error http://localhost:3100/field/ | grep -F 'id="view-home"' > /dev/null
           curl --fail --silent --show-error http://localhost:3100/field/install | grep -F 'id="install-btn"' > /dev/null
+      - uses: actions/upload-artifact@v7
+        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+        with:
+          name: beanstalk-app
+          path: ${{ runner.temp }}/app.zip
+          if-no-files-found: error
+          compression-level: 0
+          overwrite: true
 
   deploy:
     needs: validate
@@ -50,9 +66,10 @@ jobs:
       EB_ENVIRONMENT: ${{ vars.EB_ENVIRONMENT }}
       EB_ARTIFACT_BUCKET: ${{ vars.EB_ARTIFACT_BUCKET }}
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/download-artifact@v8
         with:
-          persist-credentials: false
+          name: beanstalk-app
+          path: ${{ runner.temp }}
       - uses: aws-actions/configure-aws-credentials@v5
         with:
           aws-region: ${{ vars.AWS_REGION }}
@@ -62,7 +79,6 @@ jobs:
         run: |
           version="intex-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
           key="intex/${version}.zip"
-          git archive --format=zip HEAD --output="$RUNNER_TEMP/app.zip" -- package.json package-lock.json server.js admin data public views field-app
           aws s3 cp "$RUNNER_TEMP/app.zip" "s3://$EB_ARTIFACT_BUCKET/$key" --only-show-errors
           aws elasticbeanstalk create-application-version \
             --application-name "$EB_APPLICATION" --version-label "$version" \
