@@ -2,10 +2,12 @@
 
 <section class="page-hero about-hero" aria-labelledby="page-heading">
   <%- include('../partials/photo', { photo: aboutHeroPhoto, className: 'about-hero-image', sizes: '100vw', eager: true }) %>
-  <div class="wrap page-hero-inner">
-    <p class="eyebrow eyebrow-light">Who we are</p>
-    <h1 id="page-heading">About Solomon Rise &amp; Care</h1>
-    <p class="about-tagline">Rising Together, Caring Forever</p>
+  <div class="wrap about-hero-inner">
+    <div class="about-hero-sky">
+      <img class="about-hero-logo" src="<%= asset('/img/logo-stacked-white.svg') %>" width="350" height="352" alt="Solomon Rise &amp; Care">
+    </div>
+    <span class="about-hero-horizon" aria-hidden="true"></span>
+    <h1 id="page-heading">About us</h1>
     <p class="page-deck">A charitable association based in Honiara, working with families and communities across the Solomon Islands.</p>
   </div>
 </section>
@@ -13,7 +15,6 @@
 <section class="section-pad mission-section" aria-labelledby="mission-heading">
   <div class="wrap mission-grid">
     <div>
-      <p class="eyebrow">Our purpose</p>
       <h2 class="section-title" id="mission-heading">A mission rooted in dignity and self-reliance.</h2>
     </div>
     <blockquote class="mission-quote">
@@ -34,7 +35,6 @@
       <%- include('../partials/photo', { photo: aboutTeamPhoto, className: 'islands-photo', sizes: '(min-width: 700px) 50vw, calc(100vw - 32px)' }) %>
     </figure>
     <div>
-      <p class="eyebrow">The place we work</p>
       <h2 class="section-title" id="islands-heading">A country of islands, with communities spread far apart.</h2>
       <p>The Solomon Islands is an archipelago of nearly 1,000 islands in the Pacific. Many people live in rural communities, and distance, limited roads, electricity, and internet can make services and opportunities harder to reach.</p>
       <p>SR&amp;C is based in Honiara and works with local leaders and communities. The team’s approach reflects local priorities and the practical conditions people live with.</p>
@@ -46,7 +46,6 @@
 <section class="story-section section-pad" aria-labelledby="story-heading">
   <div class="wrap story-grid">
     <div>
-      <p class="eyebrow">Our story</p>
       <h2 class="section-title" id="story-heading">Built from a commitment to serve.</h2>
       <p>Corey and Janis Lindley spent 18 months in the Solomon Islands on a service mission for The Church of Jesus Christ of Latter-day Saints. While there, they saw families facing complex humanitarian needs. In 2025, they founded Solomon Rise &amp; Care with support from Solomon Islander citizens.</p>
       <p>The association’s profile describes a faith-based commitment to humility, compassion, and sustainable change. Its work focuses on helping families meet immediate needs while building the skills and resources to sustain progress.</p>
@@ -60,7 +59,6 @@
 
 <section class="founders-section section-pad" id="founders" aria-labelledby="founders-heading">
   <div class="wrap">
-    <p class="eyebrow">The founders</p>
     <h2 class="section-title" id="founders-heading">Corey and Janis Lindley</h2>
     <div class="founders-grid">
       <figure class="founders-photo">
@@ -87,7 +85,6 @@
 <section class="faq-section section-pad" aria-labelledby="faq-heading">
   <div class="wrap faq-grid">
     <div>
-      <p class="eyebrow">Questions</p>
       <h2 class="section-title" id="faq-heading">A few things people ask.</h2>
     </div>
     <div class="faq-list">

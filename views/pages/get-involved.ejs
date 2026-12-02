@@ -3,7 +3,6 @@
 <section class="page-hero involved-hero" aria-labelledby="page-heading">
   <%- include('../partials/photo', { photo: involvedHeroPhoto, className: 'involved-hero-image', sizes: '100vw', eager: true }) %>
   <div class="wrap page-hero-inner">
-    <p class="eyebrow">Get involved</p>
     <h1 id="page-heading">Bring what you can. Start a conversation.</h1>
     <p class="page-deck">There are different ways to support Solomon Rise &amp; Care’s work with families and communities.</p>
   </div>
@@ -39,7 +38,6 @@
 
 <section class="involvement-section section-pad" aria-labelledby="paths-heading">
   <div class="wrap">
-    <p class="eyebrow">Choose a path</p>
     <h2 class="section-title" id="paths-heading">How would you like to help?</h2>
     <div class="involvement-grid">
       <% involvementPaths.forEach((path, index) => { %>
@@ -60,7 +58,6 @@
 <section class="in-kind-section section-pad" aria-labelledby="in-kind-heading">
   <div class="wrap in-kind-inner">
     <div>
-      <p class="eyebrow">Skills, goods, and time</p>
       <h2 class="section-title" id="in-kind-heading">Support can take more than one form.</h2>
     </div>
     <ul class="support-list">
@@ -74,8 +71,8 @@
 
 <section class="page-cta section-pad" aria-labelledby="involved-cta-heading">
   <div class="wrap page-cta-inner">
-    <div><p class="eyebrow eyebrow-light">A simple next step</p><h2 class="section-title" id="involved-cta-heading">Tell us what you have in mind.</h2></div>
-    <a class="btn btn-sun" href="/inquiry">Open the demo inquiry form</a>
+    <div><h2 class="section-title" id="involved-cta-heading">Tell us what you have in mind.</h2></div>
+    <a class="btn btn-sun" href="/inquiry">Open the inquiry form</a>
   </div>
 </section>
 

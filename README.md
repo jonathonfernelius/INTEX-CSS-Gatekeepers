@@ -71,9 +71,8 @@ CSS variables at the top of `public/css/site.css`. The guide's Sunrise
 Orange (`#C75B1E`) is 4.25:1 on white, just below the 4.5:1 that WCAG AA
 requires for body text, so small orange text uses `--sun-text` (`#AD4E17`).
 
-Type is Newsreader for headings and Public Sans for text, both free Google
-Fonts. This replaces the brand guide's Outfit, which the team found too
-generic for the site.
+Type is Newsreader for headings and Montserrat for text. Montserrat is served
+locally from `public/fonts/` under the SIL Open Font License.
 
 ## Run locally
 
