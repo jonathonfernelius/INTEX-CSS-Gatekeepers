@@ -18,6 +18,14 @@ const aboutHeroPhoto = {
   file: 'about-islands', width: 1200, height: 900, alt: '',
 };
 
+const workHeroPhoto = {
+  file: 'work-hero-8957', width: 1280, height: 1707, alt: '',
+};
+
+const involvedHeroPhoto = {
+  file: 'involved-hero', width: 1600, height: 1200, alt: '',
+};
+
 const aboutTeamPhoto = {
   file: 'about-team', width: 1600, height: 1200,
   alt: 'A group poses together inside the Solomon Rise & Care office.',
@@ -31,6 +39,25 @@ const aboutFoundersPhoto = {
 const aboutStoryPhoto = {
   file: 'about-education', width: 1600, height: 1200,
   alt: 'Students in green uniforms and adults pose together outdoors.',
+};
+
+const workPillarPhotos = {
+  education: {
+    file: 'work-education', width: 1600, height: 1200,
+    alt: 'Children gather in a classroom during a lesson.',
+  },
+  washStation: {
+    file: 'work-wash-station', width: 960, height: 1280,
+    alt: 'A large water storage tank and outdoor washing sink beside a building.',
+  },
+  homeConstruction: {
+    file: 'work-home-construction', width: 960, height: 1280,
+    alt: 'A timber frame for a home under construction among tropical trees.',
+  },
+  jobCreation: {
+    file: 'work-job-creation', width: 1200, height: 900,
+    alt: 'Community members gather around a table during a small-business class.',
+  },
 };
 
 const involvementPaths = [
@@ -61,4 +88,4 @@ const involvementPaths = [
   },
 ];
 
-module.exports = { homeRepairPhotos, aboutHeroPhoto, aboutTeamPhoto, aboutFoundersPhoto, aboutStoryPhoto, involvementPaths };
+module.exports = { homeRepairPhotos, aboutHeroPhoto, workHeroPhoto, involvedHeroPhoto, aboutTeamPhoto, aboutFoundersPhoto, aboutStoryPhoto, workPillarPhotos, involvementPaths };
