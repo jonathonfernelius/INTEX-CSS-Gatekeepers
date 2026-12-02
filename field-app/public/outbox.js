@@ -251,17 +251,25 @@ var Outbox = (function () {
     return request(path + '/complete', details);
   }
 
+  function requireSession(response) {
+    if (response.status !== 401) return;
+    var error = new Error('Sign in again to send your saved reports.');
+    error.needsLogin = true;
+    throw error;
+  }
+
   async function sendOne(entry) {
-    if (!(await update(entry.id, { status: 'sending' }))) return null; // deleted meanwhile
+    if (!(await update(entry.id, { status: 'sending', needsLogin: false }))) return null; // deleted meanwhile
 
     if (!entry.entrySent) {
       var payload = Object.assign({}, entry);
-      ['status', 'photosTotal', 'photosSent', 'entrySent', 'error', 'sentAt'].forEach(function (k) { delete payload[k]; });
+      ['status', 'photosTotal', 'photosSent', 'entrySent', 'error', 'sentAt', 'needsLogin'].forEach(function (k) { delete payload[k]; });
       var res = await request('api/entries', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(payload),
       });
+      requireSession(res);
       if (!res.ok) {
         if (isPermanent(res.status)) return update(entry.id, { status: 'failed', error: await errorText(res) });
         throw new Error('Server busy (' + res.status + ')');
@@ -276,6 +284,7 @@ var Outbox = (function () {
     for (var i = 0; i < photos.length; i++) {
       var photo = photos[i];
       var put = await uploadPhoto(entry, photo);
+      requireSession(put);
       if (!put.ok) {
         if (isPermanent(put.status)) return update(entry.id, { status: 'failed', error: 'Photo: ' + await errorText(put) });
         throw new Error('Server busy (' + put.status + ')');
@@ -294,7 +303,7 @@ var Outbox = (function () {
   function sync() {
     if (syncing) return syncing;
     syncing = (async function () {
-      var result = { sent: 0, waiting: 0, failed: 0 };
+      var result = { sent: 0, waiting: 0, failed: 0, needsLogin: false };
       var entries = await list();
       for (var i = 0; i < entries.length; i++) {
         var entry = entries[i];
@@ -305,8 +314,9 @@ var Outbox = (function () {
           if (after.status === 'sent') result.sent++;
           else result.failed++;
         } catch (err) {
-          // No connection: put it back in the queue and stop trying the rest.
-          await update(entry.id, { status: 'waiting' });
+          // Pause the queue until the connection or session is restored.
+          result.needsLogin = err.needsLogin === true;
+          await update(entry.id, { status: 'waiting', needsLogin: result.needsLogin });
           break;
         }
       }

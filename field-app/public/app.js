@@ -299,6 +299,7 @@
       store('srca-last-email', body.email);
       form.password.value = '';
       go('#home');
+      sendNow();
     } catch (err) {
       fail('Couldn\'t reach the office. Check your signal and try again.');
     } finally {
@@ -355,7 +356,7 @@
 
     if (e.status === 'failed') {
       var retry = el('button', { type: 'button', class: 'link', text: 'Try again' });
-      retry.addEventListener('click', function () { Outbox.retry(e.id); });
+      retry.addEventListener('click', async function () { showSyncResult(await Outbox.retry(e.id)); });
       item.appendChild(el('div', { class: 'problem' }, [el('span', { text: e.error || 'The office did not accept this report.' }), retry]));
     }
     return item;
@@ -484,7 +485,12 @@
     // Reports not yet at the office. Sent ones are on the history screen.
     var box = $('#groups');
     box.textContent = '';
-    var waitingHint = navigator.onLine ? 'Sending now…' : 'Safe on your phone. Sends by itself when you have signal.';
+    var needsLogin = groups.waiting.some(function (e) { return e.needsLogin; });
+    var sending = groups.waiting.some(function (e) { return e.status === 'sending'; });
+    var waitingHint = !navigator.onLine ? 'Saved on this device. Connect to send.'
+      : needsLogin ? 'Sign in again to send your saved reports.'
+      : sending ? 'Sending now…' : 'Saved on this device and waiting to send.';
+    $('#send-now').textContent = needsLogin ? 'Sign in to send' : 'Send now';
     [['failed', 'Needs fixing', ''], ['waiting', 'Waiting to send', waitingHint]].forEach(function (g) {
       if (!groups[g[0]].length) return;
       box.appendChild(el('section', {}, [
@@ -852,7 +858,10 @@
   });
   SrcaInstall.onChange(renderInstallCard);
 
-  $('#send-now').addEventListener('click', function () { sendNow(); });
+  $('#send-now').addEventListener('click', function () {
+    if (this.textContent === 'Sign in to send') return promptSyncLogin();
+    sendNow();
+  });
 
   function refreshHome() {
     if (!$('#view-home').hidden) renderHome();
@@ -867,19 +876,31 @@
 
   // ---------- Sending ----------
 
+  function promptSyncLogin() {
+    var message = $('#profile-form [data-error]');
+    message.textContent = 'Sign in again to send your saved reports.';
+    message.hidden = false;
+    go('#profile');
+  }
+
+  function showSyncResult(result) {
+    if (result.needsLogin && !$('#view-home').hidden) promptSyncLogin();
+    else if (result.sent) toast(plural(result.sent, 'report') + ' sent.');
+  }
+
   async function sendNow() {
-    var result = await Outbox.sync();
-    if (result.sent) toast(plural(result.sent, 'report') + ' sent.');
+    if (!profile() || !navigator.onLine) return;
+    showSyncResult(await Outbox.sync());
   }
 
   // Ask Chrome to send in the background when signal returns (works even
   // if the app is closed), and also try straight away from the page.
   async function queueSend() {
+    sendNow();
     try {
       var reg = await navigator.serviceWorker.ready;
       if (reg.sync) await reg.sync.register('srca-outbox');
     } catch (e) { /* Background Sync not available: the page sends instead */ }
-    if (navigator.onLine) sendNow();
   }
 
   // ---------- Steps: shared header and footer ----------
