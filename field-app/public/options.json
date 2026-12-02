@@ -1,0 +1,58 @@
+{
+  "activities": [
+    {
+      "id": "water",
+      "label": "Water or housing project",
+      "hint": "Water stations, tanks, homes",
+      "icon": "drop",
+      "entryType": "Project visit",
+      "pillar": "Clean water & safe homes"
+    },
+    {
+      "id": "school",
+      "label": "School or student visit",
+      "hint": "Fees, uniforms, books",
+      "icon": "book",
+      "entryType": "Project visit",
+      "pillar": "Education"
+    },
+    {
+      "id": "business",
+      "label": "Business check-in",
+      "hint": "Staff, hours, money earned",
+      "icon": "case",
+      "entryType": "Business metric check",
+      "pillar": "Job creation"
+    }
+  ],
+  "entryTypes": [
+    { "name": "Project visit", "projOrBus": "Project" },
+    { "name": "Business metric check", "projOrBus": "Business" }
+  ],
+  "pillars": [
+    {
+      "name": "Clean water & safe homes",
+      "metrics": ["Stations checked", "Households reached", "Staff hours"]
+    },
+    {
+      "name": "Education",
+      "metrics": ["Students served", "Uniforms provided", "Books provided", "Staff hours"]
+    },
+    {
+      "name": "Job creation",
+      "metrics": ["Employees", "Work hours per week", "Monthly revenue (SBD)"]
+    }
+  ],
+  "provinces": [
+    "Central",
+    "Choiseul",
+    "Guadalcanal",
+    "Honiara",
+    "Isabel",
+    "Makira-Ulawa",
+    "Malaita",
+    "Rennell and Bellona",
+    "Temotu",
+    "Western"
+  ]
+}

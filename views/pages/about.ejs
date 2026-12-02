@@ -1,8 +1,9 @@
 <%- include('../partials/head') %>
 
 <section class="page-hero about-hero" aria-labelledby="page-heading">
+  <%- include('../partials/photo', { photo: aboutHeroPhoto, className: 'about-hero-image', sizes: '100vw', eager: true }) %>
   <div class="wrap page-hero-inner">
-    <p class="eyebrow">Who we are</p>
+    <p class="eyebrow eyebrow-light">Who we are</p>
     <h1 id="page-heading">About Solomon Rise &amp; Care</h1>
     <p class="page-deck">A charitable association based in Honiara, working with families and communities across the Solomon Islands.</p>
   </div>

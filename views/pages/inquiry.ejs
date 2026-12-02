@@ -13,9 +13,51 @@
     <aside class="inquiry-aside">
       <p class="eyebrow">A real conversation</p>
       <h2>Reach the SR&amp;C team</h2>
+
       <p>For a real inquiry, contact SR&amp;C directly while this demo form is not connected.</p>
-      <p><a href="mailto:<%= contact.email %>"><%= contact.email %></a></p>
-      <p><a href="tel:+6777150132">+677 715 0132</a><br><a href="tel:+6777566868">+677 756 6868</a></p>
+
+      <dl class="inquiry-contact">
+        <div>
+          <dt>Email</dt>
+          <dd>
+            <a href="mailto:<%= contact.email %>">
+              <%= contact.email %>
+            </a>
+          </dd>
+        </div>
+
+        <div>
+          <dt>Phone</dt>
+          <dd>
+            <% contact.phones.forEach((phone, i) => { %>
+              <% if (i) { %><br><% } %>
+              <a href="tel:<%= phone.href %>">
+                <%= phone.label %>
+              </a>
+            <% }); %>
+          </dd>
+        </div>
+
+        <div>
+          <dt>Office address</dt>
+          <dd>
+            <% contact.officeAddress.forEach((line, i) => { %>
+              <% if (i) { %><br><% } %>
+              <%= line %>
+            <% }); %>
+          </dd>
+        </div>
+
+        <div>
+          <dt>Mailing address</dt>
+          <dd>
+            <% contact.mailingAddress.forEach((line, i) => { %>
+              <% if (i) { %><br><% } %>
+              <%= line %>
+            <% }); %>
+          </dd>
+        </div>
+      </dl>
     </aside>
 
     <div class="inquiry-form-wrap">

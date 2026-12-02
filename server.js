@@ -47,6 +47,10 @@ app.use((req, res, next) => {
 app.use(express.static(path.join(__dirname, 'public'), { maxAge: '7d' }));
 app.use('/vendor/maplibre', express.static(path.join(__dirname, 'node_modules', 'maplibre-gl', 'dist'), { maxAge: '7d' }));
 
+// SR&C Field, the staff app for field reports (field-app/). Everything under
+// /field is handled there, including its install page at /field/install.
+app.use('/field', require('./field-app/server').handler);
+
 app.locals.asset = (file) => {
   try {
     const changed = fs.statSync(path.join(__dirname, 'public', file)).mtimeMs;
@@ -72,6 +76,14 @@ app.get('/', (req, res) => res.render('pages/home', {
 
 app.get('/about', (req, res) => res.render('pages/about', {
   ...content, ...publicPages, title: 'About us', isHome: false, currentPage: 'about',
+}));
+
+app.get('/solomon-islands', (req, res) => res.render('pages/solomon-islands', {
+  ...content,
+  ...publicPages,
+  title: 'The Solomon Islands',
+  isHome: false,
+  currentPage: 'solomon-islands',
 }));
 
 app.get('/our-work', (req, res) => res.render('pages/work', {

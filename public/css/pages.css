@@ -30,7 +30,12 @@
 .page-hero-inner { max-width: var(--max); }
 .page-hero h1 { max-width: 16ch; margin-bottom: 18px; font-size: clamp(2.7rem, 7vw, 5.4rem); }
 .page-deck { max-width: 58ch; margin: 0; color: var(--navy); font-size: clamp(1.1rem, 2.5vw, 1.35rem); line-height: 1.5; }
-.about-hero { background: linear-gradient(115deg, #edf0f4 0%, #f8f7f3 72%); }
+.about-hero { position: relative; isolation: isolate; overflow: hidden; background: var(--navy-deep); color: #fff; }
+.about-hero::before { content: ''; position: absolute; inset: 0; z-index: -1; background: linear-gradient(90deg, rgba(12, 29, 48, 0.78) 0%, rgba(12, 29, 48, 0.56) 52%, rgba(12, 29, 48, 0.22) 100%); }
+.about-hero-image { position: absolute; inset: 0; z-index: -2; width: 100%; height: 100%; object-fit: cover; object-position: center 38%; }
+.about-hero .page-hero-inner { position: relative; z-index: 1; }
+.about-hero h1, .about-hero .page-deck { color: #fff; }
+.about-hero .eyebrow { color: var(--sun-soft); }
 .work-hero { background: #f3f1ec; }
 .involved-hero { background: #e7edf2; }
 .inquiry-hero { min-height: 330px; }
@@ -178,4 +183,439 @@
 
 @media (prefers-reduced-motion: reduce) {
   .menu-icon span { transition: none; }
+}
+
+
+/* ---------- Inquiry contact details ---------- */
+
+.inquiry-contact {
+  margin: 20px 0 0;
+  overflow-wrap: anywhere;
+}
+
+.inquiry-contact > div {
+  padding: 12px 0;
+  border-top: 1px solid rgba(255, 255, 255, 0.25);
+}
+
+.inquiry-contact dt {
+  font-weight: 700;
+  color: #fff;
+}
+
+.inquiry-contact dd {
+  margin: 4px 0 0;
+}
+
+
+/* ========================================
+   SOLOMON ISLANDS PAGE
+   ======================================== */
+
+
+/* Homepage teaser */
+
+.island-teaser {
+  padding: clamp(40px, 6vw, 72px) 0;
+  background: var(--mist);
+}
+
+.island-teaser-inner {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: clamp(24px, 5vw, 64px);
+  align-items: center;
+}
+
+.island-teaser-photo {
+  width: 100%;
+  height: 320px;
+  object-fit: cover;
+  object-position: center;
+  border-radius: var(--radius);
+}
+
+
+/* Page hero */
+
+.island-hero {
+  min-height: clamp(380px, 52vw, 540px);
+
+  background:
+    linear-gradient(
+      90deg,
+      rgba(14, 36, 64, 0.92),
+      rgba(14, 36, 64, 0.45)
+    ),
+    url('/img/photos/srca-education-full.webp');
+
+  background-size: cover;
+  background-position: center 45%;
+}
+
+.island-hero h1 {
+  color: #fff;
+}
+
+.island-hero .page-deck {
+  color: #fff;
+}
+
+
+/* Shared section styling */
+
+.island-geography,
+.island-origin,
+.island-programs,
+.island-community {
+  padding: clamp(40px, 6vw, 76px) 0;
+}
+
+.island-intro {
+  max-width: 75ch;
+  margin-bottom: 28px;
+}
+
+.island-geography .section-title,
+.island-programs .section-title,
+.island-community .section-title {
+  max-width: 28ch;
+}
+
+.island-geography,
+.island-programs {
+  background: var(--mist);
+}
+
+.island-origin,
+.island-community {
+  background: #fff;
+}
+
+
+/* Country statistics */
+
+.island-facts {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  margin: 30px 0;
+  border-top: 1px solid var(--line);
+  border-bottom: 1px solid var(--line);
+}
+
+.island-fact {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 24px 16px;
+  text-align: center;
+}
+
+.island-fact + .island-fact {
+  border-left: 1px solid var(--line);
+}
+
+.island-fact strong {
+  font-family: var(--serif);
+  font-size: clamp(1.8rem, 4vw, 3rem);
+  font-weight: 500;
+  color: var(--sun-text);
+  line-height: 1;
+}
+
+.island-fact span {
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: var(--navy);
+}
+
+
+/* Interactive map */
+
+.island-map-card {
+  padding: clamp(14px, 3vw, 24px);
+  background: #fff;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+}
+
+.island-map-header {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 16px;
+  margin-bottom: 18px;
+}
+
+.island-map-header h3 {
+  margin: 0;
+}
+
+.island-map {
+  width: 100%;
+  aspect-ratio: auto;
+  height: clamp(300px, 42vw, 490px);
+}
+
+.island-map-controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.island-map-button {
+  padding: 10px 16px;
+  min-height: 44px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  color: var(--navy);
+  background: #fff;
+  font: 600 0.85rem var(--sans);
+  cursor: pointer;
+  transition: background 0.2s, color 0.2s;
+}
+
+.island-map-button:not(:disabled):hover {
+  background: var(--mist);
+}
+
+.island-map-button.is-active,
+.island-map-button.is-active:not(:disabled):hover {
+  background: var(--navy);
+  border-color: var(--navy);
+  color: #fff;
+}
+
+.island-map-button:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+
+.island-map-description {
+  padding: 20px 0 0;
+}
+
+.island-map-description h3 {
+  margin-bottom: 8px;
+}
+
+.island-map-description p:last-child {
+  margin-bottom: 0;
+}
+
+.island-marker {
+  display: block;
+  width: 16px;
+  height: 16px;
+  padding: 0;
+  background: var(--navy);
+  border: 2px solid #fff;
+  border-radius: 50%;
+  cursor: pointer;
+  box-shadow: 0 2px 8px rgba(14, 36, 64, 0.35);
+}
+
+.island-marker:hover,
+.island-marker:focus-visible {
+  background: var(--sun);
+  outline: 2px solid var(--navy);
+  outline-offset: 3px;
+}
+
+.island-marker-presence {
+  width: 30px;
+  height: 30px;
+  background: var(--sun-text);
+  color: #fff;
+  font: 700 10px var(--sans);
+}
+
+
+/* Founding story */
+
+.island-origin-grid {
+  display: grid;
+  grid-template-columns: 0.85fr 1.15fr;
+  gap: clamp(24px, 6vw, 72px);
+  align-items: center;
+}
+
+.island-origin-figure {
+  margin: 0;
+}
+
+.island-origin-figure img {
+  width: 100%;
+  max-height: 440px;
+  object-fit: cover;
+  object-position: center;
+  border-radius: var(--radius);
+}
+
+
+/* Program cards */
+
+.island-program-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 18px;
+  margin-top: 28px;
+}
+
+.island-program-card {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  background: #fff;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+}
+
+.island-program-card img {
+  width: 100%;
+  aspect-ratio: 4 / 3;
+  object-fit: cover;
+}
+
+.island-program-copy {
+  padding: 20px;
+}
+
+.island-program-copy h3 {
+  margin-bottom: 10px;
+  font-size: 1.4rem;
+}
+
+.island-program-copy p {
+  margin: 0;
+  font-size: 0.92rem;
+}
+
+.island-program-link {
+  margin-top: 28px;
+}
+
+
+/* Community approach */
+
+.island-community-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 28px;
+  margin-top: 28px;
+}
+
+.island-community-grid article {
+  padding-top: 20px;
+  border-top: 2px solid var(--sun);
+}
+
+.island-community-grid h3 {
+  margin-bottom: 8px;
+}
+
+.island-community-grid p {
+  margin-bottom: 0;
+}
+
+
+/* Closing CTA */
+
+.island-cta {
+  background: var(--navy-deep);
+  color: #fff;
+  text-align: center;
+  padding: clamp(40px, 6vw, 72px) 0;
+}
+
+.island-cta h2 {
+  margin-bottom: 12px;
+  color: #fff;
+}
+
+.island-cta-actions {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 24px;
+  margin-top: 24px;
+}
+
+
+/* Navigation spacing */
+
+@media (min-width: 700px) and (max-width: 1000px) {
+  .site-nav,
+  .site-nav.is-open {
+    gap: 12px;
+    font-size: 0.8rem;
+  }
+}
+
+
+/* Tablet */
+
+@media (max-width: 900px) {
+  .island-program-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+
+/* Mobile */
+
+@media (max-width: 699px) {
+
+  .island-teaser-inner,
+  .island-origin-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .island-teaser-photo {
+    height: 240px;
+  }
+
+  .island-facts {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .island-fact:nth-child(3) {
+    border-left: 0;
+  }
+
+  .island-fact:nth-child(n+3) {
+    border-top: 1px solid var(--line);
+  }
+
+  .island-map-controls {
+    width: 100%;
+  }
+
+  .island-map-button {
+    flex: 1;
+  }
+
+  .island-community-grid {
+    gap: 18px;
+  }
+
+  .island-community-grid h3 {
+    font-size: 1.25rem;
+  }
+
+  .island-community-grid p {
+    font-size: 0.85rem;
+  }
+
+}
+
+@media (max-width: 400px) {
+
+  .island-program-grid,
+  .island-community-grid {
+    grid-template-columns: 1fr;
+  }
+
 }
