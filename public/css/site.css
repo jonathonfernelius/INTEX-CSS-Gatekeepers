@@ -603,16 +603,16 @@ figcaption {
 
 /* ---------- Team ---------- */
 
-.team { padding: clamp(40px, 6vw, 80px) 0; background: var(--mist); }
-.team-inner { display: grid; gap: 24px; align-items: center; }
-.team-text { max-width: 42ch; }
+.team { padding: clamp(40px, 6vw, 72px) 0; background: var(--mist); }
+/* Founders photo in an arch, matching the About page */
+.team-inner { display: grid; gap: 22px; justify-items: center; text-align: center; }
+.team-figure { order: -1; margin: 0; width: 190px; border-radius: 999px 999px 6px 6px; overflow: hidden; }
+.team-img { display: block; width: 100%; height: auto; aspect-ratio: 3 / 4; object-fit: cover; object-position: 57% 40%; }
+.team-text { max-width: 44ch; }
 .team-text .section-title { margin-bottom: 0.35em; text-wrap: balance; }
-.team-img { width: 100%; height: auto; border-radius: 8px; }
-.team-figure figcaption { padding-left: 0; border-left: 0; }
 @media (min-width: 850px) {
-  .team-inner { grid-template-columns: minmax(0, 1.14fr) minmax(0, 0.86fr); gap: clamp(32px, 6vw, 80px); }
-  .team-text { grid-area: 1 / 2; }
-  .team-figure { grid-area: 1 / 1; }
+  .team .team-inner { grid-template-columns: 220px minmax(0, 1fr); gap: clamp(36px, 5vw, 64px); align-items: center; justify-items: start; text-align: left; max-width: 860px; }
+  .team-figure { width: 100%; }
 }
 
 /* ---------- Get involved: "I'm a..." picker ---------- */

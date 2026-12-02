@@ -1,8 +1,8 @@
 <%- include('../partials/head') %>
 
-<section class="page-hero work-hero" aria-labelledby="page-heading">
-  <%- include('../partials/photo', { photo: workHeroPhoto, className: 'work-hero-image', sizes: '100vw', eager: true }) %>
-  <div class="wrap page-hero-inner">
+<section class="work-top" aria-labelledby="page-heading">
+  <%- include('../partials/photo', { photo: workHeroPhoto, className: 'work-top-image', sizes: '100vw', eager: true }) %>
+  <div class="wrap">
     <h1 id="page-heading">Work that helps families learn, live safely, and earn.</h1>
     <p class="page-deck">SR&amp;C supports education, clean water, safer homes, and local jobs, guided by the communities it serves.</p>
   </div>
@@ -11,36 +11,38 @@
 <section class="work-pillars section-pad" aria-labelledby="pillars-heading">
   <div class="wrap">
     <h2 class="section-title" id="pillars-heading">Three areas of work</h2>
-    <div class="work-detail-grid">
-      <article class="work-detail-card">
-        <figure class="work-card-photo">
-          <%- include('../partials/photo', { photo: workPillarPhotos.education, className: 'work-card-photo-image', sizes: '(min-width: 1000px) 30vw, (min-width: 700px) 46vw, calc(100vw - 32px)' }) %>
+    <div class="work-areas">
+      <article class="work-area">
+        <figure class="work-area-photo">
+          <%- include('../partials/photo', { photo: workPillarPhotos.education, className: '', sizes: '(min-width: 861px) 30vw, (min-width: 560px) 520px, calc(100vw - 40px)' }) %>
         </figure>
         <h3>Education</h3>
-        <p>Help with school fees from nursery through Form 7, school essentials for families in need, and mentoring that encourages academic and spiritual growth.</p>
-        <p class="work-stat"><strong>977</strong> children and youth in school this year</p>
+        <div class="work-area-text">
+          <p>Help with school fees from nursery through Form 7, school essentials for families in need, and mentoring that encourages academic and spiritual growth.</p>
+        </div>
       </article>
-      <article class="work-detail-card">
-        <figure class="work-card-photo-pair">
-          <%- include('../partials/photo', { photo: workPillarPhotos.washStation, className: 'work-card-photo-pair-image work-card-photo-pair-image--wash', sizes: '(min-width: 1000px) 20vw, (min-width: 700px) 30vw, 50vw' }) %>
-          <%- include('../partials/photo', { photo: workPillarPhotos.homeConstruction, className: 'work-card-photo-pair-image work-card-photo-pair-image--home', sizes: '(min-width: 1000px) 20vw, (min-width: 700px) 30vw, 50vw' }) %>
+      <article class="work-area">
+        <figure class="work-area-photo work-area-photo-pair">
+          <%- include('../partials/photo', { photo: workPillarPhotos.washStation, className: '', sizes: '(min-width: 861px) 15vw, (min-width: 560px) 260px, 50vw' }) %>
+          <%- include('../partials/photo', { photo: workPillarPhotos.homeConstruction, className: '', sizes: '(min-width: 861px) 15vw, (min-width: 560px) 260px, 50vw' }) %>
         </figure>
         <h3>Clean water &amp; safer homes</h3>
-        <p>Water tanks, washing sinks, toilets and showers support hygiene and daily life. Local crews also repair and reinforce homes, and SR&amp;C provides food support to widows and single mothers.</p>
-        <p class="work-stat"><strong>105</strong> WASH stations built, serving 450+ people</p>
-        <p class="work-stat"><strong>65</strong> widows and single mothers receiving food support</p>
+        <div class="work-area-text">
+          <p>Water tanks, washing sinks, toilets and showers support hygiene and daily life. Local crews also repair and reinforce homes, and SR&amp;C provides food support to widows and single mothers.</p>
+        </div>
       </article>
-      <article class="work-detail-card">
-        <figure class="work-card-photo">
-          <%- include('../partials/photo', { photo: workPillarPhotos.jobCreation, className: 'work-card-photo-image', sizes: '(min-width: 1000px) 30vw, (min-width: 700px) 46vw, calc(100vw - 32px)' }) %>
+      <article class="work-area">
+        <figure class="work-area-photo">
+          <%- include('../partials/photo', { photo: workPillarPhotos.jobCreation, className: '', sizes: '(min-width: 861px) 30vw, (min-width: 560px) 520px, calc(100vw - 40px)' }) %>
         </figure>
         <h3>Job creation</h3>
-        <p>Each year, about 9,000 young Solomon Islanders enter the job market, but only around 2,100 formal jobs are created.</p>
-        <p>SR&amp;C&rsquo;s job-first model gives community members work experience before they start businesses of their own.</p>
-        <p class="work-stat"><strong>110</strong> local employees reported in the November 2026 briefing</p>
+        <div class="work-area-text">
+          <p>Each year, about 9,000 young Solomon Islanders enter the job market, but only around 2,100 formal jobs are created.</p>
+          <p>SR&amp;C&rsquo;s job-first model gives community members work experience before they start businesses of their own.</p>
+        </div>
       </article>
     </div>
-    <p class="demo-note">SR&amp;C program figures are from materials dated November 2026; job-market context is from the World Bank&rsquo;s <cite>Solomon Islands Economic Update</cite> (June 2026). Confirm current figures before publication.</p>
+    <p class="demo-note">Job-market figures are from the World Bank&rsquo;s <cite>Solomon Islands Economic Update</cite> (June 2026).</p>
   </div>
 </section>
 

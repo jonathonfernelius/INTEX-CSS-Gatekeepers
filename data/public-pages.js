@@ -23,7 +23,8 @@ const workHeroPhoto = {
 };
 
 const involvedHeroPhoto = {
-  file: 'involved-hero', width: 1600, height: 1200, alt: '',
+  file: 'island-field-officers', width: 1536, height: 2048,
+  alt: 'Two SR&C field officers smiling on a veranda in the Solomon Islands.',
 };
 
 const aboutTeamPhoto = {
@@ -63,25 +64,29 @@ const workPillarPhotos = {
 const involvementPaths = [
   {
     type: 'donor',
+    photo: { file: 'involved-hero', width: 1600, height: 1200, alt: '' },
     title: 'Give toward lasting work',
     text: 'Support education, clean water, safer homes, humanitarian help, or locally led job creation. Tell the team what matters to you and ask how results are reported.',
     action: 'Talk with SR&C about giving',
   },
   {
     type: 'university',
+    photo: { file: 'srca-business-class', width: 1600, height: 1200, alt: '' },
     title: 'Bring a university team',
-    text: 'Students and faculty can work on practical questions raised by communities, such as water-system design or a business plan. The project brief describes milestone-based funding and progress reports.',
+    text: 'Students and faculty can work on practical questions raised by communities, such as water-system design or a business plan.',
     action: 'Propose a student project',
     more: { href: '/university-projects', label: 'See example projects' },
   },
   {
     type: 'business',
+    photo: { file: 'srca-jobs', width: 879, height: 1239, alt: '' },
     title: 'Share business experience',
     text: 'Businesses and experienced professionals can offer mentoring, practical expertise, or in-kind support to help SR&C’s local business work grow.',
     action: 'Offer business support',
   },
   {
     type: 'volunteer',
+    photo: { file: 'srca-womens-team', width: 839, height: 1239, alt: '' },
     title: 'Volunteer or mentor',
     text: 'Share time or skills that support education, family wellbeing, or the development of local businesses.',
     action: 'Ask about volunteering',
