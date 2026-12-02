@@ -111,6 +111,13 @@ fieldset {
     display: flex;
   }
 
+  @media (prefers-reduced-motion: no-preference) {
+    .js .site-nav.is-open { animation: mobile-nav-in var(--interaction-duration) var(--ease); }
+  }
+
+  .js .site-nav a:not(.nav-cta) { transition: background-color var(--interaction-duration); }
+  .js .site-nav a:not(.nav-cta):is(:hover, :focus-visible, :active) { background-color: var(--mist); }
+
   .js .menu-toggle {
     display: inline-flex;
     margin-left: auto;
@@ -155,6 +162,10 @@ fieldset {
 
 }
 
+
+@keyframes mobile-nav-in {
+  from { opacity: 0.6; transform: translateY(-4px); }
+}
 
 /* ---------- Interior page heroes ---------- */
 
@@ -267,8 +278,6 @@ fieldset {
 .in-kind-inner,
 .island-teaser-inner,
 .island-origin-grid,
-.team-inner,
-.story-inner,
 .pillar-page-inner {
   grid-template-columns:
     repeat(auto-fit, minmax(min(100%, 320px), 1fr));
