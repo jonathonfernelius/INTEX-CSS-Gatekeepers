@@ -5,6 +5,7 @@
   <div class="wrap page-hero-inner">
     <p class="eyebrow eyebrow-light">Who we are</p>
     <h1 id="page-heading">About Solomon Rise &amp; Care</h1>
+    <p class="about-tagline">Rising Together, Caring Forever</p>
     <p class="page-deck">A charitable association based in Honiara, working with families and communities across the Solomon Islands.</p>
   </div>
 </section>
@@ -29,7 +30,9 @@
 
 <section class="islands-section section-pad" aria-labelledby="islands-heading">
   <div class="wrap islands-grid">
-    <div class="islands-art" aria-hidden="true"><img src="/img/mark-navy.svg" alt="" width="180" height="126" loading="lazy"></div>
+    <figure class="islands-art">
+      <%- include('../partials/photo', { photo: aboutTeamPhoto, className: 'islands-photo', sizes: '(min-width: 700px) 50vw, calc(100vw - 32px)' }) %>
+    </figure>
     <div>
       <p class="eyebrow">The place we work</p>
       <h2 class="section-title" id="islands-heading">A country of islands, with communities spread far apart.</h2>
@@ -42,7 +45,6 @@
 
 <section class="story-section section-pad" aria-labelledby="story-heading">
   <div class="wrap story-grid">
-    <div class="story-stamp"><span>Founded</span><strong>2025</strong><span>Honiara, Solomon Islands</span></div>
     <div>
       <p class="eyebrow">Our story</p>
       <h2 class="section-title" id="story-heading">Built from a commitment to serve.</h2>
@@ -50,6 +52,9 @@
       <p>The association’s profile describes a faith-based commitment to humility, compassion, and sustainable change. Its work focuses on helping families meet immediate needs while building the skills and resources to sustain progress.</p>
       <p>SR&amp;C is registered in the Solomon Islands as a charitable trust (CT 134 of 2026, Charitable Trusts Act).</p>
     </div>
+    <figure class="story-photo">
+      <%- include('../partials/photo', { photo: aboutStoryPhoto, className: 'story-photo-image', sizes: '(min-width: 700px) 40vw, calc(100vw - 32px)' }) %>
+    </figure>
   </div>
 </section>
 
@@ -57,20 +62,25 @@
   <div class="wrap">
     <p class="eyebrow">The founders</p>
     <h2 class="section-title" id="founders-heading">Corey and Janis Lindley</h2>
-    <p class="founders-intro">They founded and continue to support SR&amp;C, alongside local Solomon Islander citizens.</p>
-    <div class="founder-cards">
-      <article class="founder-card">
-        <span class="founder-initial" aria-hidden="true">C</span>
-        <h3>Corey Lindley</h3>
-        <p>Corey built a career growing international wellness businesses. He served as CFO of Nu Skin Enterprises and as CFO and CEO of doTERRA International.</p>
-      </article>
-      <article class="founder-card">
-        <span class="founder-initial" aria-hidden="true">J</span>
-        <h3>Janis Lindley</h3>
-        <p>Janis has founded and supported charities, including Bridle Up Hope Mapleton, an equine-therapy nonprofit focused on girls and women.</p>
-      </article>
+    <div class="founders-grid">
+      <figure class="founders-photo">
+        <%- include('../partials/photo', { photo: aboutFoundersPhoto, className: 'founders-photo-image', sizes: '(min-width: 700px) 38vw, calc(100vw - 32px)' }) %>
+      </figure>
+      <div class="founders-content">
+        <p class="founders-intro">They founded and continue to support SR&amp;C, alongside local Solomon Islander citizens.</p>
+        <div class="founder-cards">
+          <article class="founder-card">
+            <h3>Corey Lindley</h3>
+            <p>Corey built a career growing international wellness businesses. He served as CFO of Nu Skin Enterprises and as CFO and CEO of doTERRA International.</p>
+          </article>
+          <article class="founder-card">
+            <h3>Janis Lindley</h3>
+            <p>Janis has founded and supported charities, including Bridle Up Hope Mapleton, an equine-therapy nonprofit focused on girls and women.</p>
+          </article>
+        </div>
+        <p class="founder-note">Their background describes faith, family, and service as important parts of their commitment to the Solomon Islands.</p>
+      </div>
     </div>
-    <p class="founder-note">Their background describes faith, family, and service as important parts of their commitment to the Solomon Islands.</p>
   </div>
 </section>
 

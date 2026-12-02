@@ -18,6 +18,21 @@ const aboutHeroPhoto = {
   file: 'about-islands', width: 1200, height: 900, alt: '',
 };
 
+const aboutTeamPhoto = {
+  file: 'about-team', width: 1600, height: 1200,
+  alt: 'A group poses together inside the Solomon Rise & Care office.',
+};
+
+const aboutFoundersPhoto = {
+  file: 'about-founders', width: 960, height: 1280,
+  alt: 'Corey and Janis Lindley pose with children and adults beside a large water tank.',
+};
+
+const aboutStoryPhoto = {
+  file: 'about-education', width: 1600, height: 1200,
+  alt: 'Students in green uniforms and adults pose together outdoors.',
+};
+
 const involvementPaths = [
   {
     type: 'donor',
@@ -45,4 +60,4 @@ const involvementPaths = [
   },
 ];
 
-module.exports = { homeRepairPhotos, aboutHeroPhoto, involvementPaths };
+module.exports = { homeRepairPhotos, aboutHeroPhoto, aboutTeamPhoto, aboutFoundersPhoto, aboutStoryPhoto, involvementPaths };

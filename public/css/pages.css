@@ -23,6 +23,7 @@
 }
 
 .section-pad { padding: clamp(56px, 8vw, 104px) 0; }
+.mission-section.section-pad, .islands-section.section-pad, .story-section.section-pad, .founders-section.section-pad, .faq-section.section-pad { padding-block: clamp(48px, 6.8vw, 88px); }
 .eyebrow { margin: 0 0 12px; color: var(--sun-text); font-size: 0.78rem; font-weight: 700; letter-spacing: 0.14em; line-height: 1.4; text-transform: uppercase; }
 .eyebrow-light { color: var(--sun-soft); }
 .section-title { max-width: 19ch; margin-bottom: 18px; }
@@ -36,6 +37,7 @@
 .about-hero .page-hero-inner { position: relative; z-index: 1; }
 .about-hero h1, .about-hero .page-deck { color: #fff; }
 .about-hero .eyebrow { color: var(--sun-soft); }
+.about-tagline { max-width: 32ch; margin: -6px 0 14px; color: var(--sun-soft); font-family: var(--serif); font-size: clamp(1.2rem, 2.2vw, 1.55rem); font-style: italic; line-height: 1.3; }
 .work-hero { background: #f3f1ec; }
 .involved-hero { background: #e7edf2; }
 .inquiry-hero { min-height: 330px; }
@@ -72,18 +74,19 @@
 .mission-pillars h3, .work-detail-card h3, .involvement-card h3 { margin-bottom: 10px; font-size: 1.65rem; }
 .mission-pillars p { margin: 0; }
 .islands-section { background: var(--mist); }
-.islands-art { display: grid; place-items: center; min-height: 160px; }
-.islands-art img { width: 148px; opacity: 0.9; }
-.story-stamp { display: flex; width: min(230px, 70vw); min-height: 190px; flex-direction: column; justify-content: center; align-items: center; gap: 7px; padding: 24px; border: 1px solid #d6dce3; border-radius: 50%; color: var(--navy); text-align: center; }
-.story-stamp span { font-size: 0.82rem; }
-.story-stamp strong { font: 500 3.1rem/1 var(--serif); }
+.islands-art { margin: 0; }
+.islands-art img { width: 100%; height: auto; }
+.story-photo { width: 100%; margin: 0; }
+.story-photo img { width: 100%; height: auto; }
 .story-grid { justify-items: start; }
+.founders-grid { display: grid; gap: 28px; align-items: start; }
+.founders-photo { margin: 0; }
+.founders-photo img { width: 100%; height: auto; }
 .founders-intro { max-width: 58ch; }
 .founder-cards { display: grid; gap: 14px; margin-top: 28px; }
 .founder-card { padding: 22px; border: 1px solid var(--line); background: #fff; }
 .founder-card h3 { margin: 0 0 8px; font-size: 1.5rem; }
 .founder-card p { margin: 0; }
-.founder-initial { display: grid; width: 40px; height: 40px; place-items: center; margin-bottom: 16px; border-radius: 50%; background: var(--mist); color: var(--navy); font-family: var(--serif); font-size: 1.4rem; }
 .founder-note { margin: 18px 0 0; color: #637083; font-size: 0.9rem; }
 .faq-section { background: var(--mist); }
 .faq-list details { border-top: 1px solid #cbd2db; }
@@ -157,10 +160,8 @@
 @media (min-width: 700px) {
   .page-hero { min-height: 450px; padding-bottom: 76px; }
   .home-intro-grid, .home-work-grid, .mission-grid, .islands-grid, .story-grid, .faq-grid, .jobs-model-grid, .in-kind-inner, .page-cta-inner, .home-cta-inner { grid-template-columns: 1fr 1fr; gap: clamp(32px, 6vw, 78px); }
-  .islands-art { min-height: 280px; }
-  .islands-art img { width: 190px; }
-  .story-grid { grid-template-columns: minmax(200px, 0.7fr) minmax(0, 1.3fr); }
-  .story-stamp { justify-self: center; }
+  .story-grid { grid-template-columns: minmax(0, 1.1fr) minmax(260px, 0.9fr); }
+  .founders-grid { grid-template-columns: minmax(0, 0.7fr) minmax(0, 1.3fr); gap: clamp(32px, 6vw, 78px); align-items: center; }
   .mission-pillars { grid-template-columns: repeat(3, 1fr); gap: 28px; }
   .section-heading-row { flex-direction: row; justify-content: space-between; align-items: end; }
   .impact-cards { grid-template-columns: repeat(4, 1fr); gap: 16px; }
@@ -168,7 +169,6 @@
   .work-detail-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 18px; }
   .before-after-heading { grid-template-columns: 1fr 0.8fr; gap: 50px; }
   .before-after-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px; }
-  .founder-cards { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px; }
   .involvement-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px; }
   .inquiry-layout { grid-template-columns: minmax(220px, 0.7fr) minmax(0, 1.3fr); gap: 40px; }
   .inquiry-aside { position: sticky; top: 100px; }
