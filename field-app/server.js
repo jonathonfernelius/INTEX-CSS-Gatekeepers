@@ -4,10 +4,10 @@
 //   - inside the main site, mounted at /field (see server.js at the repo root)
 //   - on its own for local testing:  node field-app/server.js -> http://localhost:3200
 //
-// Uses only Node's built-in modules. Reports, photos and accounts are saved as
-// files under ./storage (or FIELD_STORAGE) until the team moves them to the
-// database and S3.
+// The optional Aurora pilot saves reports and metrics to PostgreSQL.
+// Photos and prototype accounts still use local storage.
 
+const { randomBytes } = require('node:crypto');
 const fs = require('node:fs');
 const fsp = require('node:fs/promises');
 const http = require('node:http');
@@ -18,6 +18,20 @@ const PUBLIC = path.join(__dirname, 'public');
 const STORAGE = process.env.FIELD_STORAGE ?? path.join(__dirname, 'storage');
 const options = require('./public/options.json');
 const auth = require('./auth');
+const { saveReport, readReport } = require('./aurora');
+
+const pilotEmail = process.env.FIELD_AURORA_STAFF_EMAIL?.trim().toLowerCase();
+const sessions = new Map();
+const sessionLifetime = 8 * 60 * 60 * 1000;
+
+function sessionToken(req) {
+  return (req.headers.cookie || '').match(/(?:^|; *)field_session=([a-f0-9]{64})(?:;|$)/)?.[1];
+}
+
+function sessionCookie(token, age) {
+  const secure = process.env.NODE_ENV === 'production' ? '; Secure' : '';
+  return `field_session=${token}; Path=/field/; HttpOnly; SameSite=Strict; Max-Age=${age}${secure}`;
+}
 
 // Demo accounts are created on first start with this password. Change it
 // with FIELD_DEMO_PASSWORD, or add real accounts with scripts/add-staff.js.
@@ -88,7 +102,7 @@ function validate(e) {
   return problems;
 }
 
-async function createEntry(req, res) {
+async function createEntry(req, res, db, staff) {
   let entry;
   try {
     entry = JSON.parse(await readBody(req, MAX_JSON));
@@ -98,10 +112,20 @@ async function createEntry(req, res) {
   const problems = validate(entry);
   if (problems.length) return send(res, 422, { error: problems.join('; ') });
 
+  if (staff && entry.recordedBy.email.trim().toLowerCase() !== staff.email) {
+    return send(res, 403, { error: 'Log in as the staff member who created this report' });
+  }
+  if (db && entry.photoIds.length) {
+    return send(res, 422, { error: 'Submit a report without photos for this Aurora test' });
+  }
+  if (db && new Set(entry.metrics.map((metric) => metric.type)).size !== entry.metrics.length) {
+    return send(res, 422, { error: 'Each metric type may appear only once' });
+  }
+
   const record = {
-    id: entry.id,
-    staffName: entry.recordedBy.name.trim(),
-    staffEmail: entry.recordedBy.email.trim().toLowerCase(),
+    id: staff ? entry.id.toLowerCase() : entry.id,
+    staffName: staff?.name ?? entry.recordedBy.name.trim(),
+    staffEmail: staff?.email ?? entry.recordedBy.email.trim().toLowerCase(),
     projOrBus: options.entryTypes.find((t) => t.name === entry.entryType).projOrBus,
     pillar: entry.pillar,
     entryType: entry.entryType,
@@ -116,6 +140,12 @@ async function createEntry(req, res) {
     receivedAt: new Date().toISOString(),
   };
 
+  if (db) {
+    const result = await saveReport(db, entryFile(record.id), record);
+    if (result.error) return send(res, result.status, { error: result.error });
+    return send(res, result.duplicate ? 200 : 201, { ok: true, ...result });
+  }
+
   // 'wx' fails if the file exists, so a retried upload of the same entry
   // (same id from the phone) is recognised instead of saved twice.
   try {
@@ -126,6 +156,10 @@ async function createEntry(req, res) {
     if (err.code !== 'EEXIST') throw err;
     send(res, 200, { ok: true, duplicate: true });
   }
+}
+
+function entryFile(id) {
+  return path.join(STORAGE, 'aurora-entries', `${id.toLowerCase()}.json`);
 }
 
 async function savePhoto(req, res, entryId, photoId) {
@@ -223,7 +257,21 @@ async function login(req, res) {
   if (!body) return;
   const person = verify(res, body.email, body.password);
   if (!person) return;
-  send(res, 200, { name: person.name, email: person.email, role: person.role });
+  const headers = {};
+  if (pilotEmail) {
+    if (person.email !== pilotEmail || auth.checkPassword('srca-demo-2026', person.passwordHash)) {
+      return send(res, 403, { error: 'Use the configured field test account with its private password' });
+    }
+    const now = Date.now();
+    for (const [token, session] of sessions) {
+      if (session.expires <= now) sessions.delete(token);
+    }
+    sessions.delete(sessionToken(req));
+    const token = randomBytes(32).toString('hex');
+    sessions.set(token, { staff: person, expires: now + sessionLifetime });
+    headers['Set-Cookie'] = sessionCookie(token, sessionLifetime / 1000);
+  }
+  send(res, 200, { name: person.name, email: person.email, role: person.role }, headers);
 }
 
 async function changePassword(req, res) {
@@ -290,7 +338,7 @@ async function serveStatic(req, res, pathname) {
 
 // Handles one request. Paths are relative to wherever the app is mounted:
 // "/" on its own, or "/field/" inside the main site (see module.exports).
-async function handler(req, res) {
+async function handler(req, res, db) {
   // Inside the main site, "/field" must become "/field/" so the app's
   // relative links (app.css, api/…) resolve under /field/.
   if (req.originalUrl && req.url.split('?')[0] === '/' && !req.originalUrl.split('?')[0].endsWith('/')) {
@@ -308,11 +356,33 @@ async function handler(req, res) {
 
     if (pathname === '/health') return send(res, 200, { status: 'ok' });
     if (pathname === '/api/login' && req.method === 'POST') return await login(req, res);
-    if (pathname === '/api/password' && req.method === 'POST') return await changePassword(req, res);
-    if (pathname === '/api/entries' && req.method === 'POST') return await createEntry(req, res);
-    // The list of every report is for local testing only. Inside the main
-    // site (the public domain) it would expose everyone's reports.
-    if (pathname === '/api/entries' && req.method === 'GET' && !req.originalUrl) return await listEntries(res);
+    if (pathname === '/api/logout' && req.method === 'POST') {
+      sessions.delete(sessionToken(req));
+      return send(res, 200, { ok: true }, { 'Set-Cookie': sessionCookie('', 0) });
+    }
+    if (pathname === '/api/password' && req.method === 'POST') {
+      if (pilotEmail) return send(res, 403, { error: 'Ask the app administrator to reset the test password' });
+      return await changePassword(req, res);
+    }
+
+    let staff;
+    if (pilotEmail && (pathname === '/api/entries' || one || photo)) {
+      const session = sessions.get(sessionToken(req));
+      if (!session || session.expires <= Date.now()) {
+        return send(res, 401, { error: 'Log in again to sync field reports' });
+      }
+      if (!db) return send(res, 503, { error: 'Aurora is not configured' });
+      staff = session.staff;
+
+      if (one && req.method === 'GET') {
+        if (!UUID.test(one[1])) return send(res, 400, { error: 'Bad id' });
+        const report = await readReport(db, entryFile(one[1]), staff.email);
+        return report ? send(res, 200, report) : send(res, 404, { error: 'Not found' });
+      }
+      if (photo) return send(res, 404, { error: 'Photo uploads are outside this Aurora test' });
+    }
+    if (pathname === '/api/entries' && req.method === 'POST') return await createEntry(req, res, staff ? db : null, staff);
+    if (pathname === '/api/entries' && req.method === 'GET' && !req.originalUrl && !pilotEmail) return await listEntries(res);
     if (photo && req.method === 'PUT') return await savePhoto(req, res, photo[1], photo[2]);
     if (photo && req.method === 'GET') return await getPhoto(req, res, photo[1], photo[2]);
     if (one && req.method === 'GET') return await getEntry(res, one[1]);
@@ -320,7 +390,7 @@ async function handler(req, res) {
     if (req.method === 'GET' || req.method === 'HEAD') return await serveStatic(req, res, decodeURIComponent(pathname));
     send(res, 405, 'Method not allowed');
   } catch (err) {
-    console.error(err);
+    console.error('Field request failed', err.code ?? err.name);
     if (!res.headersSent) send(res, 500, { error: 'Server error' });
   }
 }
@@ -329,9 +399,10 @@ async function handler(req, res) {
 // logged here and the field app's own requests then fail on their own.
 try {
   fs.mkdirSync(path.join(STORAGE, 'entries'), { recursive: true });
+  if (pilotEmail) fs.mkdirSync(path.join(STORAGE, 'aurora-entries'), { recursive: true, mode: 0o700 });
   fs.mkdirSync(path.join(STORAGE, 'photos'), { recursive: true });
   if (auth.seedDemoStaff(STORAGE, DEMO_PASSWORD)) {
-    console.log(`SR&C Field: created demo accounts (password "${DEMO_PASSWORD}"): ` + auth.loadStaff(STORAGE).map((s) => s.email).join(', '));
+    console.log(`SR&C Field: created demo accounts: ` + auth.loadStaff(STORAGE).map((s) => s.email).join(', '));
   }
 } catch (err) {
   console.error(`SR&C Field: can't use storage folder ${STORAGE}. Set FIELD_STORAGE to a writable folder.`, err.message);

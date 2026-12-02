@@ -189,3 +189,22 @@ Wi-Fi using `http://192.168.x.x:3200` will **not** work offline. Use one of:
 - No admin review screen or newsletter builder yet.
 - Reports, staff and photos are files on the server; move them to the
   database and S3 before real use (see "Where it runs").
+
+## Aurora report pilot
+
+Run the pilot through the main site's `/field/` mount. Set
+`FIELD_AURORA_STAFF_EMAIL` to the lowercase email of an existing Aurora
+`Staff` record. The same email needs a field-app account with a private
+password, which the administrator can set using `scripts/add-staff.js`.
+Use `DB_HOST`, `DB_PORT` (defaults to 5432), `DB_NAME`, `DB_USER`,
+`DB_PASSWORD`, and `DB_CA_CERT` (trusted RDS CA PEM) for the Aurora connection.
+
+Use one app instance and a persistent `FIELD_STORAGE` directory. The app
+stores the phone UUID to Aurora ID mapping there to handle retries without
+changing the schema. Start the app with `NODE_ENV=production` when testing
+over HTTPS. Sessions expire after eight hours or on an app restart.
+
+Log in with the configured test account, submit a demo report with a metric
+and zero photos, then open it under Sent Reports to see its Aurora report ID.
+The report endpoint reads the saved report and metric values back from Aurora.
+Leaving `FIELD_AURORA_STAFF_EMAIL` unset keeps the existing file-backed mode.
