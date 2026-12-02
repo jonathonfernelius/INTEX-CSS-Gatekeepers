@@ -5,6 +5,7 @@
 
 const fs = require('node:fs');
 const path = require('node:path');
+const { createHash } = require('node:crypto');
 const express = require('express');
 const compression = require('compression');
 const knex = require('knex')({
@@ -28,7 +29,18 @@ const universityProjects = require('./data/university-projects');
 
 const app = express();
 const port = Number(process.env.PORT ?? 3000);
+const publicDir = path.join(__dirname, 'public');
+const assetVersions = new Map();
 const inquiryTypes = ['donor', 'funder', 'university', 'business', 'volunteer', 'other'];
+
+function assetVersion(filename) {
+  const stat = fs.statSync(filename);
+  const cached = assetVersions.get(filename);
+  if (cached?.mtimeMs === stat.mtimeMs && cached.size === stat.size) return cached.version;
+  const version = createHash('sha256').update(fs.readFileSync(filename)).digest('hex').slice(0, 16);
+  assetVersions.set(filename, { mtimeMs: stat.mtimeMs, size: stat.size, version });
+  return version;
+}
 
 app.set('view engine', 'ejs');
 app.set('views', path.join(__dirname, 'views'));
@@ -47,7 +59,26 @@ app.use((req, res, next) => {
   next();
 });
 
-app.use(express.static(path.join(__dirname, 'public'), { maxAge: '7d' }));
+// The public CDN caches by path. A fingerprint in the pathname gives new
+// releases distinct cache keys even when the CDN ignores query strings.
+app.get('/assets/:version/*filename', (req, res, next) => {
+  const { version, filename } = req.params;
+  if (!/^[a-f0-9]{16}$/.test(version) || !filename.every((part) => /^[a-zA-Z0-9][a-zA-Z0-9._-]*$/.test(part))) {
+    return next();
+  }
+
+  const file = filename.join('/');
+  try {
+    if (version === assetVersion(path.join(publicDir, file))) {
+      return res.sendFile(file, { root: publicDir, maxAge: '7d', immutable: true });
+    }
+  } catch {
+    // A different or missing file must never be cached at this fingerprint.
+  }
+  return res.set('Cache-Control', 'no-store').sendStatus(404);
+});
+
+app.use(express.static(publicDir, { maxAge: '7d' }));
 app.use('/vendor/maplibre', express.static(path.join(__dirname, 'node_modules', 'maplibre-gl', 'dist'), { maxAge: '7d' }));
 
 // SR&C Field, the staff app for field reports (field-app/). Everything under
@@ -58,8 +89,7 @@ app.use('/field', (req, res) => field.handler(req, res, fieldDb));
 
 app.locals.asset = (file) => {
   try {
-    const changed = fs.statSync(path.join(__dirname, 'public', file)).mtimeMs;
-    return `${file}?v=${Math.round(changed).toString(36)}`;
+    return `/assets/${assetVersion(path.join(publicDir, file))}${file}`;
   } catch {
     return file;
   }
