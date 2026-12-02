@@ -248,54 +248,252 @@
   }
   function startMap() {
     if (!window.maplibregl) return;
+
     var map = new maplibregl.Map({
       container: mapEl,
       style: 'https://tiles.openfreemap.org/styles/positron',
       bounds: COUNTRY,
-      fitBoundsOptions: { padding: 20 },
+      fitBoundsOptions: { padding: 30 },
       attributionControl: { compact: true },
       cooperativeGestures: true,
       dragRotate: false,
-      pitchWithRotate: false,
+      pitchWithRotate: false
     });
+
     map.touchZoomRotate.disableRotation();
-    map.addControl(new maplibregl.NavigationControl({ showCompass: false }), 'top-right');
 
-    // MapLibre positions the outer element; the sun and its rays sit inside it.
-    var narrow = mapEl.clientWidth < 520;
-    var marker = document.createElement('div');
-    var pin = document.createElement('div');
-    pin.className = 'map-pin';
-    pin.innerHTML = '<span class="map-pin-ray"></span><span class="map-pin-ray"></span><span class="map-pin-sun"></span>';
-    marker.appendChild(pin);
-    var popup = new maplibregl.Popup({ offset: 18, closeButton: false, anchor: narrow ? 'bottom' : 'left' })
-      .setHTML('<p class="map-label">Honiara, Guadalcanal<span>Our team’s base</span></p>');
+    map.addControl(
+      new maplibregl.NavigationControl({
+        showCompass: false
+      }),
+      'top-right'
+    );
 
-    var flown = false;
-    function flyIn() {
-      if (flown) return;
-      flown = true;
-      map.flyTo({ center: HONIARA, zoom: narrow ? 7.8 : 8.6, duration: reduceMotion ? 0 : 3200, curve: 1.3, essential: true });
-      map.once('moveend', function () {
-        new maplibregl.Marker({ element: marker }).setLngLat(HONIARA).setPopup(popup).addTo(map);
-        pin.classList.add('is-dropped');
-        window.setTimeout(function () { popup.setLngLat(HONIARA).addTo(map); }, reduceMotion ? 0 : 500);
-      });
-    }
-    map.on('load', function () {
-      brandMap(map);
-      mapEl.classList.add('is-live');
-      // Keep the map credits folded into the small (i) button.
-      var credits = mapEl.querySelector('.maplibregl-ctrl-attrib');
-      if (credits) credits.classList.remove('maplibregl-compact-show');
-      if ('IntersectionObserver' in window) {
-        var inView = new IntersectionObserver(function (entries) {
-          if (entries[0].isIntersecting) { inView.disconnect(); window.setTimeout(flyIn, 400); }
-        }, { threshold: 0.6 });
-        inView.observe(mapEl);
-      } else {
-        flyIn();
+    var locations = [
+      {
+        name: 'Honiara',
+        coordinates: HONIARA,
+        description: 'The capital city of the Solomon Islands and the base of the SR&C team.'
+      },
+      {
+        name: 'Guadalcanal',
+        coordinates: [160.23, -9.59],
+        description: 'The largest island in the country and home to the capital city, Honiara.'
+      },
+      {
+        name: 'Malaita',
+        coordinates: [160.97, -8.98],
+        description: 'A major island east of Guadalcanal, with coastal and inland communities.'
+      },
+      {
+        name: 'New Georgia',
+        coordinates: [157.48, -8.28],
+        description: 'A major island in Western Province, surrounded by smaller islands and lagoons.'
+      },
+      {
+        name: 'Choiseul',
+        coordinates: [156.96, -7.00],
+        description: 'A mountainous island in the northwestern Solomon Islands.'
+      },
+      {
+        name: 'Santa Isabel',
+        coordinates: [159.03, -8.02],
+        description: 'A long island located north of Guadalcanal.'
+      },
+      {
+        name: 'Makira',
+        coordinates: [161.85, -10.45],
+        description: 'One of the six major islands, located southeast of Guadalcanal.'
       }
+    ];
+
+    var markers = [];
+    var activePopup = null;
+
+    var titleEl = document.querySelector('[data-map-title]');
+
+    var descriptionEl = document.querySelector(
+      '[data-map-description]'
+    );
+
+    var statusEl = document.querySelector('[data-map-status]');
+
+    var layerButtons = document.querySelectorAll(
+      '[data-map-layer]'
+    );
+
+
+    function updateDescription(title, description) {
+      if (titleEl) {
+        titleEl.textContent = title;
+      }
+
+      if (descriptionEl) {
+        descriptionEl.textContent = description;
+      }
+    }
+
+
+    function clearMarkers() {
+      markers.forEach(function (marker) {
+        marker.remove();
+      });
+
+      markers = [];
+
+      if (activePopup) {
+        activePopup.remove();
+        activePopup = null;
+      }
+    }
+
+
+    function addLocationMarker(location, isPresence) {
+
+      var markerButton = document.createElement('button');
+
+      markerButton.type = 'button';
+
+      markerButton.className = isPresence
+        ? 'island-marker island-marker-presence'
+        : 'island-marker';
+
+      markerButton.setAttribute(
+        'aria-label',
+        'Learn about ' + location.name
+      );
+
+      markerButton.title = location.name;
+
+      markerButton.textContent = isPresence ? 'SR' : '';
+
+      var marker = new maplibregl.Marker({
+        element: markerButton
+      })
+        .setLngLat(location.coordinates)
+        .addTo(map);
+
+      markerButton.addEventListener('click', function () {
+
+        updateDescription(
+          location.name,
+          location.description
+        );
+
+        if (activePopup) {
+          activePopup.remove();
+        }
+
+        activePopup = new maplibregl.Popup({
+          offset: 18,
+          closeButton: true
+        })
+          .setLngLat(location.coordinates)
+          .setText(location.name)
+          .addTo(map);
+
+      });
+
+      markers.push(marker);
+    }
+
+
+    function showExploreLayer() {
+
+      clearMarkers();
+
+      locations.forEach(function (location) {
+        addLocationMarker(location, false);
+      });
+
+      map.fitBounds(COUNTRY, {
+        padding: 30,
+        duration: reduceMotion ? 0 : 1000
+      });
+
+      updateDescription(
+        'Discover the country',
+        'Explore the major islands that make up the Solomon Islands. Select a marker to learn more about each location.'
+      );
+
+      if (statusEl) {
+        statusEl.textContent =
+          'These markers show geographic locations, not SR&C project sites.';
+      }
+    }
+
+
+    function showPresenceLayer() {
+
+      clearMarkers();
+
+      var headquarters = {
+        name: 'SR&C — Honiara',
+        coordinates: HONIARA,
+        description: 'Solomon Rise & Care Association is based in Honiara, where the local team coordinates its charitable work.'
+      };
+
+      addLocationMarker(headquarters, true);
+
+      map.flyTo({
+        center: HONIARA,
+        zoom: 9,
+        duration: reduceMotion ? 0 : 1400
+      });
+
+      updateDescription(
+        headquarters.name,
+        headquarters.description
+      );
+
+      if (statusEl) {
+        statusEl.textContent =
+          'Office: Unit F, ACE Compound, Kukum Highway, Honiara. Marker shows the approximate city location.';
+      }
+    }
+
+
+    function setLayer(layer) {
+
+      layerButtons.forEach(function (button) {
+
+        var selected = button.dataset.mapLayer === layer;
+
+        button.classList.toggle('is-active', selected);
+
+        button.setAttribute(
+          'aria-pressed',
+          String(selected)
+        );
+
+      });
+
+      if (layer === 'presence') {
+        showPresenceLayer();
+      } else {
+        showExploreLayer();
+      }
+    }
+
+
+    map.on('load', function () {
+
+      brandMap(map);
+
+      mapEl.classList.add('is-live');
+
+      layerButtons.forEach(function (button) {
+
+        button.disabled = false;
+
+        button.addEventListener('click', function () {
+          setLayer(button.dataset.mapLayer);
+        });
+
+      });
+
+      setLayer('explore');
+
     });
   }
   if (mapEl) {

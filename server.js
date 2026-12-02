@@ -78,6 +78,14 @@ app.get('/about', (req, res) => res.render('pages/about', {
   ...content, ...publicPages, title: 'About us', isHome: false, currentPage: 'about',
 }));
 
+app.get('/solomon-islands', (req, res) => res.render('pages/solomon-islands', {
+  ...content,
+  ...publicPages,
+  title: 'The Solomon Islands',
+  isHome: false,
+  currentPage: 'solomon-islands',
+}));
+
 app.get('/our-work', (req, res) => res.render('pages/work', {
   ...content, ...publicPages, title: 'Our work', isHome: false, currentPage: 'work',
 }));
