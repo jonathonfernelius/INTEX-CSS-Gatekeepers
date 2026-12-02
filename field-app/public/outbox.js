@@ -217,7 +217,38 @@ var Outbox = (function () {
   }
 
   async function errorText(res) {
-    try { return (await res.json()).error || res.statusText; } catch (e) { return res.statusText; }
+    var fallback = res.status === 413
+      ? 'File is too large to upload.'
+      : 'Upload request rejected (HTTP ' + res.status + ').';
+    try { return (await res.json()).error || fallback; } catch (e) { return fallback; }
+  }
+
+  async function uploadPhoto(entry, photo) {
+    var path = 'api/entries/' + entry.id + '/photos/' + photo.id;
+    var details = {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ contentType: photo.type, size: photo.blob.size }),
+    };
+    var prepare = await request(path + '/upload', details);
+    if (!prepare.ok && prepare.status !== 404) return prepare;
+    var upload = prepare.ok ? await prepare.json() : { direct: false };
+    if (upload.direct === false) {
+      return request(path, {
+        method: 'PUT',
+        headers: { 'Content-Type': photo.type },
+        body: photo.blob,
+      });
+    }
+    var put = await request(upload.url, {
+      method: 'PUT',
+      credentials: 'omit',
+      headers: { 'Content-Type': photo.type, 'If-None-Match': '*' },
+      body: photo.blob,
+    });
+    // The object can already exist if the prior attempt lost its response.
+    if (!put.ok && put.status !== 412) throw new Error('Photo storage rejected the upload (' + put.status + ')');
+    return request(path + '/complete', details);
   }
 
   async function sendOne(entry) {
@@ -244,11 +275,7 @@ var Outbox = (function () {
     var photos = await photosFor(entry.id);
     for (var i = 0; i < photos.length; i++) {
       var photo = photos[i];
-      var put = await request('api/entries/' + entry.id + '/photos/' + photo.id, {
-        method: 'PUT',
-        headers: { 'Content-Type': photo.type },
-        body: photo.blob,
-      });
+      var put = await uploadPhoto(entry, photo);
       if (!put.ok) {
         if (isPermanent(put.status)) return update(entry.id, { status: 'failed', error: 'Photo: ' + await errorText(put) });
         throw new Error('Server busy (' + put.status + ')');
