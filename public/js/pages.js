@@ -88,10 +88,67 @@
     slider.setAttribute('aria-valuetext', before + '% before, ' + (100 - before) + '% after');
   }
 
-  slider.addEventListener('input', function () {
+  function updateSplit() {
     hint.hidden = true;
     showSplit();
-  });
+  }
+
+  slider.addEventListener('input', updateSplit);
+
+  // Use the photo surface for pointer dragging and keep the native slider
+  // for arrow keys and assistive technology.
+  if (window.PointerEvent && photos.setPointerCapture) {
+    var drag = null;
+    var dragThreshold = 6;
+
+    function moveSplit(clientX) {
+      var bounds = photos.getBoundingClientRect();
+      slider.valueAsNumber = Math.round(100 * (clientX - bounds.left) / bounds.width);
+      updateSplit();
+    }
+
+    function stopDrag(event) {
+      if (drag && event.pointerId === drag.id) drag = null;
+    }
+
+    photos.classList.add('has-pointer-drag');
+    photos.addEventListener('pointerdown', function (event) {
+      if (!event.isPrimary || event.button !== 0 || drag) return;
+
+      var isTouch = event.pointerType === 'touch';
+      drag = { id: event.pointerId, x: event.clientX, y: event.clientY, moving: !isTouch };
+      photos.setPointerCapture(event.pointerId);
+      if (!isTouch) {
+        event.preventDefault();
+        slider.focus({ preventScroll: true });
+        moveSplit(event.clientX);
+      }
+    });
+
+    photos.addEventListener('pointermove', function (event) {
+      if (!drag || event.pointerId !== drag.id) return;
+
+      if (!drag.moving) {
+        var horizontal = Math.abs(event.clientX - drag.x);
+        var vertical = Math.abs(event.clientY - drag.y);
+        if (horizontal < dragThreshold || horizontal <= vertical) return;
+        drag.moving = true;
+      }
+      moveSplit(event.clientX);
+    });
+
+    photos.addEventListener('pointerup', function (event) {
+      if (!drag || event.pointerId !== drag.id) return;
+
+      // Commit a tap on release so a vertical swipe can scroll the page.
+      if (drag.moving || Math.abs(event.clientY - drag.y) < dragThreshold) {
+        moveSplit(event.clientX);
+      }
+      stopDrag(event);
+    });
+    photos.addEventListener('pointercancel', stopDrag);
+    photos.addEventListener('lostpointercapture', stopDrag);
+  }
 
   showSplit();
   comparison.classList.add('is-comparison');
