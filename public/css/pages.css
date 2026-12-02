@@ -284,6 +284,13 @@
 }
 .before-after-range::-webkit-slider-thumb { appearance: none; width: 1px; height: 1px; }
 .before-after-range::-moz-range-thumb { width: 1px; height: 1px; border: 0; }
+.before-after-grid.has-pointer-drag {
+  cursor: ew-resize;
+  touch-action: pan-y;
+  touch-action: pan-y pinch-zoom;
+  user-select: none;
+}
+.has-pointer-drag .before-after-range { pointer-events: none; }
 .before-after-divider:not([hidden]) {
   position: absolute;
   inset: 0;
@@ -1254,4 +1261,61 @@
 
 .consent-check a:hover {
   color: var(--sun-text);
+}
+
+/* Newsletters and governance documents */
+
+.documents-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr));
+    gap: 24px;
+    margin-top: 32px;
+}
+
+.document-card {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    padding: 28px;
+    border: 1px solid rgba(19, 45, 71, 0.18);
+    background-color: #ffffff;
+    overflow-wrap: anywhere;
+}
+
+.document-type {
+    font-size: 0.75rem;
+    font-weight: 700;
+    letter-spacing: 0.1em;
+    color: #132d47;
+    margin-bottom: 12px;
+}
+
+.document-card h3 {
+    font-size: 1.35rem;
+    margin: 0 0 12px;
+    color: #132d47;
+}
+
+.document-date {
+    font-size: 0.85rem;
+    opacity: 0.8;
+}
+
+.document-link {
+    display: inline-block;
+    margin-top: auto;
+    padding-top: 20px;
+    font-weight: 600;
+    color: #132d47;
+    text-decoration: underline;
+    text-underline-offset: 4px;
+}
+
+.document-link:hover {
+    text-decoration-thickness: 2px;
+}
+
+.document-link:focus-visible {
+    outline: 2px solid currentColor;
+    outline-offset: 5px;
 }
