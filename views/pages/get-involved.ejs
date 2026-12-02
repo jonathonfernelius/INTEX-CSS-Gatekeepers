@@ -18,6 +18,9 @@
           <span class="number-label"><%= String(index + 1).padStart(2, '0') %></span>
           <h3><%= path.title %></h3>
           <p><%= path.text %></p>
+          <% if (path.more) { %>
+            <a class="card-link card-link-more" href="<%= path.more.href %>"><%= path.more.label %> <span aria-hidden="true">&rarr;</span></a>
+          <% } %>
           <a class="card-link" href="/inquiry?type=<%= encodeURIComponent(path.type) %>"><%= path.action %> <span aria-hidden="true">&rarr;</span></a>
         </article>
       <% }) %>

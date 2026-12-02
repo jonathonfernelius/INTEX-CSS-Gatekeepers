@@ -1,52 +1,50 @@
 </main>
 <footer class="site-footer">
-  <div class="wrap footer-inner">
-    <a href="/" class="footer-brand" aria-label="Solomon Rise &amp; Care home">
-      <img class="footer-logo" src="/img/logo-stacked-white.svg" alt="" width="132" height="133" loading="lazy">
-    </a>
+  <div class="wrap">
+    <div class="footer-top">
+      <div class="footer-brand-col">
+        <a href="/" class="footer-brand" aria-label="Solomon Rise &amp; Care home">
+          <img class="footer-logo" src="/img/logo-horizontal-white.svg" alt="" width="190" height="60" loading="lazy">
+        </a>
+        <p class="footer-mission">Uplifting families in the Solomon Islands with dignity, faith and self&#8209;reliance.</p>
+      </div>
 
-    <div class="footer-about">
-      <p class="footer-mission">Uplifting families in the Solomon Islands by bridging the gap between need and opportunity, with dignity, faith and self-reliance.</p>
-
-      <nav class="footer-nav" aria-label="Footer navigation">
-        <a href="/about">About us</a>
-        <a href="/our-work">Our work</a>
-        <a href="/get-involved">Get involved</a>
+      <nav class="footer-col" aria-labelledby="footer-explore">
+        <h2 class="footer-heading" id="footer-explore">Explore</h2>
+        <ul class="footer-links">
+          <li><a href="/about">About us</a></li>
+          <li><a href="/solomon-islands">The Solomon Islands</a></li>
+          <li><a href="/our-work">Our work</a></li>
+        </ul>
       </nav>
+
+      <nav class="footer-col" aria-labelledby="footer-involved">
+        <h2 class="footer-heading" id="footer-involved">Get involved</h2>
+        <ul class="footer-links">
+          <li><a href="/get-involved">Ways to help</a></li>
+          <li><a href="/university-projects">University projects</a></li>
+          <li><a href="/inquiry">Contact form</a></li>
+        </ul>
+      </nav>
+
+      <div class="footer-col footer-contact">
+        <h2 class="footer-heading">Contact</h2>
+        <ul class="footer-links">
+          <li><a href="mailto:<%= contact.email %>"><%= contact.email %></a></li>
+          <li><% contact.phones.forEach((phone, i) => { %><% if (i) { %> · <% } %><a href="tel:<%= phone.href %>"><%= phone.label %></a><% }); %></li>
+          <li class="footer-address"><%= contact.officeAddress.join(', ') %></li>
+        </ul>
+      </div>
     </div>
 
-    <div class="footer-meta">
-      <p>
-        <strong>Solomon Rise &amp; Care Association</strong><br>
-        <% contact.officeAddress.forEach((line, i) => { %>
-          <% if (i) { %><br><% } %>
-          <%= line %>
-        <% }); %>
-      </p>
-
-      <p>
-        <a href="mailto:<%= contact.email %>"><%= contact.email %></a><br>
-
-        <% contact.phones.forEach((phone, i) => { %>
-          <% if (i) { %> · <% } %>
-          <a href="tel:<%= phone.href %>"><%= phone.label %></a>
-        <% }); %>
-      </p>
-
-      <p><a href="/inquiry">Contact us</a></p>
-
-      <p class="footer-small">
-        Registered charitable trust · <%= contact.registration %>
-      </p>
-
-      <p class="footer-small">
-        &copy; <%= new Date().getFullYear() %> Solomon Rise &amp; Care Association
-      </p>
+    <div class="footer-bottom">
+      <p>&copy; <%= new Date().getFullYear() %> Solomon Rise &amp; Care Association · Registered charitable trust <%= contact.registration %> · <%= contact.mailingAddress.join(', ') %></p>
     </div>
   </div>
 </footer>
 
 <%- include('contact-panel') %>
+<%- include('donate') %>
 
 </body>
 </html>

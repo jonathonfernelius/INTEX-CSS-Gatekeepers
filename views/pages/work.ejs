@@ -36,26 +36,30 @@
   </div>
 </section>
 
-<section class="before-after-section section-pad" aria-labelledby="repair-heading">
-  <div class="wrap">
-    <div class="before-after-heading">
-      <div>
-        <p class="eyebrow">A safer place to call home</p>
-        <h2 class="section-title" id="repair-heading">From a damaged shelter to a repaired home.</h2>
-      </div>
+<section class="before-after-section" aria-labelledby="repair-heading">
+  <div class="wrap before-after-layout">
+    <div class="before-after-copy">
+      <p class="eyebrow">Before and After</p>
+      <h2 class="section-title" id="repair-heading">From a damaged shelter to a repaired home.</h2>
       <p>Housing repairs focus on safety and dignity. SR&amp;C’s profile identifies widows, older adults, and single-parent families among those who may need support.</p>
     </div>
-    <div class="before-after-grid">
-      <figure class="before-after-card">
-        <div class="before-after-image"><%- include('../partials/photo', { photo: homeRepairPhotos.before, className: 'feature-photo', sizes: '(min-width: 800px) 50vw, 100vw' }) %><span class="image-label">Before</span></div>
-        <figcaption><%= homeRepairPhotos.before.caption %></figcaption>
-      </figure>
-      <figure class="before-after-card">
-        <div class="before-after-image"><%- include('../partials/photo', { photo: homeRepairPhotos.after, className: 'feature-photo', sizes: '(min-width: 800px) 50vw, 100vw' }) %><span class="image-label">After</span></div>
-        <figcaption><%= homeRepairPhotos.after.caption %></figcaption>
-      </figure>
+    <div class="before-after" data-photo-compare>
+      <div class="before-after-grid" id="repair-photos">
+        <figure class="before-after-card before-after-before">
+          <div class="before-after-image"><%- include('../partials/photo', { photo: homeRepairPhotos.before, className: 'feature-photo', sizes: '(min-width: 1200px) 640px, (min-width: 900px) 53vw, (min-width: 704px) 640px, calc(100vw - 32px)' }) %><span class="image-label">Before</span></div>
+          <figcaption><%= homeRepairPhotos.before.caption %></figcaption>
+        </figure>
+        <figure class="before-after-card before-after-after">
+          <div class="before-after-image"><%- include('../partials/photo', { photo: homeRepairPhotos.after, className: 'feature-photo', sizes: '(min-width: 1200px) 640px, (min-width: 900px) 53vw, (min-width: 704px) 640px, calc(100vw - 32px)' }) %><span class="image-label">After</span></div>
+          <figcaption><%= homeRepairPhotos.after.caption %></figcaption>
+        </figure>
+        <input class="before-after-range" type="range" min="0" max="100" value="75"
+               aria-label="Before and after the repair" aria-describedby="repair-compare-hint"
+               aria-controls="repair-photos" hidden>
+        <div class="before-after-divider" aria-hidden="true" hidden><span>&harr;</span></div>
+        <p class="before-after-hint" id="repair-compare-hint" hidden>Drag to compare</p>
+      </div>
     </div>
-    <p class="photo-consent-note">Photos supplied in the SR&amp;C project materials. Confirm permission to publish before launch.</p>
   </div>
 </section>
 

@@ -24,6 +24,7 @@ const knex = require('knex')({
 
 const content = require('./data/site-content');
 const publicPages = require('./data/public-pages');
+const universityProjects = require('./data/university-projects');
 
 const app = express();
 const port = Number(process.env.PORT ?? 3000);
@@ -97,6 +98,26 @@ app.get('/our-work', (req, res) => res.render('pages/work', {
 app.get('/get-involved', (req, res) => res.render('pages/get-involved', {
   ...content, ...publicPages, title: 'Get involved', isHome: false, currentPage: 'get-involved',
 }));
+
+// University projects board. The filter form submits here as a plain GET,
+// so filtering works without JavaScript; public/js/university-projects.js
+// filters in place when JavaScript is available.
+app.get('/university-projects', (req, res) => {
+  const pick = (value, allowed) => (Object.hasOwn(allowed, String(value || '')) ? String(value) : '');
+  const filters = {
+    pillar: pick(req.query.pillar, universityProjects.pillars),
+    discipline: pick(req.query.discipline, universityProjects.disciplines),
+    mode: pick(req.query.mode, universityProjects.modes),
+  };
+  const matches = (project) => (!filters.pillar || project.pillar === filters.pillar)
+    && (!filters.discipline || project.disciplines.includes(filters.discipline))
+    && (!filters.mode || project.mode === filters.mode);
+  res.render('pages/university-projects', {
+    ...content, ...publicPages, board: universityProjects,
+    title: 'University projects', isHome: false, currentPage: 'get-involved',
+    filters, shownSlugs: new Set(universityProjects.projects.filter(matches).map((p) => p.slug)),
+  });
+});
 
 app.get('/inquiry', (req, res) => {
   const requestedType = String(req.query.type || '').toLowerCase();

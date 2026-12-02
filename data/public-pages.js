@@ -45,6 +45,7 @@ const involvementPaths = [
     title: 'Bring a university team',
     text: 'Students and faculty can work on practical questions raised by communities, such as water-system design or a business plan. The project brief describes milestone-based funding and progress reports.',
     action: 'Propose a student project',
+    more: { href: '/university-projects', label: 'See example projects' },
   },
   {
     type: 'business',

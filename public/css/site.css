@@ -138,12 +138,10 @@ figcaption {
 }
 .site-nav a:not(.nav-cta):hover::after { transform: scaleX(1); }
 .nav-cta {
-  border: 1.5px solid rgba(255, 255, 255, 0.7);
-  border-radius: var(--radius);
+  border-radius: 8px;
   padding: 9px 16px;
-  transition: background-color 0.3s, border-color 0.3s, color 0.3s;
+  transition: background-color 0.25s;
 }
-.site-nav .nav-cta:hover { background: #fff; color: var(--navy); }
 @media (min-width: 700px) {
   .brand { width: 190px; }
   .site-nav a:not(.nav-cta) { display: inline-block; }
@@ -153,8 +151,7 @@ figcaption {
   box-shadow: 0 1px 0 var(--line);
 }
 .is-solid .site-nav a, .no-js .site-nav a { color: var(--navy); }
-.is-solid .nav-cta, .no-js .nav-cta { border-color: var(--navy); }
-.is-solid .site-nav .nav-cta:hover, .no-js .site-nav .nav-cta:hover { background: var(--navy); color: #fff; }
+
 .has-intro:not(.intro-landed) .site-header { opacity: 0; }
 
 .scroll-progress { position: absolute; left: 0; right: 0; bottom: 0; height: 2px; }
@@ -213,7 +210,7 @@ figcaption {
 /* ---------- Results ---------- */
 
 .results {
-  padding: clamp(40px, 6vw, 72px) 0;
+  padding: clamp(32px, 4.5vw, 56px) 0;
   background: var(--paper);
 }
 .results .section-title { margin-bottom: 0.55em; }
@@ -223,22 +220,22 @@ figcaption {
   grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
   align-items: center;
   gap: clamp(12px, 2vw, 24px);
-  padding: 14px 0;
+  padding: 10px 0;
   border-top: 1px solid var(--line);
 }
-.stat-feature { grid-template-columns: minmax(0, 1fr); gap: 14px; padding: 18px 0; }
+.stat-feature { grid-template-columns: minmax(0, 1fr); gap: 10px; padding: 12px 0; }
 .stat-value {
   display: block;
   margin-bottom: 4px;
   color: var(--navy);
-  font: 400 clamp(2.25rem, 5vw, 3.1rem)/1 var(--serif);
+  font: 400 clamp(1.9rem, 4vw, 2.5rem)/1 var(--serif);
   font-variant-numeric: tabular-nums lining-nums;
 }
-.stat-feature .stat-value { color: var(--sun-text); font-size: clamp(4rem, 10vw, 7rem); }
+.stat-feature .stat-value { color: var(--sun-text); font-size: clamp(3rem, 7vw, 4.75rem); }
 .stat-label { display: block; font-size: 0.9rem; line-height: 1.4; }
-.stat-feature .stat-label { font-size: clamp(1rem, 2vw, 1.2rem); }
-.marks { display: block; width: 100%; max-width: 225px; height: auto; overflow: visible; }
-.stat-feature .marks { max-width: 500px; }
+.stat-feature .stat-label { font-size: clamp(0.95rem, 1.6vw, 1.05rem); }
+.marks { display: block; width: 100%; max-width: 180px; height: auto; overflow: visible; }
+.stat-feature .marks { max-width: none; }
 .marks use { fill: var(--navy); }
 .marks-drop use, .marks-bowl use { fill: var(--sun-text); }
 .stat.is-counting .marks use { opacity: 0.13; transition: opacity 0.35s ease; }
@@ -517,15 +514,6 @@ figcaption {
 .team { padding: clamp(54px, 8vw, 96px) 0; background: var(--mist); }
 .team-inner { display: grid; gap: 40px; align-items: center; }
 @media (min-width: 900px) { .team-inner { grid-template-columns: 1fr 1fr; gap: 72px; } }
-.mission { margin: 0 0 28px; }
-.mission p {
-  font-family: var(--serif);
-  font-size: clamp(1.6rem, 4vw, 2.3rem);
-  line-height: 1.25;
-  color: var(--navy);
-  margin-bottom: 14px;
-}
-.mission footer { font-size: 0.9rem; color: var(--sun-text); }
 .team-img { width: 100%; aspect-ratio: 5 / 4; object-fit: cover; }
 
 /* ---------- Get involved: "I'm a..." picker ---------- */
@@ -574,12 +562,13 @@ button.btn.btn-ghost, button.btn.btn-outline { border: 1.5px solid; }
 .donate-tab {
   position: fixed; z-index: 60; right: 16px; bottom: 16px;
   padding: 13px 22px; border: 0; border-radius: 999px;
-  background: var(--sun); color: #fff;
+  background: var(--sun-text); color: #fff;
   font: 600 1rem var(--sans); cursor: pointer;
   box-shadow: 0 8px 24px rgba(14, 36, 64, 0.3);
   transition: transform 0.35s var(--ease), background-color 0.3s, opacity 0.4s;
 }
-.donate-tab:hover { background: #b2511a; }
+.donate-tab:is(:hover, :focus-visible) { background: #934110; }
+.no-js .donate-tab { display: none; }
 @media (min-width: 700px) {
   /* On larger screens: a tab on the right edge, written sideways. */
   .donate-tab {
@@ -630,17 +619,14 @@ button.btn.btn-ghost, button.btn.btn-outline { border: 1.5px solid; }
 .donate-amount input:checked + span { background: var(--navy); border-color: var(--navy); color: #fff; }
 .donate-amount input:focus-visible + span { outline: 3px solid var(--sun); outline-offset: 2px; }
 .donate-go { width: 100%; }
+.donate-go:disabled { background: var(--mist); color: var(--text); cursor: default; transform: none; }
 .donate-note { font-size: 0.8rem; margin-top: 12px; }
 
 /* ---------- Footer ---------- */
 
 .site-footer { background: var(--navy-deep); color: #b9c5d4; padding: 56px 0 40px; font-size: 0.92rem; }
 .site-footer a { color: #fff; }
-.footer-inner { display: grid; gap: 28px; }
-@media (min-width: 900px) { .footer-inner { grid-template-columns: auto 1.2fr 1fr; gap: 64px; align-items: start; } }
-.footer-logo { width: 120px; }
-.footer-mission { font-family: var(--serif); font-size: 1.2rem; line-height: 1.45; color: #e3e9f0; max-width: 24em; }
-.footer-small { font-size: 0.8rem; color: #8fa0b5; }
+.footer-mission { font-family: var(--serif); }
 
 /* ---------- 404 ---------- */
 
@@ -668,15 +654,6 @@ button.btn.btn-ghost, button.btn.btn-outline { border: 1.5px solid; }
 
 /* ---------- Public contact panel ---------- */
 
-.footer-meta {
-  min-width: 0;
-  overflow-wrap: anywhere;
-}
-
-.site-footer {
-  padding-bottom: 88px;
-}
-
 .contact-panel {
   position: fixed;
   z-index: 55;
@@ -684,9 +661,8 @@ button.btn.btn-ghost, button.btn.btn-outline { border: 1.5px solid; }
   bottom: 16px;
   width: max-content;
   max-width: calc(100vw - 32px);
-  background: var(--navy);
   color: #fff;
-  border-radius: 8px;
+  border-radius: 999px;
   box-shadow: 0 8px 24px rgba(14, 36, 64, 0.25);
   font-size: 0.9rem;
 }
@@ -700,14 +676,26 @@ button.btn.btn-ghost, button.btn.btn-outline { border: 1.5px solid; }
   cursor: pointer;
   font-weight: 600;
   list-style: none;
+  background: var(--navy);
+  border-radius: 999px;
+  transition: background-color 0.2s;
 }
+.contact-panel summary:is(:hover, :focus-visible) { background: var(--navy-deep); }
+.contact-panel[open] summary { border-radius: 14px 14px 0 0; }
 
 .contact-panel summary::-webkit-details-marker {
   display: none;
 }
 
 .contact-toggle {
+  display: grid;
+  place-items: center;
+  width: 21px;
+  height: 21px;
   margin-left: auto;
+  background: rgb(255 255 255 / 0.16);
+  border-radius: 50%;
+  line-height: 1;
 }
 
 .contact-toggle::before {
@@ -721,6 +709,7 @@ button.btn.btn-ghost, button.btn.btn-outline { border: 1.5px solid; }
 
 .contact-panel[open] {
   width: 320px;
+  border-radius: 14px;
 }
 
 .contact-panel-body {
@@ -729,7 +718,7 @@ button.btn.btn-ghost, button.btn.btn-outline { border: 1.5px solid; }
   color: var(--navy);
   border: 1px solid var(--line);
   border-top: 0;
-  border-radius: 0 0 8px 8px;
+  border-radius: 0 0 14px 14px;
   overflow-y: auto;
   overflow-wrap: anywhere;
   max-height: calc(100vh - 100px);
@@ -756,6 +745,16 @@ button.btn.btn-ghost, button.btn.btn-outline { border: 1.5px solid; }
   border-top: 1px solid var(--line);
   padding-top: 12px;
   font-weight: 600;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .contact-toggle { transition: transform 0.2s var(--ease); }
+  .contact-panel summary:is(:hover, :focus-visible) .contact-toggle { transform: scale(1.12); }
+  .contact-panel[open] .contact-panel-body { animation: contact-in 0.22s var(--ease) both; }
+  @keyframes contact-in {
+    from { opacity: 0; transform: translateY(-4px); }
+    to { opacity: 1; transform: none; }
+  }
 }
 
 /* Hide the contact panel during the intro
