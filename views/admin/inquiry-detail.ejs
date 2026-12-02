@@ -17,6 +17,14 @@
       <div><dt>Message</dt><dd class="message-text"><%= inquiry.Message || 'No message' %></dd></div>
       <div><dt>Received</dt><dd><%= new Date(inquiry.Date).toLocaleString() %></dd></div>
       <div><dt>Newsletter</dt><dd><%= inquiry.Newsletter ? 'Opted in' : 'No' %></dd></div>
+      <div>
+        <dt>Privacy Policy</dt>
+        <dd>
+          <%= inquiry.PrivacyPolicyVersion
+            ? 'Acknowledged (' + inquiry.PrivacyPolicyVersion + ')'
+            : 'Not recorded' %>
+        </dd>
+      </div>
     </dl>
   </section>
   <section class="panel">
