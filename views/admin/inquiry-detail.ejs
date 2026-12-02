@@ -1,0 +1,35 @@
+<%- include('partials/head', { title, active: 'inquiries' }) %>
+<a class="back-link" href="/admin/inquiries">← All inquiries</a>
+<% if (saved) { %><div class="notice notice-success" role="status">Inquiry updated.</div><% } %>
+<div class="detail-grid">
+  <section class="panel">
+    <div class="panel-heading"><div><p class="eyebrow">Inquiry #<%= inquiry.InquiryID %></p><h2><%= [inquiry.UserFirst, inquiry.UserLast].filter(Boolean).join(' ') || inquiry.UserEmail %></h2></div><span class="status-pill"><%= inquiry.Status %></span></div>
+    <dl class="detail-list">
+      <div><dt>Email</dt><dd><a href="mailto:<%= inquiry.UserEmail %>"><%= inquiry.UserEmail %></a></dd></div>
+      <div><dt>Phone</dt><dd><%= inquiry.Phone || 'Not provided' %></dd></div>
+      <div><dt>Type</dt><dd><%= inquiry.InquiryType %></dd></div>
+      <div><dt>Organization / role</dt><dd><%= [inquiry.Organization, inquiry.Role].filter(Boolean).join(' · ') || 'Not provided' %></dd></div>
+      <div><dt>Country or state</dt><dd><%= inquiry.Country || 'Not provided' %></dd></div>
+      <div><dt>Areas of interest</dt><dd><%= pillars.join(', ') || 'Not specified' %></dd></div>
+      <div><dt>Potential support</dt><dd><%= supportTypes.join(', ') || inquiry.SupportType || 'Not specified' %></dd></div>
+      <div><dt>Giving range</dt><dd><%= inquiry.GivingRange || 'Not provided' %></dd></div>
+      <div><dt>University / program</dt><dd><%= inquiry.Program || 'Not provided' %></dd></div>
+      <div><dt>Message</dt><dd class="message-text"><%= inquiry.Message || 'No message' %></dd></div>
+      <div><dt>Received</dt><dd><%= new Date(inquiry.Date).toLocaleString() %></dd></div><div><dt>Contact consent</dt><dd><%= inquiry.ContactConsentAt ? new Date(inquiry.ContactConsentAt).toLocaleString() : 'Not recorded' %></dd></div>
+      <div><dt>Newsletter</dt><dd><%= inquiry.Newsletter ? 'Opted in' : 'No' %></dd></div>
+    </dl>
+  </section>
+  <section class="panel">
+    <p class="eyebrow">Internal workflow</p><h2>Update inquiry</h2>
+    <form method="post" action="/admin/inquiries/<%= inquiry.InquiryID %>" class="stack-form">
+      <label>Status<select name="status" required><% statuses.forEach((item) => { %><option value="<%= item %>" <%= inquiry.Status === item ? 'selected' : '' %>><%= item %></option><% }) %></select></label>
+      <label>Assigned staff<select name="responder"><option value="">Unassigned</option><% staff.forEach((person) => { %><option value="<%= person.StaffEmail %>" <%= inquiry.Responder === person.StaffEmail ? 'selected' : '' %>><%= [person.StaffFirst, person.StaffLast].join(' ') %> · <%= person.StaffEmail %></option><% }) %></select></label>
+      <label>Internal notes<textarea name="internalNotes" rows="7"><%= inquiry.InternalNotes || '' %></textarea></label>
+      <button class="button button-primary" type="submit">Save changes</button>
+    </form>
+    <p class="form-hint">Internal notes are visible to signed-in administrators only.</p>
+  </section>
+</div>
+<%- include('partials/foot') %>
+
+

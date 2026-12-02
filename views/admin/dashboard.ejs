@@ -1,0 +1,17 @@
+<%- include('partials/head', { title, active: 'overview' }) %>
+<section class="welcome-row">
+  <div><p class="eyebrow">Good to see you</p><h2>Here’s what needs attention.</h2><p class="muted">Review new inquiries and field updates from the team.</p></div>
+</section>
+<div class="stat-grid">
+  <a class="stat-card" href="/admin/inquiries"><span>All inquiries</span><strong><%= counts.inquiries %></strong><small>Open the inquiry manager →</small></a>
+  <a class="stat-card stat-accent" href="/admin/entries?status=Pending"><span>Waiting for review</span><strong><%= counts.pending %></strong><small>Review incoming field records →</small></a>
+  <a class="stat-card" href="/admin/entries?status=Approved"><span>Approved records</span><strong><%= counts.approved %></strong><small>View records that can inform results →</small></a>
+</div>
+<div class="section-heading"><div><p class="eyebrow">Workspace</p><h2>Administrator tools</h2></div></div>
+<div class="tool-grid">
+  <a class="tool-card" href="/admin/inquiries"><span class="tool-icon">01</span><h3>Manage inquiries</h3><p>Review submissions, set their status, assign a staff owner, and keep internal notes.</p><span class="card-link">Open inquiries →</span></a>
+  <a class="tool-card" href="/admin/entries"><span class="tool-icon">02</span><h3>Review field records</h3><p>Check reported activities and metrics before they are used in public results.</p><span class="card-link">Review records →</span></a>
+  <a class="tool-card" href="/admin/content"><span class="tool-icon">03</span><h3>Public content</h3><p>Preview a draft, preview the publish flow, and see the proposed editor experience.</p><span class="card-link">View content editor →</span></a>
+</div>
+<div class="notice notice-info"><strong>Content publishing is a preview.</strong> Changes made in the editor are not saved or published yet.</div>
+<%- include('partials/foot') %>

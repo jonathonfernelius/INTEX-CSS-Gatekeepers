@@ -7,6 +7,18 @@ const fs = require('node:fs');
 const path = require('node:path');
 const express = require('express');
 const compression = require('compression');
+
+function getDatabaseSsl() {
+  const mode = String(process.env.DB_SSL || '').trim().toLowerCase();
+  if (mode === 'false') return false;
+  if (mode && mode !== 'true') throw new Error('DB_SSL must be true or false.');
+  const useSsl = mode === 'true' || Boolean(process.env.DB_CA_CERT) || process.env.NODE_ENV === 'production';
+  if (!useSsl) return false;
+  return {
+    ...(process.env.DB_CA_CERT ? { ca: process.env.DB_CA_CERT } : {}),
+    rejectUnauthorized: true,
+  };
+}
 const knex = require('knex')({
     client: 'pg',
     connection: {
@@ -15,15 +27,14 @@ const knex = require('knex')({
         password: process.env.DB_PASSWORD,
         database: process.env.DB_NAME,
         port: process.env.DB_PORT || 5432,
-        ssl: process.env.FIELD_AURORA_STAFF_EMAIL
-            ? { ca: process.env.DB_CA_CERT, rejectUnauthorized: true }
-            : { rejectUnauthorized: false }
+        ssl: getDatabaseSsl()
     },
     pool: { min: 0, max: 3 },
 });
 
 const content = require('./data/site-content');
 const publicPages = require('./data/public-pages');
+const { createAdminRouter } = require('./admin/router');
 
 const app = express();
 const port = Number(process.env.PORT ?? 3000);
@@ -64,15 +75,9 @@ app.locals.asset = (file) => {
   }
 };
 
-function requireLogin(req, res, next) {
-    if (req.session.loggedIn) {
-        next();
-    } else {
-        res.redirect('/login');
-    }
-}
-
 app.get('/health', (req, res) => res.json({ status: 'ok' }));
+
+app.use('/admin', createAdminRouter(knex));
 
 app.get('/', (req, res) => res.render('pages/home', {
   ...content, ...publicPages, title: 'Home', isHome: true, currentPage: 'home',
@@ -107,20 +112,22 @@ app.get('/inquiry', (req, res) => {
   });
 });
 
-// Demo only: validate that the form can be completed, then discard the
-// request body. This route does not store or email visitor information.
-app.post('/inquiry', (req, res) => {
-  const requestedType = String(req.body.inquiryType || '').toLowerCase();
-  const selectedType = inquiryTypes.includes(requestedType) ? requestedType : '';
+// Store the inquiry for the administrator to manage.
+app.post('/inquiry', async (req, res) => {
+  const selectedType = String(req.body.inquiryType || '').toLowerCase();
+  const inquiryTypes = ['donor', 'funder', 'university', 'business', 'volunteer', 'other'];
+  const validPillars = ['education', 'water-shelter', 'jobs', 'humanitarian'];
+  const validSupport = ['funding', 'student-project', 'mentoring', 'expertise', 'in-kind'];
+  const list = (value) => (Array.isArray(value) ? value : value ? [value] : []).map((item) => String(item).trim());
+  const pillars = list(req.body.pillars);
+  const supportTypes = list(req.body.supportType);
   const contactConsent = req.body.contactConsent === 'yes';
-  const requiredText = ['name', 'email', 'country', 'message'];
-  const hasRequiredText = requiredText.every((field) => String(req.body[field] || '').trim());
-  const email = String(req.body.email || '').trim();
+  const required = ['name', 'email', 'country', 'message'].every((field) => String(req.body[field] || '').trim());
+  const email = String(req.body.email || '').trim().toLowerCase();
   const validEmail = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);
-  const hasSelection = (value) => Array.isArray(value) ? value.length > 0 : Boolean(value);
-
-  if (!selectedType || !contactConsent || !hasRequiredText || !validEmail
-      || !hasSelection(req.body.pillars) || !hasSelection(req.body.supportType)) {
+  const validChoices = pillars.length > 0 && pillars.every((item) => validPillars.includes(item))
+    && supportTypes.length > 0 && supportTypes.every((item) => validSupport.includes(item));
+  if (!inquiryTypes.includes(selectedType) || !contactConsent || !required || !validEmail || !validChoices) {
     return res.status(400).render('pages/inquiry', {
       ...content, ...publicPages, title: 'Contact SR&C', isHome: false,
       currentPage: 'get-involved', selectedType, submitted: false,
@@ -128,12 +135,53 @@ app.post('/inquiry', (req, res) => {
     });
   }
 
-  return res.render('pages/inquiry', {
-    ...content, ...publicPages, title: 'Contact SR&C', isHome: false,
-    currentPage: 'get-involved', selectedType, submitted: true, formError: '',
-  });
-});
+  const words = String(req.body.name).trim().replace(/\s+/g, ' ').split(' ');
+  const userFirst = words.shift().slice(0, 100);
+  const userLast = words.join(' ').slice(0, 100) || null;
+  const phone = String(req.body.phone || '').trim().slice(0, 30) || null;
+  const organization = String(req.body.organization || '').trim().slice(0, 200) || null;
+  const role = String(req.body.role || '').trim().slice(0, 150) || null;
+  const country = String(req.body.country || '').trim().slice(0, 100);
+  const givingRange = String(req.body.givingRange || '').trim().slice(0, 100) || null;
+  const program = String(req.body.program || '').trim().slice(0, 150) || null;
+  const message = String(req.body.message || '').trim();
+  const sourcePage = String(req.body.sourcePage || '').trim().slice(0, 500) || null;
+  const newsletter = req.body.newsletter === 'yes';
 
+  try {
+    await knex.transaction(async (trx) => {
+      const existing = await trx('User').where('UserEmail', email).first('Newsletter');
+      if (existing) {
+        await trx('User').where('UserEmail', email).update({
+          UserFirst: userFirst, UserLast: userLast, Phone: phone,
+          Newsletter: Boolean(existing.Newsletter || newsletter),
+        });
+      } else {
+        await trx('User').insert({ UserEmail: email, UserFirst: userFirst, UserLast: userLast, Phone: phone, Newsletter: newsletter });
+      }
+      const inserted = await trx('Inquiry').insert({
+        UserEmail: email, InquiryType: selectedType, Organization: organization, Role: role,
+        Country: country, SupportType: supportTypes.join(', ').slice(0, 150),
+        GivingRange: givingRange, Program: program, Message: message, SourcePage: sourcePage,
+        ContactConsentAt: new Date(),
+      }).returning('InquiryID');
+      const inquiryId = typeof inserted[0] === 'object' ? inserted[0].InquiryID : inserted[0];
+      await trx('InquiryPillar').insert(pillars.map((pillar) => ({ InquiryID: inquiryId, Pillar: pillar })));
+      await trx('InquirySupportType').insert(supportTypes.map((supportType) => ({ InquiryID: inquiryId, SupportType: supportType })));
+    });
+    return res.render('pages/inquiry', {
+      ...content, ...publicPages, title: 'Contact SR&C', isHome: false,
+      currentPage: 'get-involved', selectedType, submitted: true, formError: '',
+    });
+  } catch (error) {
+    console.error('Inquiry submission failed:', error);
+    return res.status(503).render('pages/inquiry', {
+      ...content, ...publicPages, title: 'Contact SR&C', isHome: false,
+      currentPage: 'get-involved', selectedType, submitted: false,
+      formError: 'The inquiry could not be saved right now. Please try again later or contact SR&C directly.',
+    });
+  }
+});
 app.use((req, res) => res.status(404).render('pages/not-found', { isHome: false }));
 
 app.use((err, req, res, next) => {

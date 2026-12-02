@@ -1,0 +1,29 @@
+<%- include('partials/head', { title, active: 'entries' }) %>
+<a class="back-link" href="/admin/entries">← All field records</a>
+<% if (saved) { %><div class="notice notice-success" role="status">Record status updated.</div><% } %>
+<div class="detail-grid">
+  <section class="panel">
+    <div class="panel-heading"><div><p class="eyebrow">Field record #<%= entry.EntryID %></p><h2><%= entry.ProjOrBus %></h2></div><span class="status-pill status-<%= entry.Status.toLowerCase() %>"><%= entry.Status %></span></div>
+    <dl class="detail-list">
+      <div><dt>Pillar / record type</dt><dd><%= entry.Pillar %> · <%= entry.EntryType %></dd></div>
+      <div><dt>Date</dt><dd><%= new Date(entry.Date).toLocaleDateString() %></dd></div>
+      <div><dt>Location</dt><dd><%= entry.City %>, <%= entry.Province %></dd></div>
+      <div><dt>Recorded by</dt><dd><%= [entry.StaffFirst, entry.StaffLast].join(' ') %> · <%= entry.StaffEmail %></dd></div>
+      <div><dt>Note</dt><dd class="message-text"><%= entry.Note || 'No note' %></dd></div>
+    </dl>
+    <h3 class="subheading">Reported metrics</h3>
+    <% if (!metrics.length) { %><p class="muted">No metrics attached.</p><% } else { %><div class="metric-list"><% metrics.forEach((metric) => { %><div><span><%= metric.MetricType %></span><strong><%= metric.MetricNum %></strong></div><% }) %></div><% } %>
+    <h3 class="subheading">Evidence photos</h3>
+    <% if (!photos.length) { %><p class="muted">No photos are linked to this record.</p><% } else { %><ul class="photo-list"><% photos.forEach((photo) => { %><li><img class="evidence-photo" src="<%= photo.url %>" alt="<%= photo.Description %>" loading="lazy"><span><%= photo.Description %></span></li><% }) %></ul><% } %>
+  </section>
+  <section class="panel">
+    <p class="eyebrow">Review decision</p><h2>Approve public reporting</h2>
+    <p class="muted">Approved records are the source for future public results. Check the metrics and context before approving.</p>
+    <form method="post" action="/admin/entries/<%= entry.EntryID %>/status" class="stack-form">
+      <label>Review status<select name="status" required><option value="Pending" <%= entry.Status === 'Pending' ? 'selected' : '' %>>Pending</option><option value="Approved" <%= entry.Status === 'Approved' ? 'selected' : '' %>>Approved</option><option value="Rejected" <%= entry.Status === 'Rejected' ? 'selected' : '' %>>Rejected</option></select></label>
+      <button class="button button-primary" type="submit">Save review decision</button>
+    </form>
+  </section>
+</div>
+<%- include('partials/foot') %>
+

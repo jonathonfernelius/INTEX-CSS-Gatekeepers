@@ -1,0 +1,28 @@
+<%- include('partials/head', { title, active: 'inquiries' }) %>
+<div class="toolbar">
+  <form class="filter-form" method="get" action="/admin/inquiries">
+    <label>Search<input name="q" value="<%= filters.search %>" placeholder="Name, email, organization"></label>
+    <label>Status<select name="status"><option value="">All statuses</option><% statuses.forEach((item) => { %><option value="<%= item %>" <%= filters.status === item ? 'selected' : '' %>><%= item %></option><% }) %></select></label>
+    <label>Type<select name="type"><option value="">All types</option><% types.forEach((item) => { %><option value="<%= item %>" <%= filters.type === item ? 'selected' : '' %>><%= item %></option><% }) %></select></label>
+    <label>Pillar<select name="pillar"><option value="">All pillars</option><% pillars.forEach((item) => { %><option value="<%= item %>" <%= filters.pillar === item ? 'selected' : '' %>><%= item %></option><% }) %></select></label>
+    <label>Owner<select name="owner"><option value="">All owners</option><% staff.forEach((person) => { %><option value="<%= person.StaffEmail %>" <%= filters.owner === person.StaffEmail ? 'selected' : '' %>><%= [person.StaffFirst, person.StaffLast].join(' ') %></option><% }) %></select></label>
+    <button class="button button-secondary" type="submit">Filter</button>
+  </form>
+  <div class="toolbar-actions">
+    <span class="result-count"><%= inquiries.length %> shown</span>
+    <a class="button button-secondary" href="/admin/inquiries.csv?q=<%= encodeURIComponent(filters.search) %>&status=<%= encodeURIComponent(filters.status) %>&type=<%= encodeURIComponent(filters.type) %>&pillar=<%= encodeURIComponent(filters.pillar) %>&owner=<%= encodeURIComponent(filters.owner) %>">Export CSV</a>
+  </div>
+</div>
+<div class="table-card">
+  <% if (!inquiries.length) { %><div class="empty-state"><h2>No inquiries found</h2><p>Try another filter, or check back when a new inquiry arrives.</p></div><% } else { %>
+  <div class="table-scroll"><table><thead><tr><th>Contact</th><th>Type</th><th>Organization</th><th>Received</th><th>Status</th><th>Owner</th><th></th></tr></thead><tbody>
+  <% inquiries.forEach((item) => { %><tr>
+    <td><strong><%= [item.UserFirst, item.UserLast].filter(Boolean).join(' ') || item.UserEmail %></strong><small><%= item.UserEmail %></small></td>
+    <td><%= item.InquiryType %></td><td><%= item.Organization || '—' %></td>
+    <td><%= new Date(item.Date).toLocaleDateString() %></td><td><span class="status-pill"><%= item.Status || 'New' %></span></td>
+    <td><%= item.Responder || 'Unassigned' %></td><td><a class="table-link" href="/admin/inquiries/<%= item.InquiryID %>">View</a></td>
+  </tr><% }) %></tbody></table></div><% } %>
+</div>
+<%- include('partials/foot') %>
+
+

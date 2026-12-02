@@ -162,3 +162,44 @@ email workflow before treating it as a live form.
 Home-repair images supplied in `Background/` are resized to responsive WebP
 copies by `scripts/add-photo.py`. Confirm publication permission for each
 image before launch, as required by the project brief.
+
+## Admin prototype
+
+The administrator area is isolated under /admin and does not change the
+field app under /field. It includes inquiry management, field-record review,
+and a frontend-only preview of the content editor.
+
+For an existing database, apply migrations/001_admin_workflow.sql once after
+schema.sql. Set the normal DB_HOST, DB_PORT, DB_NAME, DB_USER, and DB_PASSWORD
+environment values. Use DB_SSL=false for local PostgreSQL without SSL, and DB_SSL=true for Aurora/RDS. For Aurora/RDS, also set DB_CA_CERT to the trusted RDS CA certificate so the connection verifies the server. The field-app pilot setting does not control database SSL.
+
+Then create the first administrator from an interactive terminal:
+
+    node scripts/create-admin.js admin@example.org FirstName LastName
+
+The password is entered without echo and stored as a salted scrypt hash in the
+Staff table. Sign in at /admin/login. Administrators are identified by
+Staff.Clearance = Admin.
+
+Inquiry status, staff assignment, and internal notes are saved to PostgreSQL.
+New website inquiries are stored with their contact-consent timestamp, pillars,
+and normalized support-type rows. Entry review updates the existing
+Entry.Status field. Administrative changes are recorded in AdminAuditLog.
+Private field photos are shown through short-lived signed S3 links when
+FIELD_PHOTO_BUCKET is configured.
+
+The content screen is intentionally a frontend preview: it does not save or
+publish changes. For the real publishing flow, keep EJS templates as the fixed
+page structure and save editable text, image references, and result summaries
+as structured content revisions in PostgreSQL. A staff member would edit a
+draft, preview it through the existing page templates, then publish it. Public
+routes would read only the current published revision; earlier revisions
+would remain available for rollback and audit. Photo files would stay private
+in S3, and the publishing flow would check the consent record before making a
+photo public. Do not let the admin edit EJS or JavaScript source files.
+
+This is a demo implementation, not ready for public staff use: the admin
+session is held in process memory and expires on restart, multi-factor
+authentication is not implemented, and the current field-app upload flow does
+not yet enforce photo consent. Add durable sessions, MFA, and consent checks
+before using it with real staff or beneficiary data.

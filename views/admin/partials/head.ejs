@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#14304f">
+  <title><%= title %> · SR&amp;C Admin</title>
+  <link rel="stylesheet" href="/<%= asset('css/admin.css') %>">
+</head>
+<body class="admin-body">
+  <div class="admin-shell">
+    <aside class="admin-sidebar">
+      <a class="admin-brand" href="/admin" aria-label="SR&C admin home">
+        <img src="/img/mark-navy.svg" alt="" width="36" height="36">
+        <span><strong>SR&amp;C</strong><small>ADMIN</small></span>
+      </a>
+      <nav class="admin-nav" aria-label="Admin navigation">
+        <a class="<%= active === 'overview' ? 'is-active' : '' %>" href="/admin">Overview</a>
+        <a class="<%= active === 'inquiries' ? 'is-active' : '' %>" href="/admin/inquiries">Inquiries</a>
+        <a class="<%= active === 'entries' ? 'is-active' : '' %>" href="/admin/entries">Field records</a>
+        <a class="<%= active === 'content' ? 'is-active' : '' %>" href="/admin/content">Public content</a>
+      </nav>
+      <div class="admin-sidebar-bottom">
+        <span class="admin-avatar"><%= (adminUser.name || adminUser.email).slice(0, 1).toUpperCase() %></span>
+        <div class="admin-identity"><strong><%= adminUser.name || 'Administrator' %></strong><small><%= adminUser.email %></small></div>
+        <form method="post" action="/admin/logout"><button class="text-button" type="submit">Log out</button></form>
+      </div>
+    </aside>
+    <main class="admin-main">
+      <header class="admin-topbar">
+        <div><p class="eyebrow">Solomon Rise &amp; Care</p><h1><%= title %></h1></div>
+        <span class="role-pill">Administrator</span>
+      </header>
+      <div class="admin-content">
+
+
