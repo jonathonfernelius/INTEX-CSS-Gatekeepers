@@ -1,10 +1,12 @@
-// SR&C field app — standalone prototype server.
+// SR&C Field — the staff app's server.
 //
-// Uses only Node's built-in modules, so it needs no `npm install` and does
-// not touch the main site's package.json or server.js. Submissions are saved
-// as files under ./storage until the team adds the real database.
+// Runs two ways:
+//   - inside the main site, mounted at /field (see server.js at the repo root)
+//   - on its own for local testing:  node field-app/server.js -> http://localhost:3200
 //
-//   node field-app/server.js        -> http://localhost:3200
+// Uses only Node's built-in modules. Reports, photos and accounts are saved as
+// files under ./storage (or FIELD_STORAGE) until the team moves them to the
+// database and S3.
 
 const fs = require('node:fs');
 const fsp = require('node:fs/promises');
@@ -286,21 +288,31 @@ async function serveStatic(req, res, pathname) {
   fs.createReadStream(file).pipe(res);
 }
 
-const server = http.createServer(async (req, res) => {
+// Handles one request. Paths are relative to wherever the app is mounted:
+// "/" on its own, or "/field/" inside the main site (see module.exports).
+async function handler(req, res) {
+  // Inside the main site, "/field" must become "/field/" so the app's
+  // relative links (app.css, api/…) resolve under /field/.
+  if (req.originalUrl && req.url.split('?')[0] === '/' && !req.originalUrl.split('?')[0].endsWith('/')) {
+    const [base, query] = req.originalUrl.split('?');
+    res.writeHead(301, { Location: base + '/' + (query ? '?' + query : '') });
+    return res.end();
+  }
   res.setHeader('X-Content-Type-Options', 'nosniff');
   res.setHeader('Referrer-Policy', 'same-origin');
   res.setHeader('X-Frame-Options', 'DENY');
   try {
     const { pathname } = new URL(req.url, 'http://localhost');
     const photo = pathname.match(/^\/api\/entries\/([^/]+)\/photos\/([^/]+)$/);
+    const one = pathname.match(/^\/api\/entries\/([^/]+)$/);
 
     if (pathname === '/health') return send(res, 200, { status: 'ok' });
     if (pathname === '/api/login' && req.method === 'POST') return await login(req, res);
     if (pathname === '/api/password' && req.method === 'POST') return await changePassword(req, res);
     if (pathname === '/api/entries' && req.method === 'POST') return await createEntry(req, res);
-    if (pathname === '/api/entries' && req.method === 'GET') return await listEntries(res);
-    const one = pathname.match(/^\/api\/entries\/([^/]+)$/);
-
+    // The list of every report is for local testing only. Inside the main
+    // site (the public domain) it would expose everyone's reports.
+    if (pathname === '/api/entries' && req.method === 'GET' && !req.originalUrl) return await listEntries(res);
     if (photo && req.method === 'PUT') return await savePhoto(req, res, photo[1], photo[2]);
     if (photo && req.method === 'GET') return await getPhoto(req, res, photo[1], photo[2]);
     if (one && req.method === 'GET') return await getEntry(res, one[1]);
@@ -311,11 +323,24 @@ const server = http.createServer(async (req, res) => {
     console.error(err);
     if (!res.headersSent) send(res, 500, { error: 'Server error' });
   }
-});
-
-fs.mkdirSync(path.join(STORAGE, 'entries'), { recursive: true });
-fs.mkdirSync(path.join(STORAGE, 'photos'), { recursive: true });
-if (auth.seedDemoStaff(STORAGE, DEMO_PASSWORD)) {
-  console.log(`Created demo accounts (password "${DEMO_PASSWORD}"): ` + auth.loadStaff(STORAGE).map((s) => s.email).join(', '));
 }
-server.listen(PORT, () => console.log(`SR&C field app on http://localhost:${PORT}`));
+
+// A storage problem must never stop the main site from starting, so it is
+// logged here and the field app's own requests then fail on their own.
+try {
+  fs.mkdirSync(path.join(STORAGE, 'entries'), { recursive: true });
+  fs.mkdirSync(path.join(STORAGE, 'photos'), { recursive: true });
+  if (auth.seedDemoStaff(STORAGE, DEMO_PASSWORD)) {
+    console.log(`SR&C Field: created demo accounts (password "${DEMO_PASSWORD}"): ` + auth.loadStaff(STORAGE).map((s) => s.email).join(', '));
+  }
+} catch (err) {
+  console.error(`SR&C Field: can't use storage folder ${STORAGE}. Set FIELD_STORAGE to a writable folder.`, err.message);
+}
+
+// Inside the main site: app.use('/field', require('./field-app/server').handler)
+module.exports = { handler };
+
+// On its own, for local testing: node field-app/server.js
+if (require.main === module) {
+  http.createServer(handler).listen(PORT, () => console.log(`SR&C field app on http://localhost:${PORT}`));
+}

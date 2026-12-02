@@ -5,15 +5,38 @@ business checks on Android phones, with or without signal. It is kept
 separate from the main site: it uses only Node's built-in modules and touches
 none of the site's files.
 
-## Run it
+## Where it runs
+
+**On the website:** the main `server.js` mounts this app at **`/field`**
+(`app.use('/field', require('./field-app/server').handler)`), and the deploy
+workflow includes `field-app/`. So on the live site:
+
+- the app is at `https://<your domain>/field/`
+- the install link to send staff is `https://<your domain>/field/install`
+
+Run the whole site locally with `npm start` and open
+<http://localhost:3000/field/>.
+
+**On its own** (quicker for working on just this app):
 
 ```bash
 node field-app/server.js
 ```
 
-Open <http://localhost:3200>. Reports that arrive are saved as files in
-`field-app/storage/` (ignored by git). `GET /api/entries` lists them while
-developing.
+Open <http://localhost:3200>. All URLs inside the app are relative, so it
+works the same at `/` or `/field/`.
+
+**Storage:** reports, photos and accounts are saved as files in
+`field-app/storage/` (ignored by git), or in the folder named by
+`FIELD_STORAGE`. On Elastic Beanstalk that folder is **wiped on every
+deploy**, so live data is demo data until it moves to the database (reports,
+staff) and S3 (photos). If the folder can't be used, the field app logs an
+error and the rest of the site keeps working. `GET /api/entries` lists what
+arrived, while developing.
+
+**Before deploying:** set `FIELD_DEMO_PASSWORD` in the Elastic Beanstalk
+environment properties, so the demo accounts on the public site don't use the
+password written in this README.
 
 ## The screens
 
@@ -164,6 +187,5 @@ Wi-Fi using `http://192.168.x.x:3200` will **not** work offline. Use one of:
   `Entry`, `EntryMetric`, `Photo` and `Staff` tables from the normalization
   sheet.
 - No admin review screen or newsletter builder yet.
-- To merge into the main site later, mount `public/` at `/field/` and move the
-  two API routes into `server.js`. All URLs in the app are relative, so it
-  works under `/field/` unchanged.
+- Reports, staff and photos are files on the server; move them to the
+  database and S3 before real use (see "Where it runs").

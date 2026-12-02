@@ -27,6 +27,8 @@ jobs:
           trap 'kill "$!"' EXIT
           curl --fail --silent --show-error --retry 5 --retry-connrefused http://localhost:3100/health
           curl --fail --silent --show-error http://localhost:3100/ | grep -F 'id="hero-heading"' > /dev/null
+          curl --fail --silent --show-error http://localhost:3100/field/ | grep -F 'id="view-home"' > /dev/null
+          curl --fail --silent --show-error http://localhost:3100/field/install | grep -F 'id="install-btn"' > /dev/null
 
   deploy:
     needs: validate
@@ -60,7 +62,7 @@ jobs:
         run: |
           version="intex-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
           key="intex/${version}.zip"
-          git archive --format=zip HEAD --output="$RUNNER_TEMP/app.zip" -- package.json package-lock.json server.js data public views
+          git archive --format=zip HEAD --output="$RUNNER_TEMP/app.zip" -- package.json package-lock.json server.js data public views field-app
           aws s3 cp "$RUNNER_TEMP/app.zip" "s3://$EB_ARTIFACT_BUCKET/$key" --only-show-errors
           aws elasticbeanstalk create-application-version \
             --application-name "$EB_APPLICATION" --version-label "$version" \
