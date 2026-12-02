@@ -14,6 +14,10 @@ const homeRepairPhotos = {
   },
 };
 
+const aboutHeroPhoto = {
+  file: 'about-islands', width: 1200, height: 900, alt: '',
+};
+
 const involvementPaths = [
   {
     type: 'donor',
@@ -41,4 +45,4 @@ const involvementPaths = [
   },
 ];
 
-module.exports = { homeRepairPhotos, involvementPaths };
+module.exports = { homeRepairPhotos, aboutHeroPhoto, involvementPaths };
