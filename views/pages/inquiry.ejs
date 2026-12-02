@@ -1,20 +1,30 @@
 <%- include('../partials/head') %>
 
-<section class="page-hero inquiry-hero" aria-labelledby="page-heading">
-  <div class="wrap page-hero-inner">
-    <p class="eyebrow">Contact SR&amp;C</p>
-    <h1 id="page-heading"><%= submitted ? 'Thanks for your interest.' : 'Tell us how you’d like to help.' %></h1>
-    <p class="page-deck">Send a note to SR&amp;C. For this project demo, the inquiry is stored for administrator follow-up; automatic email is not connected.</p>
+<section class="inquiry-hero" aria-labelledby="page-heading">
+  <div class="inquiry-hero-photo">
+    <%- include('../partials/photo', {
+      photo: { file: 'srca-jobs', width: 879, height: 1239, alt: 'A group works together to lay concrete blocks beside a building.' },
+      className: 'inquiry-hero-image',
+      sizes: '(min-width: 760px) 52vw, 100vw',
+      eager: true,
+    }) %>
+  </div>
+  <div class="inquiry-hero-copy">
+    <h1 id="page-heading"><%= submitted ? 'Thanks for your interest.' : 'How would you like to help?' %></h1>
+    <p>Get in touch about giving, volunteering, or partnering with Solomon Rise &amp; Care.</p>
+    <div class="inquiry-hero-actions">
+      <a class="btn btn-ghost" href="mailto:<%= contact.email %>">Email us</a>
+      <% if (!submitted) { %>
+        <a class="link-light" href="#inquiry-form">Go to inquiry form <span aria-hidden="true">&darr;</span></a>
+      <% } %>
+    </div>
   </div>
 </section>
 
 <section class="inquiry-section section-pad">
   <div class="wrap inquiry-layout">
     <aside class="inquiry-aside">
-      <p class="eyebrow">A real conversation</p>
-      <h2>Reach the SR&amp;C team</h2>
-
-      <p>For a real inquiry, contact SR&amp;C directly while this demo form is not connected.</p>
+      <h2>Contact details</h2>
 
       <dl class="inquiry-contact">
         <div>
@@ -60,17 +70,21 @@
       </dl>
     </aside>
 
-    <div class="inquiry-form-wrap">
+    <div class="inquiry-form-wrap" id="inquiry-form" tabindex="-1">
       <% if (submitted) { %>
         <div class="form-success" role="status">
           <span class="success-mark" aria-hidden="true">✓</span>
-          <h2>Demo submission received</h2>
-          <p>Your demo inquiry has been saved for the SR&amp;C team. Automatic email follow-up is not connected in this prototype.</p>
+          <h2>Inquiry received</h2>
+          <p>Your inquiry has been saved for the SR&amp;C team to review.</p>
           <a class="btn btn-outline" href="/get-involved">Back to ways to help</a>
         </div>
       <% } else { %>
         <% if (formError) { %><p class="form-error" role="alert"><%= formError %></p><% } %>
-        <form class="inquiry-form" method="post" action="/inquiry">
+        <form class="inquiry-form" method="post" action="/inquiry" aria-labelledby="inquiry-form-heading" aria-describedby="inquiry-storage-note">
+          <div class="inquiry-form-intro">
+            <h2 id="inquiry-form-heading">Inquiry form</h2>
+            <p class="form-demo-note" id="inquiry-storage-note">Your inquiry details are stored so SR&amp;C can respond. Newsletter signup is optional.</p>
+          </div>
           <input type="hidden" name="sourcePage" value="get-involved">
           <label class="form-field">
             <span>I’m interested in <span aria-hidden="true">*</span></span>
@@ -127,9 +141,24 @@
           </div>
           <label class="form-field"><span>Message <span aria-hidden="true">*</span></span><textarea name="message" rows="5" required></textarea></label>
           <label class="consent-check newsletter-check"><input type="checkbox" name="newsletter" value="yes"><span>I’d also like to receive occasional updates.</span></label>
+          <label class="consent-check">
+            <input type="checkbox" name="contactConsent" value="yes" required>
+            <span>
+              I consent to being contacted regarding my inquiry.
+              <span aria-hidden="true">*</span>
+            </span>
+          </label>
+
+          <label class="consent-check">
+            <input type="checkbox" name="privacyAcknowledged" value="yes" required>
+            <span>
+              I acknowledge that I have read the
+              <a href="/privacy" target="_blank" rel="noopener noreferrer">Privacy Policy</a>.
+              <span aria-hidden="true">*</span>
+            </span>
+          </label>
 
           <button class="btn btn-sun" type="submit">Send inquiry</button>
-          <p class="form-demo-note">Your inquiry details are stored so SR&amp;C can respond. Newsletter updates are optional.</p>
         </form>
       <% } %>
     </div>

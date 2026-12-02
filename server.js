@@ -134,6 +134,14 @@ app.get('/get-involved', (req, res) => res.render('pages/get-involved', {
   ...content, ...publicPages, title: 'Get involved', isHome: false, currentPage: 'get-involved',
 }));
 
+app.get('/privacy', (req, res) => res.render('pages/privacy', {
+  ...content,
+  ...publicPages,
+  title: 'Privacy Policy',
+  isHome: false,
+  currentPage: 'privacy',
+}));
+
 // University projects board. The filter form submits here as a plain GET,
 // so filtering works without JavaScript; public/js/university-projects.js
 // filters in place when JavaScript is available.
@@ -185,6 +193,19 @@ app.post('/inquiry', async (req, res) => {
     });
   }
 
+  if (req.body.contactConsent !== 'yes' || req.body.privacyAcknowledged !== 'yes') {
+    return res.status(400).render('pages/inquiry', {
+      ...content,
+      ...publicPages,
+      title: 'Contact SR&C',
+      isHome: false,
+      currentPage: 'get-involved',
+      selectedType,
+      submitted: false,
+      formError: 'Please consent to being contacted and acknowledge the Privacy Policy.',
+    });
+  }
+
   const words = String(req.body.name).trim().replace(/\s+/g, ' ').split(' ');
   const userFirst = words.shift().slice(0, 100);
   const userLast = words.join(' ').slice(0, 100) || null;
@@ -210,9 +231,17 @@ app.post('/inquiry', async (req, res) => {
         await trx('User').insert({ UserEmail: email, UserFirst: userFirst, UserLast: userLast, Phone: phone, Newsletter: newsletter });
       }
       const inserted = await trx('Inquiry').insert({
-        UserEmail: email, InquiryType: selectedType, Organization: organization, Role: role,
-        Country: country, SupportType: supportTypes.join(', ').slice(0, 150),
-        GivingRange: givingRange, Program: program, Message: message, SourcePage: sourcePage,
+        UserEmail: email,
+        InquiryType: selectedType,
+        Organization: organization,
+        Role: role,
+        Country: country,
+        SupportType: supportTypes.join(', ').slice(0, 150),
+        GivingRange: givingRange,
+        Program: program,
+        Message: message,
+        SourcePage: sourcePage,
+        PrivacyPolicyVersion: '2026-12-02',
       }).returning('InquiryID');
       const inquiryId = typeof inserted[0] === 'object' ? inserted[0].InquiryID : inserted[0];
       await trx('InquiryPillar').insert(pillars.map((pillar) => ({ InquiryID: inquiryId, Pillar: pillar })));

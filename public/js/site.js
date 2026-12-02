@@ -64,11 +64,21 @@
   // ----- Header and reading progress -----
   var header = document.querySelector('[data-header]');
   var progressBar = document.querySelector('[data-progress]');
+  // Hero photo drifts slower than the page and zooms in slightly as it leaves.
+  var heroSection = document.querySelector('.hero');
+  var heroMedia = heroSection && !reduceMotion ? heroSection.querySelector('.hero-media') : null;
   var ticking = false;
 
   var onScroll = function () {
     var y = window.scrollY;
     var max = document.documentElement.scrollHeight - window.innerHeight;
+    if (heroMedia) {
+      var heroHeight = heroSection.offsetHeight;
+      if (y <= heroHeight) {
+        var heroPart = Math.max(0, y / heroHeight);
+        heroMedia.style.transform = 'translate3d(0,' + (y * 0.4).toFixed(1) + 'px,0) scale(' + (1 + heroPart * 0.08).toFixed(4) + ')';
+      }
+    }
     if (header && header.classList.contains('over-hero')) {
       header.classList.toggle('is-solid', y > 40);
     }
@@ -543,6 +553,17 @@
     }
   } else {
     revealables.forEach(function (el) { el.classList.add('is-visible'); });
+  }
+
+  // ----- Our model: pilot drawings loop while they're on screen -----
+  var pilotList = document.querySelector('[data-pilots]');
+  if (pilotList && !reduceMotion && 'IntersectionObserver' in window) {
+    var pilotObserver = new IntersectionObserver(function (entries) {
+      entries.forEach(function (entry) {
+        entry.target.classList.toggle('is-playing', entry.isIntersecting);
+      });
+    }, { threshold: 0.4 });
+    Array.prototype.forEach.call(pilotList.children, function (item) { pilotObserver.observe(item); });
   }
 
   // ----- Homepage island graphic -----

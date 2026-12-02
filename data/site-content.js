@@ -93,9 +93,9 @@ const pillars = [
 
 // The SR&C-owned business pilots, shown under "Our model".
 const pilots = [
-  { name: 'Café & shave ice shop', text: 'Led by the SR&C women’s team, outside the hotels near Pematina Plaza or the port.' },
-  { name: 'Farming & gardens', text: 'Chickens, pigs and crops for local markets, where poultry demand is high.' },
-  { name: 'HER Project', proposed: true, text: 'A possible collaboration with World Vision in Makira Province: reusable pads and health education.' },
+  { slug: 'cafe-shave-ice', name: 'Café & shave ice shop', text: 'Led by the SR&C women’s team, outside the hotels near Pematina Plaza or the port.' },
+  { slug: 'her-project', name: 'HER Project', proposed: true, text: 'A possible collaboration with World Vision in Makira Province: reusable pads and health education.' },
+  { slug: 'farming-gardens', name: 'Farming & gardens', text: 'Chickens, pigs and crops for local markets, where poultry demand is high.' },
 ];
 
 // Public organizational contact from the supplied company profile.

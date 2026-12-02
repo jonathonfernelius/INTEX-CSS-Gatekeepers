@@ -1,0 +1,181 @@
+
+<%- include('../partials/head') %>
+
+<section class="page-hero privacy-hero" aria-labelledby="page-heading">
+  <div class="wrap page-hero-inner">
+    <h1 id="page-heading">Privacy Policy</h1>
+    <p class="page-deck">
+      How we collect, use and protect your personal information.
+    </p>
+  </div>
+</section>
+
+<section class="section-pad">
+  <article class="wrap privacy-content">
+
+    <p class="source-note">Last updated: December 2, 2026</p>
+
+    <p>
+      Solomon Rise and Care Association (SR&amp;C) respects your
+      privacy and is committed to protecting the personal
+      information you share with us. This policy explains
+      how information shared through our public website is
+      handled and the choices you have.
+    </p>
+
+    <h2>Information We Collect</h2>
+
+    <p>
+      When you submit an inquiry, subscribe to updates or
+      communicate with us, we may collect:
+    </p>
+
+    <ul>
+      <li>Name, email address and optional phone number</li>
+      <li>Country or state of residence</li>
+      <li>Organization, professional role or university affiliation</li>
+      <li>Inquiry type, areas of interest and preferred methods of support</li>
+      <li>Intended giving range</li>
+      <li>Messages and other information you voluntarily provide</li>
+      <li>Communication preferences and consent</li>
+      <li>The website page from which your inquiry was submitted</li>
+    </ul>
+
+    <p>
+      Our public website does not process financial
+      transactions or collect payment information.
+      Please do not include sensitive personal or payment
+      information in your inquiry.
+    </p>
+
+    <h2>How We Use Your Information</h2>
+
+    <ul>
+      <li>Respond to inquiries and send related confirmations</li>
+      <li>Coordinate potential partnerships and support opportunities</li>
+      <li>Connect individuals and organizations with relevant initiatives</li>
+      <li>Distribute newsletters and project updates to subscribers</li>
+      <li>Manage communication preferences and maintain inquiry records</li>
+    </ul>
+
+    <p>
+      We use personal information to support our humanitarian
+      mission and facilitate meaningful connections with
+      individuals and organizations interested in our work.
+    </p>
+
+    <h2>Email Communications</h2>
+
+    <p>
+      By submitting an inquiry and consenting to be contacted,
+      you agree to receive communications related to your inquiry.
+    </p>
+
+    <p>
+      Newsletter subscriptions are optional and require separate
+      consent. You may unsubscribe from newsletters or withdraw
+      your consent to future communications by contacting us.
+    </p>
+
+    <h2>Information Sharing</h2>
+
+    <p>
+      We do not sell or rent your personal information.
+      Information may be shared with authorized personnel,
+      relevant service providers or organizational partners
+      when necessary to respond to your inquiry, facilitate
+      requested opportunities or comply with applicable
+      legal requirements.
+    </p>
+
+    <h2>Cookies and Website Services</h2>
+
+    <p>
+      Our public website does not use dedicated analytics
+      or advertising tracking tools. It uses browser session
+      storage to remember whether the introductory animation
+      has played. Restricted staff areas may use
+      authentication cookies.
+    </p>
+
+    <p>
+      Our website loads fonts from Google Fonts and maps
+      from OpenFreeMap. These services may receive technical
+      connection information, such as your IP address, when
+      your browser requests their resources. Hosting services
+      may also process technical request information to
+      deliver and maintain the website.
+    </p>
+
+    <h2>Data Security and Retention</h2>
+
+    <p>
+      We aim to protect personal information from unauthorized
+      access, disclosure, alteration or loss.
+    </p>
+
+    <p>
+      Personal information is retained as reasonably necessary
+      to fulfill the purposes for which it was collected,
+      maintain relevant organizational records or comply
+      with applicable legal obligations.
+    </p>
+
+    <h2>Your Privacy Choices</h2>
+
+    <p>You may contact us to:</p>
+
+    <ul>
+      <li>Request access to your personal information</li>
+      <li>Correct or update inaccurate information</li>
+      <li>Request the deletion of your personal information</li>
+      <li>Withdraw consent to future communications</li>
+      <li>Unsubscribe from newsletters</li>
+    </ul>
+
+    <p>
+      Requests may be subject to applicable legal and
+      recordkeeping obligations.
+    </p>
+
+    <h2>Changes to This Policy</h2>
+
+    <p>
+      We may periodically update this privacy policy to reflect
+      changes in our website, organizational practices or
+      applicable requirements. Updates will be published
+      on this page.
+    </p>
+
+    <h2>Contact Us</h2>
+
+    <p>
+      If you have questions about this privacy policy or how
+      your personal information is handled, please contact us.
+    </p>
+
+    <p>
+      <strong>Solomon Rise and Care Association (SR&amp;C)</strong>
+    </p>
+
+    <p><%= contact.officeAddress.join(', ') %></p>
+
+    <p>
+      Email:
+      <a href="mailto:<%= contact.email %>">
+        <%= contact.email %>
+      </a>
+      <br>
+      Phone:
+      <% contact.phones.forEach((phone, i) => { %>
+        <% if (i) { %> | <% } %>
+        <a href="tel:<%= phone.href %>">
+          <%= phone.label %>
+        </a>
+      <% }); %>
+    </p>
+
+  </article>
+</section>
+
+<%- include('../partials/footer') %>
