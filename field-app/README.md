@@ -205,8 +205,8 @@ changing the schema. Start the app with `NODE_ENV=production` when testing
 over HTTPS. Sessions expire after eight hours or on an app restart.
 
 Log in with the configured test account, submit a demo report with a metric
-and zero photos, then open it under Sent Reports to see its Aurora report ID.
-The report endpoint reads the saved report and metric values back from Aurora.
+then open it under Sent Reports to confirm delivery. Use the Aurora query editor
+to verify the database record and its metric values.
 Leaving `FIELD_AURORA_STAFF_EMAIL` unset keeps the existing file-backed mode.
 
 Set `FIELD_PHOTO_BUCKET` to enable private S3 uploads in the pilot. Set
