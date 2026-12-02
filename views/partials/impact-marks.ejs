@@ -1,5 +1,7 @@
 <%
-  const rows = Math.max(1, Math.ceil(r.value / columns));
+  // One mark per `perMark` people (default 1), rounded up.
+  const count = Math.ceil(r.value / (r.perMark || 1));
+  const rows = Math.max(1, Math.ceil(count / columns));
   let seed = r.value * 7 + 3;
   const jitter = () => {
     seed = (seed * 9301 + 49297) % 233280;
@@ -7,7 +9,7 @@
   };
 %>
 <svg class="marks marks-<%= r.mark %>" viewBox="0 0 <%= columns * 10 %> <%= rows * 12 %>" aria-hidden="true" focusable="false">
-  <% for (let i = 0; i < r.value; i++) { %>
+  <% for (let i = 0; i < count; i++) { %>
     <use href="#mark-<%= r.mark %>" x="<%= (i % columns * 10 + jitter()).toFixed(1) %>" y="<%= (Math.floor(i / columns) * 12 + jitter()).toFixed(1) %>"/>
   <% } %>
 </svg>

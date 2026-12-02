@@ -5,6 +5,7 @@
 
 const fs = require('node:fs');
 const path = require('node:path');
+const { createHash } = require('node:crypto');
 const express = require('express');
 const compression = require('compression');
 
@@ -35,10 +36,22 @@ const knex = require('knex')({
 const content = require('./data/site-content');
 const publicPages = require('./data/public-pages');
 const { createAdminRouter } = require('./admin/router');
+const universityProjects = require('./data/university-projects');
 
 const app = express();
 const port = Number(process.env.PORT ?? 3000);
+const publicDir = path.join(__dirname, 'public');
+const assetVersions = new Map();
 const inquiryTypes = ['donor', 'funder', 'university', 'business', 'volunteer', 'other'];
+
+function assetVersion(filename) {
+  const stat = fs.statSync(filename);
+  const cached = assetVersions.get(filename);
+  if (cached?.mtimeMs === stat.mtimeMs && cached.size === stat.size) return cached.version;
+  const version = createHash('sha256').update(fs.readFileSync(filename)).digest('hex').slice(0, 16);
+  assetVersions.set(filename, { mtimeMs: stat.mtimeMs, size: stat.size, version });
+  return version;
+}
 
 app.set('view engine', 'ejs');
 app.set('views', path.join(__dirname, 'views'));
@@ -57,7 +70,26 @@ app.use((req, res, next) => {
   next();
 });
 
-app.use(express.static(path.join(__dirname, 'public'), { maxAge: '7d' }));
+// The public CDN caches by path. A fingerprint in the pathname gives new
+// releases distinct cache keys even when the CDN ignores query strings.
+app.get('/assets/:version/*filename', (req, res, next) => {
+  const { version, filename } = req.params;
+  if (!/^[a-f0-9]{16}$/.test(version) || !filename.every((part) => /^[a-zA-Z0-9][a-zA-Z0-9._-]*$/.test(part))) {
+    return next();
+  }
+
+  const file = filename.join('/');
+  try {
+    if (version === assetVersion(path.join(publicDir, file))) {
+      return res.sendFile(file, { root: publicDir, maxAge: '7d', immutable: true });
+    }
+  } catch {
+    // A different or missing file must never be cached at this fingerprint.
+  }
+  return res.set('Cache-Control', 'no-store').sendStatus(404);
+});
+
+app.use(express.static(publicDir, { maxAge: '7d' }));
 app.use('/vendor/maplibre', express.static(path.join(__dirname, 'node_modules', 'maplibre-gl', 'dist'), { maxAge: '7d' }));
 
 // SR&C Field, the staff app for field reports (field-app/). Everything under
@@ -68,8 +100,7 @@ app.use('/field', (req, res) => field.handler(req, res, fieldDb));
 
 app.locals.asset = (file) => {
   try {
-    const changed = fs.statSync(path.join(__dirname, 'public', file)).mtimeMs;
-    return `${file}?v=${Math.round(changed).toString(36)}`;
+    return `/assets/${assetVersion(path.join(publicDir, file))}${file}`;
   } catch {
     return file;
   }
@@ -102,6 +133,26 @@ app.get('/our-work', (req, res) => res.render('pages/work', {
 app.get('/get-involved', (req, res) => res.render('pages/get-involved', {
   ...content, ...publicPages, title: 'Get involved', isHome: false, currentPage: 'get-involved',
 }));
+
+// University projects board. The filter form submits here as a plain GET,
+// so filtering works without JavaScript; public/js/university-projects.js
+// filters in place when JavaScript is available.
+app.get('/university-projects', (req, res) => {
+  const pick = (value, allowed) => (Object.hasOwn(allowed, String(value || '')) ? String(value) : '');
+  const filters = {
+    pillar: pick(req.query.pillar, universityProjects.pillars),
+    discipline: pick(req.query.discipline, universityProjects.disciplines),
+    mode: pick(req.query.mode, universityProjects.modes),
+  };
+  const matches = (project) => (!filters.pillar || project.pillar === filters.pillar)
+    && (!filters.discipline || project.disciplines.includes(filters.discipline))
+    && (!filters.mode || project.mode === filters.mode);
+  res.render('pages/university-projects', {
+    ...content, ...publicPages, board: universityProjects,
+    title: 'University projects', isHome: false, currentPage: 'get-involved',
+    filters, shownSlugs: new Set(universityProjects.projects.filter(matches).map((p) => p.slug)),
+  });
+});
 
 app.get('/inquiry', (req, res) => {
   const requestedType = String(req.query.type || '').toLowerCase();

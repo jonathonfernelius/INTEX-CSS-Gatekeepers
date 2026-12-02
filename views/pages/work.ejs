@@ -1,72 +1,81 @@
 <%- include('../partials/head') %>
 
 <section class="page-hero work-hero" aria-labelledby="page-heading">
+  <%- include('../partials/photo', { photo: workHeroPhoto, className: 'work-hero-image', sizes: '100vw', eager: true }) %>
   <div class="wrap page-hero-inner">
-    <p class="eyebrow">What we do</p>
     <h1 id="page-heading">Work that helps families learn, live safely, and earn.</h1>
-    <p class="page-deck">SR&amp;C works across education, basic needs, and job creation—guided by local needs and relationships.</p>
+    <p class="page-deck">SR&amp;C supports education, clean water, safer homes, and local jobs, guided by the communities it serves.</p>
   </div>
 </section>
 
 <section class="work-pillars section-pad" aria-labelledby="pillars-heading">
   <div class="wrap">
-    <p class="eyebrow">Three areas of work</p>
-    <h2 class="section-title" id="pillars-heading">Support for today and opportunity for tomorrow.</h2>
+    <h2 class="section-title" id="pillars-heading">Three areas of work</h2>
     <div class="work-detail-grid">
       <article class="work-detail-card">
-        <span class="number-label">01</span>
+        <figure class="work-card-photo">
+          <%- include('../partials/photo', { photo: workPillarPhotos.education, className: 'work-card-photo-image', sizes: '(min-width: 1000px) 30vw, (min-width: 700px) 46vw, calc(100vw - 32px)' }) %>
+        </figure>
         <h3>Education</h3>
         <p>Help with school fees from nursery through Form 7, school essentials for families in need, and mentoring that encourages academic and spiritual growth.</p>
         <p class="work-stat"><strong>977</strong> children and youth in school this year</p>
       </article>
       <article class="work-detail-card">
-        <span class="number-label">02</span>
+        <figure class="work-card-photo-pair">
+          <%- include('../partials/photo', { photo: workPillarPhotos.washStation, className: 'work-card-photo-pair-image work-card-photo-pair-image--wash', sizes: '(min-width: 1000px) 20vw, (min-width: 700px) 30vw, 50vw' }) %>
+          <%- include('../partials/photo', { photo: workPillarPhotos.homeConstruction, className: 'work-card-photo-pair-image work-card-photo-pair-image--home', sizes: '(min-width: 1000px) 20vw, (min-width: 700px) 30vw, 50vw' }) %>
+        </figure>
         <h3>Clean water &amp; safer homes</h3>
-        <p>Water tanks, washing sinks, toilets and showers support hygiene and daily life. Local crews also repair and reinforce homes for families facing hardship.</p>
+        <p>Water tanks, washing sinks, toilets and showers support hygiene and daily life. Local crews also repair and reinforce homes, and SR&amp;C provides food support to widows and single mothers.</p>
         <p class="work-stat"><strong>105</strong> WASH stations built, serving 450+ people</p>
+        <p class="work-stat"><strong>65</strong> widows and single mothers receiving food support</p>
       </article>
       <article class="work-detail-card">
-        <span class="number-label">03</span>
+        <figure class="work-card-photo">
+          <%- include('../partials/photo', { photo: workPillarPhotos.jobCreation, className: 'work-card-photo-image', sizes: '(min-width: 1000px) 30vw, (min-width: 700px) 46vw, calc(100vw - 32px)' }) %>
+        </figure>
         <h3>Job creation</h3>
-        <p>SR&amp;C hires local people in its work and is developing small businesses so employees can build experience before starting businesses of their own.</p>
+        <p>Each year, about 9,000 young Solomon Islanders enter the job market, but only around 2,100 formal jobs are created.</p>
+        <p>SR&amp;C&rsquo;s job-first model gives community members work experience before they start businesses of their own.</p>
         <p class="work-stat"><strong>110</strong> local employees reported in the November 2026 briefing</p>
       </article>
     </div>
-    <p class="demo-note">Program figures are from SR&amp;C materials dated November 2026. Confirm current totals before publication.</p>
+    <p class="demo-note">SR&amp;C program figures are from materials dated November 2026; job-market context is from the World Bank&rsquo;s <cite>Solomon Islands Economic Update</cite> (June 2026). Confirm current figures before publication.</p>
   </div>
 </section>
 
-<section class="before-after-section section-pad" aria-labelledby="repair-heading">
-  <div class="wrap">
-    <div class="before-after-heading">
-      <div>
-        <p class="eyebrow">A safer place to call home</p>
-        <h2 class="section-title" id="repair-heading">From a damaged shelter to a repaired home.</h2>
-      </div>
+<section class="before-after-section" aria-labelledby="repair-heading">
+  <div class="wrap before-after-layout">
+    <div class="before-after-copy">
+      <p class="eyebrow">Before and After</p>
+      <h2 class="section-title" id="repair-heading">From a damaged shelter to a repaired home.</h2>
       <p>Housing repairs focus on safety and dignity. SR&amp;C’s profile identifies widows, older adults, and single-parent families among those who may need support.</p>
     </div>
-    <div class="before-after-grid">
-      <figure class="before-after-card">
-        <div class="before-after-image"><%- include('../partials/photo', { photo: homeRepairPhotos.before, className: 'feature-photo', sizes: '(min-width: 800px) 50vw, 100vw' }) %><span class="image-label">Before</span></div>
-        <figcaption><%= homeRepairPhotos.before.caption %></figcaption>
-      </figure>
-      <figure class="before-after-card">
-        <div class="before-after-image"><%- include('../partials/photo', { photo: homeRepairPhotos.after, className: 'feature-photo', sizes: '(min-width: 800px) 50vw, 100vw' }) %><span class="image-label">After</span></div>
-        <figcaption><%= homeRepairPhotos.after.caption %></figcaption>
-      </figure>
+    <div class="before-after" data-photo-compare>
+      <div class="before-after-grid" id="repair-photos">
+        <figure class="before-after-card before-after-before">
+          <div class="before-after-image"><%- include('../partials/photo', { photo: homeRepairPhotos.before, className: 'feature-photo', sizes: '(min-width: 1200px) 640px, (min-width: 900px) 53vw, (min-width: 704px) 640px, calc(100vw - 32px)' }) %><span class="image-label">Before</span></div>
+          <figcaption><%= homeRepairPhotos.before.caption %></figcaption>
+        </figure>
+        <figure class="before-after-card before-after-after">
+          <div class="before-after-image"><%- include('../partials/photo', { photo: homeRepairPhotos.after, className: 'feature-photo', sizes: '(min-width: 1200px) 640px, (min-width: 900px) 53vw, (min-width: 704px) 640px, calc(100vw - 32px)' }) %><span class="image-label">After</span></div>
+          <figcaption><%= homeRepairPhotos.after.caption %></figcaption>
+        </figure>
+        <input class="before-after-range" type="range" min="0" max="100" value="75"
+               aria-label="Before and after the repair" aria-describedby="repair-compare-hint"
+               aria-controls="repair-photos" hidden>
+        <div class="before-after-divider" aria-hidden="true" hidden><span>&harr;</span></div>
+        <p class="before-after-hint" id="repair-compare-hint" hidden>Drag to compare</p>
+      </div>
     </div>
-    <p class="photo-consent-note">Photos supplied in the SR&amp;C project materials. Confirm permission to publish before launch.</p>
   </div>
 </section>
 
 <section class="jobs-model section-pad" aria-labelledby="jobs-heading">
   <div class="wrap jobs-model-grid">
+    <h2 class="section-title" id="jobs-heading">A job first, then a business.</h2>
     <div>
-      <p class="eyebrow">A job first, then a business</p>
-      <h2 class="section-title" id="jobs-heading">Build practical skills through real work.</h2>
-    </div>
-    <div>
-      <p>SR&amp;C’s materials describe a shift toward a job-first model: community members gain experience through employment, then can use those skills when starting a business of their own.</p>
+      <p>SR&amp;C&rsquo;s “job first, then a business” model helps community members gain practical experience through paid work before starting businesses of their own.</p>
       <p>The association is exploring a café and shave-ice shop, as well as farming and gardens. These are described as pilots or plans, not established results.</p>
       <a class="text-link" href="/inquiry?type=business">Support local job creation <span aria-hidden="true">&rarr;</span></a>
     </div>
@@ -75,7 +84,7 @@
 
 <section class="page-cta section-pad" aria-labelledby="work-cta-heading">
   <div class="wrap page-cta-inner">
-    <div><p class="eyebrow eyebrow-light">Stand with communities</p><h2 class="section-title" id="work-cta-heading">Interested in supporting this work?</h2></div>
+    <h2 class="section-title" id="work-cta-heading">Support this work</h2>
     <a class="btn btn-sun" href="/get-involved">Explore ways to help</a>
   </div>
 </section>

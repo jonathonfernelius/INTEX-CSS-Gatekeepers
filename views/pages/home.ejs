@@ -1,17 +1,30 @@
 <%- include('../partials/head') %>
 
-<section class="hero" aria-labelledby="hero-heading">
+<%#
+  Hero (option A, "clean overlay"): one photo, a gradient under the copy
+  only, and no second logo in the content. The intro logo lands in the
+  header's logo spot (.hero-brand-bar), where the header shows no logo of
+  its own until the page scrolls.
+%>
+<section class="hero hero-clean" aria-labelledby="hero-heading">
   <div class="hero-media">
-    <%- include('../partials/photo', { photo: homePhotos.hero, className: 'hero-img', sizes: '(orientation: portrait) 167vh, 100vw', eager: true }) %>
+    <img class="hero-img" src="<%= asset('/img/photos/hero-mother-1200.webp') %>"
+         srcset="<%= [480, 720, 1200, 1672].map((w) => asset('/img/photos/hero-mother-' + w + '.webp') + ' ' + w + 'w').join(', ') %>"
+         sizes="(orientation: portrait) 180vh, 100vw"
+         alt="A young woman in a village garden smiles at the camera, holding a sleeping baby."
+         width="1672" height="941" fetchpriority="high">
   </div>
   <div class="hero-dim" aria-hidden="true"></div>
-  <div class="wrap hero-content">
+  <div class="wrap hero-brand-bar">
     <div class="hero-brand"><%- include('../partials/hero-logo') %></div>
-    <h1 id="hero-heading" data-after-intro>Helping families build a future in the Solomon Islands</h1>
-    <p class="hero-info" data-after-intro>From Honiara, our local team helps children stay in school, improves access to clean water and safe homes, and creates jobs.</p>
+  </div>
+  <div class="wrap hero-content">
+    <p class="hero-eyebrow" data-after-intro>Honiara, Solomon Islands</p>
+    <h1 id="hero-heading" data-after-intro>Helping families <em>build a future</em> in the Solomon&nbsp;Islands</h1>
+    <p class="hero-info" data-after-intro>Our local team helps children stay in school, brings clean water and safe homes, and creates jobs.</p>
     <div class="hero-actions" data-after-intro>
       <button class="btn btn-sun" type="button" data-donate-open aria-haspopup="dialog" aria-controls="donate-panel">Donate now</button>
-      <a class="link-light" href="#work">Explore our work <span aria-hidden="true">&darr;</span></a>
+      <a class="btn hero-btn-line" href="#work">Explore our work <span aria-hidden="true">&darr;</span></a>
     </div>
   </div>
   <script>
@@ -62,13 +75,13 @@
             <span class="stat-label"><%= r.label %></span>
           </div>
           <div class="stat-marks">
-            <%- include('../partials/impact-marks', { r, columns: r.mark === 'child' ? 50 : 18 }) %>
+            <%- include('../partials/impact-marks', { r, columns: r.mark === 'child' ? 30 : 18 }) %>
           </div>
         </li>
       <% }) %>
     </ul>
     <div class="results-notes">
-      <p>One mark for each person supported or water station built.</p>
+      <p>Each child figure stands for 3 children; every other mark is one person or water station.</p>
       <p><%= results.source %>, <%= results.asOf %>.</p>
     </div>
   </div>
@@ -77,12 +90,9 @@
 <section class="island-teaser" id="where" aria-labelledby="island-teaser-heading">
   <div class="wrap island-teaser-inner">
 
-    <img
-      src="/img/photos/srca-education-full.webp"
-      alt="Children standing together in a village outside Honiara"
-      loading="lazy"
-      class="island-teaser-photo"
-    >
+    <div class="island-teaser-map">
+      <%- include('../partials/islands-shape') %>
+    </div>
 
     <div>
       <p class="eyebrow">Our home. Our purpose.</p>
@@ -141,11 +151,7 @@
 <section class="team" aria-labelledby="team-heading">
   <div class="wrap team-inner">
     <div class="team-text" data-reveal>
-      <h2 id="team-heading" class="visually-hidden">Who we are</h2>
-      <blockquote class="mission">
-        <p>&ldquo;Uplift families in the Solomon Islands by bridging the gap between need and opportunity, with dignity, faith and self-reliance.&rdquo;</p>
-        <footer>Our mission</footer>
-      </blockquote>
+      <h2 id="team-heading" class="section-title">Who we are</h2>
       <p>SR&amp;C was founded in 2025 by a couple serving a mission in the Solomon Islands. Today a local team of 110, based in Honiara, carries out the work. Local Church leaders, Relief Society sisters and ministering visits identify the families most in need.</p>
     </div>
     <figure class="team-figure" data-reveal style="--delay: 120ms">
@@ -180,6 +186,7 @@
               <% if (p.chip === 'Donor') { %>
                 <button class="btn btn-sun" type="button" data-donate-open aria-haspopup="dialog" aria-controls="donate-panel">Donate now</button>
               <% } %>
+              <% if (p.link) { %><a class="btn btn-sun" href="<%= p.link.href %>"><%= p.link.label %></a><% } %>
               <a class="btn btn-ghost" href="mailto:<%= contact.email %>?subject=<%= encodeURIComponent(p.subject) %>">Get in touch</a>
             </div>
           </div>

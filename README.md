@@ -30,7 +30,11 @@ replace it with invented details.
   glides into place. Any click, key or scroll skips it. The animated logo is
   generated from the brand file: run `python3 scripts/build-intro.py` if the
   logo changes. Timing is in the "Intro" section of `public/css/site.css`.
-- **Header.** No logo while the hero is on screen; it fades in after.
+- **Header.** The animated logo lands in the header position, and the fixed header takes over when the visitor scrolls.
+- **University projects.** `/university-projects` is a board of example
+  student projects, with filters by area, discipline and remote or on site.
+  Projects, partnership steps and FAQ live in `data/university-projects.js`.
+  Every project is marked as an example until SRCA confirms it.
 - **Donate.** A tab (right edge on desktop, bottom corner on phones) opens a
   panel. Its text, amounts and link are placeholders in `donate` in
   `data/site-content.js`; set `url` to SRCA's giving page once chosen.

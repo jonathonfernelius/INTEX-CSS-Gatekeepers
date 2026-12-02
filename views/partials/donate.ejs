@@ -22,6 +22,10 @@
       </label>
     <% }) %>
   </fieldset>
-  <a class="btn btn-sun donate-go" href="<%= donate.url %>" data-donate-link data-base="<%= donate.url %>">Donate now</a>
+  <% if (donate.url) { %>
+    <a class="btn btn-sun donate-go" href="<%= donate.url %>" data-donate-link data-base="<%= donate.url %>">Donate now</a>
+  <% } else { %>
+    <button class="btn donate-go" type="button" disabled>Continue to giving</button>
+  <% } %>
   <p class="donate-note"><%= donate.note %></p>
 </aside>

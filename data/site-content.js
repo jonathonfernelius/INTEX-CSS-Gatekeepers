@@ -15,7 +15,7 @@ const results = {
   asOf: 'November 2026',
   source: 'SR&C program data',
   items: [
-    { value: 977, suffix: '', label: 'children and youth kept in school this year', mark: 'child' },
+    { value: 977, suffix: '', label: 'children and youth kept in school this year', mark: 'child', perMark: 3 },
     { value: 105, suffix: '', label: 'WASH stations built, bringing safe water to 450+ people', mark: 'drop' },
     { value: 110, suffix: '', label: 'local employees on the SR&C team', mark: 'person' },
     { value: 65, suffix: '', label: 'widows and single mothers receiving food support', mark: 'bowl' },
@@ -26,12 +26,11 @@ const results = {
 // full-size WebP copies; `width` and `height` are the full-size dimensions.
 // - "srca-*" photos come from SRCA's own kickoff deck. SRCA still needs to
 //   confirm consent for each person shown (a guardian's for children).
-// - "hero-market" is a third-party stand-in for development only.
+// - "srca-business-class" and "srca-office-team" come from
+//   approved-images/ (SRCA's materials shared with students).
 const photo = (file, width, height, alt, caption) => ({ file, width, height, alt, caption });
 
 const homePhotos = {
-  hero: photo('hero-market', 1200, 684,
-    'A young girl looks over her shoulder beside fish laid out for sale at a market stall.', 'Placeholder photo for development'),
   education: photo('srca-education', 1079, 1239,
     'Smiling children stand on a dirt path in front of wooden village homes.',
     'Children in a village outside Honiara'),
@@ -41,11 +40,11 @@ const homePhotos = {
   jobs: photo('srca-jobs', 879, 1239,
     'An SR&C crew lays concrete blocks for a foundation on a hillside.',
     'An SR&C crew laying a foundation'),
-  model: photo('srca-womens-team', 839, 1239,
-    'Members of the SR&C women’s team plan around a table on a covered veranda.',
-    'The SR&C women’s team planning the café pilot'),
-  team: photo('srca-team', 1200, 973,
-    'The SR&C team in Honiara gathered together for a group photo.',
+  model: photo('srca-business-class', 1600, 1200,
+    'Women sit around a long table with notes and phones during a small business class in a wood-panelled room.',
+    'An SR&C small business class'),
+  team: photo('srca-office-team', 1600, 1200,
+    'Members of the SR&C team gather for a group photo in their Honiara office.',
     'Part of the SR&C team in Honiara'),
 };
 
@@ -120,7 +119,7 @@ const contact = {
   paths: [
     { chip: 'Donor', title: 'Give', who: 'Individual donors', text: 'Fund school fees, water stations, safe homes and new jobs.', subject: 'Giving to SR&C' },
     { chip: 'Foundation', title: 'Fund a program', who: 'Foundations and funders', text: 'Partner on a pillar, with results reported from field data.', subject: 'Funding a program' },
-    { chip: 'University', title: 'Send a student team', who: 'Universities', text: 'Take on a real problem, with funding released at milestones.', subject: 'University partnership' },
+    { chip: 'University', title: 'Send a student team', who: 'Universities', text: 'Take on a real problem, with funding released at milestones.', subject: 'University partnership', link: { href: '/university-projects', label: 'See example projects' } },
     { chip: 'Business', title: 'Share your expertise', who: 'Businesses and mentors', text: 'Mentor a new SR&C business or contribute in-kind.', subject: 'Business partnership' },
   ],
 };
@@ -130,11 +129,11 @@ const contact = {
 // `url` to that platform's donation page; the chosen amount is added to it
 // as ?amount=.
 const donate = {
-  url: '#giving-page-placeholder',
+  url: null,
   heading: 'Support Solomon Rise & Care',
-  text: '[PLACEHOLDER: one or two sentences on what gifts support, to be written with SRCA.]',
+  text: 'Choose an amount to preview the giving form.',
   amounts: [25, 50, 100, 250],
-  note: 'Placeholder: this button will connect to SRCA\u2019s online giving page.',
+  note: 'Online giving is currently unavailable.',
 };
 
 module.exports = { results, homePhotos, pillars, pilots, contact, donate };
