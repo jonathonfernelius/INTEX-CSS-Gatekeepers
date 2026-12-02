@@ -141,7 +141,7 @@ const projects = [
     title: 'HER Project (proposed)',
     pillar: 'jobs',
     problem: 'A possible collaboration with World Vision in Makira on reusable pads and health education.',
-    tasks: '[SCOPE TO CONFIRM WITH SRCA AND WORLD VISION]',
+    tasks: '[SCOPE TO CONFIRM WITH SR&C AND WORLD VISION]',
     disciplines: ['public-health', 'business'],
     mode: 'remote',
     term: '[TO CONFIRM]',
@@ -176,7 +176,7 @@ const partnershipSteps = [
 
 const faqs = [
   { q: 'Do students need to travel?', a: 'Not always. Most examples can be done remotely. On-site hosting is [TO CONFIRM].' },
-  { q: 'How is safety handled?', a: '[SRCA TO CONFIRM] Your university’s travel policies also apply.' },
+  { q: 'How is safety handled?', a: '[SR&C TO CONFIRM] Your university’s travel policies also apply.' },
   { q: 'What does it cost?', a: 'Funding is released at milestones. Costs are [TO CONFIRM].' },
   { q: 'Can students earn credit?', a: 'Credit is arranged by your university. SR&C can share the scope your faculty need.' },
   { q: 'How far ahead should we plan?', a: '[TO CONFIRM] Reach out before your term starts.' },
