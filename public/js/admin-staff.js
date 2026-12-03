@@ -1,4 +1,18 @@
 (function () {
+  document.querySelectorAll('[data-staff-form]').forEach((form) => {
+    const mfa = form.elements.StaffMFA;
+    const password = form.elements.password;
+    const group = form.querySelector('[data-starter-password]');
+    function syncPassword() {
+      group.hidden = mfa.checked;
+      password.disabled = mfa.checked;
+      password.required = !mfa.checked && form.dataset.passwordRequired === 'true';
+      if (mfa.checked) password.value = '';
+    }
+    mfa.addEventListener('change', syncPassword);
+    syncPassword();
+  });
+
   const panel = document.querySelector('.staff-list-panel');
   if (!panel) return;
 

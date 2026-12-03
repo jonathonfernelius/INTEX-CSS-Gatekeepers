@@ -283,13 +283,13 @@
     store('srca-profile', { name: body.name, email: body.email, role: body.role });
     store('srca-last-email', body.email);
   }
-  async function finishEmailCodeLogin() {
+  async function finishStaffSignIn() {
     var hash = location.hash;
-    if (hash !== '#mfa-complete' && hash !== '#mfa-error') return false;
+    if (hash !== '#mfa-complete' && hash !== '#mfa-error' && hash !== '#password-complete') return false;
     localStorage.removeItem('srca-profile');
-    if (hash === '#mfa-complete') {
+    if (hash !== '#mfa-error') {
       try {
-        var result = await fetch('api/session?mfa=required', { cache: 'no-store' });
+        var result = await fetch(hash === '#mfa-complete' ? 'api/session?mfa=required' : 'api/session', { cache: 'no-store' });
         if (result.ok) {
           saveProfile(await result.json());
           history.replaceState(null, '', '#home');
@@ -299,7 +299,7 @@
         // Keep local drafts and show the sign-in screen.
       }
     }
-    showEmailCodeError('Email code sign-in could not be completed. Try again or contact the SR&C office.');
+    showEmailCodeError('Sign-in could not be completed. Try again or contact the SR&C office.');
     history.replaceState(null, '', '#profile');
     return true;
   }
@@ -365,6 +365,11 @@
       if (body.verifyCode) {
         form.password.value = '';
         location.assign('/staff-auth/verify');
+        return;
+      }
+      if (body.setPassword) {
+        form.password.value = '';
+        location.assign('/staff-password/setup');
         return;
       }
       saveProfile(body);
@@ -1388,7 +1393,7 @@
 
   async function init() {
     var signInConfig = refreshSignInOptions();
-    if (!(await finishEmailCodeLogin()) && (await signInConfig)?.sessionRequired) await verifySavedProfile();
+    if (!(await finishStaffSignIn()) && (await signInConfig)?.sessionRequired) await verifySavedProfile();
     options = await (await fetch('options.json')).json();
     options.provinces.forEach(function (p) { $('#province-input').appendChild(el('option', { value: p, text: p })); });
     localStorage.removeItem('srca-draft'); // drafts from the earlier version lived here

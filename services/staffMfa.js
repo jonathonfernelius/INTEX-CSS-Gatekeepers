@@ -2,6 +2,8 @@ const { createHmac, randomBytes, timingSafeEqual } = require('node:crypto');
 const { Router } = require('express');
 const {
   AdminGetUserCommand,
+  AdminCreateUserCommand,
+  AdminSetUserMFAPreferenceCommand,
   CognitoIdentityProviderClient,
   DescribeUserPoolCommand,
   GetUserPoolMfaConfigCommand,
@@ -99,14 +101,28 @@ function createStaffMfa(env = process.env) {
     }
   }
 
-  async function enrollmentError(email) {
+  async function invite(email) {
     await checkPool();
-    const account = await findAccount(email);
-    if (!account?.subject || !['CONFIRMED', 'FORCE_CHANGE_PASSWORD'].includes(account.status)) {
-      return 'Invite this employee in Cognito first. Use their exact staff email as the username and verify their work email before enabling MFA.';
+    if (!isStaffEmail(email)) throw new Error('Invalid staff email.');
+    const user = { UserPoolId: poolId, Username: email };
+    let account = await findAccount(email);
+    if (account?.status === 'CONFIRMED' && account.enrolled) return;
+    if (!account) {
+      await cognito.send(new AdminCreateUserCommand({
+        ...user, MessageAction: 'SUPPRESS',
+        UserAttributes: [{ Name: 'email', Value: email }, { Name: 'email_verified', Value: 'true' }],
+      }));
+      account = await findAccount(email);
     }
-    if (!account.enrolled) return 'Enable email MFA for this employee in Cognito before requiring it here.';
-    return '';
+    if (!account || account.status !== 'FORCE_CHANGE_PASSWORD') {
+      throw new Error('Cognito account needs an administrator to review it before sending an invitation.');
+    }
+    await cognito.send(new AdminSetUserMFAPreferenceCommand({
+      ...user, EmailMfaSettings: { Enabled: true, PreferredMfa: true },
+    }));
+    await cognito.send(new AdminCreateUserCommand({
+      ...user, MessageAction: 'RESEND', DesiredDeliveryMediums: ['EMAIL'],
+    }));
   }
 
   function challengeParameters(email) {
@@ -205,7 +221,8 @@ function createStaffMfa(env = process.env) {
 
     function showChallenge(res, flow, error = '', status = 200) {
       return res.set('Referrer-Policy', 'same-origin').status(status).render('staff-auth/verify', {
-        flow, error, passwordStep: flow.stage === 'NEW_PASSWORD_REQUIRED',
+        flow, error, passwordStep: flow.stage === 'NEW_PASSWORD_REQUIRED', formAction: '/staff-auth/verify',
+        minimumPasswordLength: 8,
       });
     }
 
@@ -306,7 +323,7 @@ function createStaffMfa(env = process.env) {
     return app;
   }
 
-  return { router, enrollmentError, beginPassword };
+  return { router, invite, beginPassword };
 }
 
 module.exports = { createStaffMfa };

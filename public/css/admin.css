@@ -369,6 +369,7 @@ small {
   font-weight:700;
   color:#344255
 }
+.staff-form [data-starter-password][hidden] { display:none }
 .filter-form input,.filter-form select,.stack-form input,.stack-form select,.stack-form textarea {
   width:100%;
   min-height:42px;
