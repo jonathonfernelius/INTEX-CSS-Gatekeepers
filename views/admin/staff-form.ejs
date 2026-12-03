@@ -1,28 +1,40 @@
 <%- include('partials/head', { title, active: 'staff' }) %>
 <section class="panel staff-edit-panel">
   <div class="panel-heading"><div><h2>Edit <%= staff.StaffFirst %> <%= staff.StaffLast %></h2></div></div>
+  <% if (notice) { %><div class="notice notice-success" role="status"><%= notice %></div><% } %>
   <% if (error) { %><div class="notice notice-error" role="alert"><%= error %></div><% } %>
   <form method="post" action="/admin/staff/<%= encodeURIComponent(staffRecordEmail) %>" class="stack-form staff-form" data-staff-form data-password-required="<%= typeof originalMfa === 'undefined' ? Boolean(staff.StaffMFA) : originalMfa %>">
     <input type="hidden" name="csrf" value="<%= staffCsrf %>">
-    <label>Email address<input name="StaffEmail" type="email" maxlength="254" autocomplete="off" required value="<%= staff.StaffEmail %>"></label>
-    <p class="form-hint">Changing the email updates database references. Sync any offline field reports before changing a field staff member’s email.</p>
+    <label>Email address<input name="StaffEmail" type="email" maxlength="254" autocomplete="off" required value="<%= staff.StaffEmail %>" <%= staff.StaffMFA ? 'readonly' : '' %>></label>
+    <p class="form-hint"><%= staff.StaffMFA ? 'Email is fixed for Cognito accounts because it is also their Cognito username.' : 'Changing the email updates database references. Sync any offline field reports before changing a field staff member’s email.' %></p>
     <div class="staff-form-grid">
       <label>First name<input name="StaffFirst" maxlength="100" required value="<%= staff.StaffFirst %>"></label>
       <label>Last name<input name="StaffLast" maxlength="100" required value="<%= staff.StaffLast %>"></label>
     </div>
     <label>Clearance<select name="Clearance" required><% clearances.forEach((clearance) => { %><option value="<%= clearance %>" <%= staff.Clearance === clearance ? 'selected' : '' %>><%= clearance %></option><% }) %></select></label>
       <p class="form-hint clearance-help">Admin manages staff and exports. Editor updates inquiries and field reviews. Viewer has read-only access. FieldStaff is intended for field-app access. None blocks online sign-in and sync while keeping this record for history.</p>
-    <label class="checkbox-row"><input type="checkbox" name="StaffMFA" value="true" <%= staff.StaffMFA ? 'checked' : '' %> <%= staffMfaAvailable || staff.StaffMFA ? '' : 'disabled' %>><span>Require email code at sign-in</span></label>
-    <p class="form-hint"><%= staffMfaAvailable ? 'Turning this on sets up Cognito sign-in. New Cognito users get a temporary password by email.' : 'Email code sign-in is unavailable.' %></p>
+    <p class="form-hint">Sign-in method: <strong><%= staff.StaffMFA ? 'Cognito with email MFA' : 'Local password' %></strong>. This choice is set at account creation and cannot be changed here.</p>
     <label data-starter-password <%= staff.StaffMFA ? 'hidden' : '' %>>Set a starter password
       <input name="password" type="password" minlength="12" maxlength="256" autocomplete="new-password">
-      <span class="form-hint">Required when you turn email codes off. The employee will choose their own password at sign-in.</span>
+      <span class="form-hint">Optional for local password accounts. The employee will choose their own password at sign-in.</span>
     </label>
     <div class="toolbar-actions"><button class="button button-primary" type="submit">Save changes</button><a class="button button-secondary" href="/admin/staff">Cancel</a></div>
   </form>
+  <% if (staff.StaffMFA && staffMfaAvailable) { %>
+    <section class="delete-account" aria-labelledby="reset-password-heading">
+      <h3 id="reset-password-heading">Reset Cognito password</h3>
+      <p>Set a temporary password with at least 12 characters. The employee must choose a new password at their next sign-in, then complete email MFA. Share the temporary password through an approved private channel; this form does not email it.</p>
+      <form method="post" action="/admin/staff/<%= encodeURIComponent(staffRecordEmail) %>/reset-password" class="stack-form">
+        <input type="hidden" name="csrf" value="<%= staffCsrf %>">
+        <label>Temporary password<input name="temporaryPassword" type="password" minlength="12" maxlength="256" autocomplete="new-password" required></label>
+        <label>Confirm temporary password<input name="temporaryPasswordConfirmation" type="password" minlength="12" maxlength="256" autocomplete="new-password" required></label>
+        <button class="button button-secondary" type="submit">Set temporary password</button>
+      </form>
+    </section>
+  <% } %>
   <section class="delete-account" aria-labelledby="delete-account-heading">
-    <h3 id="delete-account-heading">Delete staff record</h3>
-    <p>Deletion is blocked when field records or audit history refer to this account. Choose None above to remove access and keep the history.</p>
+    <h3 id="delete-account-heading"><%= staff.StaffMFA ? 'Delete staff and Cognito accounts' : 'Delete staff record' %></h3>
+    <p>Deletion is blocked when field records or audit history refer to this account. Choose None above to remove access and keep the history.<%= staff.StaffMFA ? ' Deleting this account also deletes its Cognito user profile.' : '' %></p>
     <form method="post" action="/admin/staff/<%= encodeURIComponent(staffRecordEmail) %>/delete" onsubmit="return confirm('Delete this staff account? This cannot be undone.');">
       <input type="hidden" name="csrf" value="<%= staffCsrf %>">
       <button class="button button-danger" type="submit">Delete staff account</button>

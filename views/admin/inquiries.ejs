@@ -1,5 +1,5 @@
 <%- include('partials/head', { title, active: 'inquiries' }) %>
-<% if (notice) { %><div class="notice notice-success" role="status"><%= notice %></div><% } %>
+<% if (notice) { %><div class="notice <%= noticeIsError ? 'notice-error' : 'notice-success' %>" role="status"><%= notice %></div><% } %>
 <% if (locals.canEdit) { %><%- include('partials/ai-overview', { overview: locals.savedOverview || null, kind: 'inquiries', href: '/admin/inquiries/overview' }) %><% } %>
 <div class="toolbar inquiry-toolbar">
   <form class="filter-form" method="get" action="/admin/inquiries">

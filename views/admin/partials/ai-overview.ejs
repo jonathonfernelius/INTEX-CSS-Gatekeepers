@@ -27,30 +27,23 @@
     return days < 7 ? days + (days === 1 ? ' day ago' : ' days ago') : 'on ' + day(d);
   };
 
-  // Flag kinds become plain labels. Unknown kinds are shown as written.
-  const label = (k) => {
-    const s = String(k || '').toLowerCase().replace(/[_-]+/g, ' ').trim();
-    if (/spam/.test(s)) return 'Possible spam';
-    if (/urgent|time|deadline/.test(s)) return 'Time-sensitive';
-    if (/dup/.test(s)) return 'Possible duplicate';
-    if (/missing|metric/.test(s)) return 'Missing details';
-    if (/attention|review|follow/.test(s) || !s) return 'Needs attention';
-    return s.charAt(0).toUpperCase() + s.slice(1);
-  };
-  const tone = (l) => l === 'Possible spam' ? 'spam' : l === 'Time-sensitive' ? 'urgent' : 'note';
+  // Flag kinds arrive as plain categories (e.g. "Possible spam", "Unusual figures").
+  const label = (k) => String(k || '').trim() || 'Needs attention';
+  const tone = (l) => /spam/i.test(l) ? 'spam' : /time|urgent/i.test(l) ? 'urgent' : 'note';
 
-  let flags = [], total = 0, reviewed = 0, dupes = [], missing = [], aiRan = true, cats = [];
+  let flags = [], total = 0, reviewed = 0, dupes = [], missing = [], state = '', cats = [];
   if (o) {
     flags = list(o.flags);
     total = num(o.total);
     reviewed = num(o.reviewed);
     dupes = list(o.duplicates).filter((g) => Array.isArray(g) && g.length > 1);
     missing = list(o.missing);
-    aiRan = !/fail|error|unavailable|skip|off|disabled/i.test(String(o.aiState || ''));
+    // aiState: complete (AI ran), idle (counts only), empty (nothing in range).
+    state = String(o.aiState || '');
     const counts = new Map();
     for (const f of flags) { const l = label(f && f.kind); counts.set(l, (counts.get(l) || 0) + 1); }
     // Spam and time-sensitive first, then the rest by count.
-    const rank = (l) => l === 'Time-sensitive' ? 0 : l === 'Possible spam' ? 1 : 2;
+    const rank = (l) => tone(l) === 'urgent' ? 0 : tone(l) === 'spam' ? 1 : 2;
     cats = [...counts].sort((a, b) => rank(a[0]) - rank(b[0]) || b[1] - a[1]).slice(0, 4);
   }
 %>
@@ -65,8 +58,10 @@
       <span class="ai-overview-meta">Check back shortly, or open the details page.</span>
     <% } else { %>
       <span class="ai-overview-takeaway">
-        <% if (!aiRan) { %>
-          The AI review didn’t run this time. The counts below are still current.
+        <% if (state === 'empty' || (!total && !flags.length)) { %>
+          No new <%= noun(2) %> in this range.
+        <% } else if (state !== 'complete') { %>
+          The AI review hasn’t run on these yet. Counts are current.
         <% } else if (flags.length) { %>
           <%= flags.length %> <%= noun(flags.length) %> suggested for a closer look<%= reviewed ? ' out of the ' + reviewed + ' reviewed' : '' %>.
         <% } else { %>

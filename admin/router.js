@@ -1,3 +1,5 @@
+const { reviewLimit } = require('../services/adminOverview');
+const { currentOverviewRange, loadOverview, applyOverviewAi } = require('../services/adminOverviewCache');
 const crypto = require('node:crypto');
 const express = require('express');
 const multer = require('multer');
@@ -23,6 +25,8 @@ const lockouts = new Map();
 const sessionDuration = 8 * 60 * 60 * 1000;
 const inquiryStatuses = ['New', 'Contacted', 'In conversation', 'Partner/Donor', 'Closed', 'Do not contact'];
 const adminRoles = ['Admin', 'Editor', 'Viewer'];
+const inquiryReturnCookie = 'admin_inquiry_return';
+const inquiryReturnOptions = { httpOnly: true, secure: process.env.NODE_ENV === 'production', sameSite: 'lax', path: '/admin' };
 const entryStatuses = ['Pending', 'Approved', 'Rejected'];
 
 function localCalendarDate(value) {
@@ -224,14 +228,14 @@ async function renderStaffEditPage(res, db, email, options = {}) {
   if (!staff) return res.status(404).render('admin/not-found', { title: 'Staff account not found' });
   return res.status(options.status || 200).render('admin/staff-form', {
     title: 'Edit staff account', active: 'staff', staff, staffRecordEmail: email,
-    clearances: defaultClearances, error: options.error || '',
+    clearances: defaultClearances, error: options.error || '', notice: options.notice || '',
   });
 }
 function staffNotice(code) {
-  return ({ created: 'Staff account created.', invited: 'Staff account saved. Cognito sign-in is ready.', updated: 'Staff account updated.', deleted: 'Staff account deleted.' })[code] || '';
+  return ({ created: 'Staff account created.', invited: 'Staff account saved. Cognito sign-in is ready.', updated: 'Staff account updated.', 'password-reset': 'Temporary Cognito password set. Share it with the employee through an approved private channel.', deleted: 'Staff account deleted.' })[code] || '';
 }
 
-function createAdminRouter(db, staffMfa, passwordSetup, newsletters, draftNewsletter) {
+function createAdminRouter(db, staffMfa, passwordSetup, newsletters, draftNewsletter, notifyInquiryAssignment, reviewOverview, overviewCache) {
   const router = express.Router();
   router.use((req, res, next) => {
     res.set('Cache-Control', 'no-store');
@@ -298,12 +302,20 @@ function createAdminRouter(db, staffMfa, passwordSetup, newsletters, draftNewsle
     return res.redirect('/admin/login');
   });
 
+  function redirectToLogin(req, res) {
+    const id = /^\/inquiries\/([1-9]\d{0,9})\/?$/.exec(req.path)?.[1];
+    if (req.method === 'GET' && id && Number(id) <= 2147483647) {
+      res.cookie(inquiryReturnCookie, id, { ...inquiryReturnOptions, maxAge: 15 * 60 * 1000 });
+    }
+    return res.redirect('/admin/login');
+  }
+
   router.use(async (req, res, next) => {
     const token = readToken(req);
     const session = sessions.get(token);
     if (!session || session.expires <= Date.now()) {
       if (token) sessions.delete(token);
-      return req.method === 'GET' ? res.redirect('/admin/login') : res.status(401).send('Please sign in again.');
+      return req.method === 'GET' ? redirectToLogin(req, res) : res.status(401).send('Please sign in again.');
     }
     try {
       const staff = await db('Staff').where({ StaffEmail: session.email }).whereIn('Clearance', adminRoles)
@@ -312,7 +324,7 @@ function createAdminRouter(db, staffMfa, passwordSetup, newsletters, draftNewsle
         || (!session.mfa && requiresPasswordChange(staff.StaffPasswordHash))) {
         sessions.delete(token);
         setCookie(res, '', 0);
-        return res.redirect('/admin/login');
+        return redirectToLogin(req, res);
       }
       req.admin = { email: staff.StaffEmail, name: [staff.StaffFirst, staff.StaffLast].filter(Boolean).join(' '), role: staff.Clearance };
       res.locals.adminUser = req.admin;
@@ -329,6 +341,11 @@ function createAdminRouter(db, staffMfa, passwordSetup, newsletters, draftNewsle
   };
 
   router.get('/', async (req, res, next) => {
+    const inquiryId = (req.headers.cookie || '').match(/(?:^|; *)admin_inquiry_return=([1-9]\d{0,9})(?=;|$)/)?.[1];
+    if (inquiryId && Number(inquiryId) <= 2147483647) {
+      res.clearCookie(inquiryReturnCookie, inquiryReturnOptions);
+      return res.redirect('/admin/inquiries/' + inquiryId);
+    }
     try {
       const monthStart = new Date();
       monthStart.setUTCDate(1);
@@ -386,7 +403,7 @@ function createAdminRouter(db, staffMfa, passwordSetup, newsletters, draftNewsle
       const staff = await db('Staff').where({ StaffEmail: email }).select(staffListColumns).first();
       if (!staff) return res.status(404).render('admin/not-found', { title: 'Staff account not found' });
       const data = await loadStaffPageData(db);
-      return res.render('admin/staff-form', { title: 'Edit staff account', active: 'staff', staff, staffRecordEmail: email, clearances: data.clearances, error: '' });
+      return res.render('admin/staff-form', { title: 'Edit staff account', active: 'staff', staff, staffRecordEmail: email, clearances: data.clearances, error: '', notice: staffNotice(String(req.query.notice || '')) });
     } catch (err) { return next(err); }
   });
   router.post('/staff/:staffEmail', requireRole('Admin'), verifyAdminCsrf, async (req, res, next) => {
@@ -396,11 +413,15 @@ function createAdminRouter(db, staffMfa, passwordSetup, newsletters, draftNewsle
       const before = await db('Staff').where({ StaffEmail: oldEmail }).first();
       if (!before) return res.status(404).render('admin/not-found', { title: 'Staff account not found' });
       const data = await loadStaffPageData(db);
+      const requestedMfa = req.body.StaffMFA === undefined ? Boolean(before.StaffMFA) : req.body.StaffMFA === 'true';
+      values.StaffMFA = Boolean(before.StaffMFA);
+      values.password = before.StaffMFA ? '' : String(req.body.password || '');
       const changedEmail = values.StaffEmail !== oldEmail;
-      const enablingMfa = values.StaffMFA && !before.StaffMFA;
-      const failure = validateStaffInput(values, data.clearances, before.StaffMFA && !values.StaffMFA)
-        || (before.StaffMFA && changedEmail ? 'Resolve the existing Cognito identity before changing an MFA-enabled staff email.' : '')
-        || (enablingMfa && !staffMfa ? 'Cognito staff sign-in is unavailable.' : '');
+      const failure = requestedMfa !== Boolean(before.StaffMFA)
+        ? 'An account’s MFA choice cannot be changed after creation.'
+        : validateStaffInput(values, data.clearances, false)
+          || (before.StaffMFA && changedEmail ? 'Resolve the existing Cognito identity before changing an MFA-enabled staff email.' : '')
+          || (before.StaffMFA && !staffMfa ? 'Cognito staff sign-in is unavailable.' : '');
       if (failure) return res.status(400).render('admin/staff-form', {
         title: 'Edit staff account', active: 'staff', staff: { ...values, StaffEmail: values.StaffEmail || oldEmail }, staffRecordEmail: oldEmail,
         clearances: data.clearances, error: failure, originalMfa: Boolean(before.StaffMFA),
@@ -412,7 +433,7 @@ function createAdminRouter(db, staffMfa, passwordSetup, newsletters, draftNewsle
           clearances: data.clearances, error: 'You cannot remove Admin clearance from the last administrator.', originalMfa: Boolean(before.StaffMFA),
         });
       }
-      const newHash = values.StaffMFA ? managedPassword : values.password ? hashPassword(values.password, true) : before.StaffPasswordHash;
+      const newHash = before.StaffMFA ? managedPassword : values.password ? hashPassword(values.password, true) : before.StaffPasswordHash;
       await db.transaction(async (trx) => {
         const current = await trx('Staff').where({ StaffEmail: oldEmail }).forUpdate().first();
         if (!current || ['StaffFirst', 'StaffLast', 'Clearance', 'StaffPasswordHash', 'StaffMFA'].some((key) => current[key] !== before[key])) {
@@ -420,7 +441,7 @@ function createAdminRouter(db, staffMfa, passwordSetup, newsletters, draftNewsle
         }
         const updated = {
           StaffEmail: values.StaffEmail, StaffFirst: values.StaffFirst, StaffLast: values.StaffLast,
-          Clearance: values.Clearance, StaffPasswordHash: newHash, StaffMFA: values.StaffMFA,
+          Clearance: values.Clearance, StaffPasswordHash: newHash, StaffMFA: Boolean(before.StaffMFA),
         };
         if (changedEmail) {
           await trx('Staff').insert(updated);
@@ -431,10 +452,9 @@ function createAdminRouter(db, staffMfa, passwordSetup, newsletters, draftNewsle
         } else {
           await trx('Staff').where('StaffEmail', oldEmail).update(updated);
         }
-        if (enablingMfa) await sendInvitation(values.StaffEmail);
         const actorEmail = req.admin.email === oldEmail && changedEmail ? values.StaffEmail : req.admin.email;
         await addAudit(trx, actorEmail, 'Staff', values.StaffEmail, 'updated', {
-          clearance: values.Clearance, emailChanged: changedEmail, passwordChanged: Boolean(values.password), mfaEnabled: values.StaffMFA,
+          clearance: values.Clearance, emailChanged: changedEmail, passwordChanged: Boolean(values.password), mfaEnabled: Boolean(before.StaffMFA),
         });
       });
       if (changedEmail) for (const session of sessions.values()) {
@@ -442,10 +462,10 @@ function createAdminRouter(db, staffMfa, passwordSetup, newsletters, draftNewsle
           session.email = values.StaffEmail;
         }
       }
-      return res.redirect('/admin/staff?notice=' + (enablingMfa ? 'invited' : 'updated'));
+      return res.redirect('/admin/staff?notice=updated');
     } catch (err) {
-      if (err.code === 'STAFF_INVITE' || err.code === 'STAFF_CONFLICT') {
-        return await renderStaffEditPage(res, db, oldEmail, { error: err.message, status: err.code === 'STAFF_INVITE' ? 502 : 409 });
+      if (err.code === 'STAFF_CONFLICT') {
+        return await renderStaffEditPage(res, db, oldEmail, { error: err.message, status: 409 });
       }
       if (err.code === '23505') {
         const data = await loadStaffPageData(db);
@@ -458,10 +478,47 @@ function createAdminRouter(db, staffMfa, passwordSetup, newsletters, draftNewsle
       return next(err);
     }
   });
+  router.post('/staff/:staffEmail/reset-password', requireRole('Admin'), verifyAdminCsrf, async (req, res, next) => {
+    const email = String(req.params.staffEmail || '').trim().toLowerCase();
+    const password = req.body?.temporaryPassword;
+    const passwordConfirmation = req.body?.temporaryPasswordConfirmation;
+    try {
+      const staff = await db('Staff').where({ StaffEmail: email }).first('StaffEmail', 'StaffMFA');
+      if (!staff) return res.status(404).render('admin/not-found', { title: 'Staff account not found' });
+      if (!staff.StaffMFA || !staffMfa) return await renderStaffEditPage(res, db, email, {
+        error: 'Cognito password reset is available only for MFA-enabled staff accounts.', status: 400,
+      });
+      if (typeof password !== 'string' || password.length < 12 || password.length > 256) {
+        return await renderStaffEditPage(res, db, email, {
+          error: 'Enter a temporary password between 12 and 256 characters.', status: 400,
+        });
+      }
+      if (password !== passwordConfirmation) return await renderStaffEditPage(res, db, email, {
+        error: 'The temporary passwords do not match.', status: 400,
+      });
+      await db.transaction(async (trx) => {
+        const current = await trx('Staff').where({ StaffEmail: email }).forUpdate().first('StaffEmail', 'StaffMFA');
+        if (!current?.StaffMFA) throw Object.assign(new Error('This staff account changed. Reopen it and try again.'), { code: 'STAFF_CONFLICT' });
+        try {
+          await staffMfa.resetPassword(email, password);
+        } catch (error) {
+          console.error('Cognito staff password reset failed:', error.name);
+          throw Object.assign(new Error('Cognito could not reset this password. No staff changes were saved.'), { code: 'STAFF_PASSWORD_RESET' });
+        }
+        await addAudit(trx, req.admin.email, 'Staff', email, 'Cognito password reset', { temporary: true });
+      });
+      return res.redirect('/admin/staff/' + encodeURIComponent(email) + '/edit?notice=password-reset');
+    } catch (err) {
+      if (err.code === 'STAFF_CONFLICT' || err.code === 'STAFF_PASSWORD_RESET') {
+        return await renderStaffEditPage(res, db, email, { error: err.message, status: err.code === 'STAFF_CONFLICT' ? 409 : 502 });
+      }
+      return next(err);
+    }
+  });
   router.post('/staff/:staffEmail/delete', requireRole('Admin'), verifyAdminCsrf, async (req, res, next) => {
     try {
       const email = String(req.params.staffEmail || '').trim().toLowerCase();
-      const target = await db('Staff').where({ StaffEmail: email }).first('StaffEmail', 'Clearance');
+      const target = await db('Staff').where({ StaffEmail: email }).first('StaffEmail', 'Clearance', 'StaffMFA');
       if (!target) return res.status(404).render('admin/not-found', { title: 'Staff account not found' });
       if (email === req.admin.email) return await renderStaffEditPage(res, db, email, { error: 'You cannot delete the account you are currently using.', status: 400 });
       if (target.Clearance === 'Admin') {
@@ -471,9 +528,19 @@ function createAdminRouter(db, staffMfa, passwordSetup, newsletters, draftNewsle
       await db.transaction(async (trx) => {
         await addAudit(trx, req.admin.email, 'Staff', email, 'deleted', {});
         await trx('Staff').where('StaffEmail', email).del();
+        if (target.StaffMFA) {
+          if (!staffMfa) throw Object.assign(new Error('Cognito staff sign-in is unavailable. The staff record was kept.'), { code: 'STAFF_COGNITO_DELETE' });
+          try {
+            await staffMfa.deleteAccount(email);
+          } catch (error) {
+            console.error('Cognito staff deletion failed:', error.name);
+            throw Object.assign(new Error('Cognito could not delete this account. The staff record was kept.'), { code: 'STAFF_COGNITO_DELETE' });
+          }
+        }
       });
       return res.redirect('/admin/staff?notice=deleted');
     } catch (err) {
+      if (err.code === 'STAFF_COGNITO_DELETE') return await renderStaffEditPage(res, db, String(req.params.staffEmail || '').trim().toLowerCase(), { error: err.message, status: 502 });
       if (err.code === '23503') return await renderStaffEditPage(res, db, String(req.params.staffEmail || '').trim().toLowerCase(), {
         error: 'This account is linked to field records or audit history and cannot be deleted. Choose None to disable access and preserve its history.', status: 409,
       });
@@ -490,20 +557,24 @@ function createAdminRouter(db, staffMfa, passwordSetup, newsletters, draftNewsle
         pillar: String(req.query.pillar || ''),
         search: String(req.query.q || '').trim().slice(0, 100),
       };
-      const [inquiries, staff] = await Promise.all([
+      const [inquiries, staff, savedOverview] = await Promise.all([
         inquiryQuery(db, filters),
         db('Staff').select('StaffEmail', 'StaffFirst', 'StaffLast').orderBy('StaffLast'),
+        res.locals.canEdit && overviewCache ? overviewCache.read('inquiries') : null,
       ]);
+      if (req.method === 'GET' && res.locals.canEdit) overviewCache?.refreshAfterResponse('inquiries', res);
       const agedInquiries = inquiries.map((item) => addInquiryAging(item));
       return res.render('admin/inquiries', {
-        title: 'Inquiry manager', inquiries: agedInquiries, filters, staff,
+        title: 'Inquiry manager', inquiries: agedInquiries, filters, staff, savedOverview,
         statuses: inquiryStatuses,
         types: ['donor', 'funder', 'university', 'business', 'volunteer', 'other'],
         pillars: ['education', 'water-shelter', 'jobs', 'humanitarian'],
         notice: ({
           updated: 'Inquiry updated.',
+          'assignment-email-failed': 'Assignment saved, but the notification email could not be sent.',
           deleted: 'Inquiry permanently deleted. The shared contact profile was retained.',
         })[req.query.notice] || '',
+        noticeIsError: req.query.notice === 'assignment-email-failed',
       });
     } catch (err) { return next(err); }
   });
@@ -549,6 +620,59 @@ function createAdminRouter(db, staffMfa, passwordSetup, newsletters, draftNewsle
       return res.send(output.join('\r\n'));
     } catch (err) { return next(err); }
   });
+  function overview(type) {
+    const isField = type === 'entries';
+    const title = isField ? 'Field reports overview' : 'Inquiries overview';
+
+    return async (req, res, next) => {
+      const range = currentOverviewRange();
+      const input = req.method === 'POST' ? req.body : req.query;
+      const from = typeof input.from === 'string' ? validIsoDate(input.from) : range.from;
+      const to = typeof input.to === 'string' ? validIsoDate(input.to) : range.to;
+      const days = (Date.parse(to) - Date.parse(from)) / 86400000 + 1;
+      const view = {
+        title, active: type, groupLabel: isField ? 'Pillar' : 'Inquiry type', from, to,
+        csrf: csrfFor(req), aiEnabled: Boolean(reviewOverview), reviewLimit,
+        total: 0, groups: [], reviewed: 0, sentToAi: 0, duplicates: [], missing: [],
+        flags: [], aiState: 'idle', error: '',
+      };
+      if (!from || !to || days < 1 || days > 90) {
+        view.error = 'Choose a valid date range of up to 90 days.';
+        return res.status(400).render('admin/overview-review', view);
+      }
+
+      try {
+        if (req.method === 'GET' && from === range.from && to === range.to && overviewCache) {
+          overviewCache.refreshAfterResponse(type, res);
+          const saved = await overviewCache.read(type);
+          if (saved) return res.render('admin/overview-review', { ...view, ...saved });
+        }
+        const { items, summary } = await loadOverview(db, type, from, to);
+        Object.assign(view, summary);
+        if (req.method === 'POST' && reviewOverview) {
+          try {
+            Object.assign(view, await applyOverviewAi(reviewOverview, type, items, summary));
+          } catch (err) {
+            console.warn('Admin overview AI review failed', err.name);
+            view.aiState = 'unavailable';
+          }
+        }
+        return res.render('admin/overview-review', view);
+      } catch (err) { return next(err); }
+    };
+  }
+
+  for (const type of ['entries', 'inquiries']) {
+    const path = '/' + type + '/overview';
+    const render = overview(type);
+    router.get(path, requireRole('Admin', 'Editor'), render);
+    router.get(path + '.json', requireRole('Admin', 'Editor'), async (req, res) => {
+      const saved = overviewCache ? await overviewCache.read(type) : null;
+      return res.json({ overview: saved });
+    });
+    router.post(path, requireRole('Admin', 'Editor'), verifyAdminCsrf, render);
+  }
+
   router.get('/inquiries/:id', async (req, res, next) => {
     try {
       const inquiry = await db('Inquiry as i').join('User as u', 'i.UserEmail', 'u.UserEmail')
@@ -559,31 +683,48 @@ function createAdminRouter(db, staffMfa, passwordSetup, newsletters, draftNewsle
         db('InquiryPillar').where('InquiryID', inquiry.InquiryID).pluck('Pillar'),
         db('InquirySupportType').where('InquiryID', inquiry.InquiryID).pluck('SupportType'),
         ['Admin', 'Editor'].includes(req.admin.role)
-          ? db('Staff').select('StaffEmail', 'StaffFirst', 'StaffLast').orderBy('StaffLast')
+          ? db('Staff').select('StaffEmail', 'StaffFirst', 'StaffLast', 'Clearance').orderBy('StaffLast')
           : Promise.resolve([]),
       ]);
       return res.render('admin/inquiry-detail', {
-        title: 'Inquiry details', inquiry, pillars, supportTypes, staff,
+        title: 'Inquiry details', inquiry, pillars, supportTypes,
+        staff: staff.map((person) => ({ ...person, canOpenInquiry: adminRoles.includes(person.Clearance) })),
         statuses: inquiryStatuses, saved: req.query.saved === '1', csrf: csrfFor(req),
       });
     } catch (err) { return next(err); }
   });
 
-  router.post('/inquiries/:id', requireRole('Admin', 'Editor'), async (req, res, next) => {
+  router.post('/inquiries/:id', requireRole('Admin', 'Editor'), verifyAdminCsrf, async (req, res, next) => {
     try {
       const id = Number(req.params.id);
       const status = String(req.body.status || '');
       const responder = String(req.body.responder || '').trim().toLowerCase() || null;
       const internalNotes = String(req.body.internalNotes || '').trim();
-      if (!Number.isInteger(id) || !inquiryStatuses.includes(status)) return res.status(400).send('Invalid inquiry update.');
-      if (responder && !(await db('Staff').where('StaffEmail', responder).first('StaffEmail'))) return res.status(400).send('Select a staff member from the list.');
-      const before = await db('Inquiry').where('InquiryID', id).first();
-      if (!before) return res.status(404).render('admin/not-found', { title: 'Inquiry not found' });
-      await db.transaction(async (trx) => {
+      if (!Number.isInteger(id) || id <= 0 || id > 2147483647 || !inquiryStatuses.includes(status)) {
+        return res.status(400).send('Invalid inquiry update.');
+      }
+      const result = await db.transaction(async (trx) => {
+        const before = await trx('Inquiry').where('InquiryID', id).forUpdate().first();
+        if (!before) return { missing: true };
+        const staff = responder ? await trx('Staff').where('StaffEmail', responder).first('Clearance') : null;
+        if (responder && !staff) return { invalidResponder: true };
         await trx('Inquiry').where('InquiryID', id).update({ Status: status, Responder: responder, InternalNotes: internalNotes || null });
         await addAudit(trx, req.admin.email, 'Inquiry', id, 'updated', { fromStatus: before.Status, toStatus: status, responder, internalNotesChanged: (before.InternalNotes || '') !== internalNotes });
+        return { shouldNotify: before.Responder !== responder && adminRoles.includes(staff?.Clearance) };
       });
-      return res.redirect('/admin/inquiries?notice=updated');
+      if (result.missing) return res.status(404).render('admin/not-found', { title: 'Inquiry not found' });
+      if (result.invalidResponder) return res.status(400).send('Select a staff member from the list.');
+
+      let notice = 'updated';
+      if (result.shouldNotify && notifyInquiryAssignment) {
+        try {
+          await notifyInquiryAssignment(responder, id);
+        } catch (error) {
+          console.error('Inquiry assignment notification failed:', id, error.name);
+          notice = 'assignment-email-failed';
+        }
+      }
+      return res.redirect('/admin/inquiries?notice=' + notice);
     } catch (err) { return next(err); }
   });
 
@@ -617,12 +758,13 @@ function createAdminRouter(db, staffMfa, passwordSetup, newsletters, draftNewsle
         dateFrom: validIsoDate(String(req.query.from || '')),
         dateTo: validIsoDate(String(req.query.to || '')),
       };
-      const [entries, staffRows, typeRows, pillarRows, provinceRows] = await Promise.all([
+      const [entries, staffRows, typeRows, pillarRows, provinceRows, savedOverview] = await Promise.all([
         entryQuery(db, raw),
         db('Staff').select('StaffEmail', 'StaffFirst', 'StaffLast').orderBy('StaffLast').orderBy('StaffFirst'),
         db('Entry').distinct('EntryType').orderBy('EntryType'),
         db('Entry').distinct('Pillar').orderBy('Pillar'),
         db('Entry').distinct('Province').orderBy('Province'),
+        res.locals.canEdit && overviewCache ? overviewCache.read('entries') : null,
       ]);
       const types = typeRows.map((row) => row.EntryType).filter(Boolean);
       const pillars = pillarRows.map((row) => row.Pillar).filter(Boolean);
@@ -634,8 +776,9 @@ function createAdminRouter(db, staffMfa, passwordSetup, newsletters, draftNewsle
         ...raw,
         status: entryStatuses.includes(raw.status) ? raw.status : '',
       };
+      if (req.method === 'GET' && res.locals.canEdit) overviewCache?.refreshAfterResponse('entries', res);
       return res.render('admin/entries', {
-        title: 'Record review', entries, filters, statuses: entryStatuses, types, pillars, provinces, staff: staffRows,
+        title: 'Record review', entries, filters, statuses: entryStatuses, types, pillars, provinces, staff: staffRows, savedOverview,
         notice: ({
           updated: 'Record status updated.',
           deleted: 'Field record and its linked data were permanently deleted.',
@@ -661,16 +804,22 @@ function createAdminRouter(db, staffMfa, passwordSetup, newsletters, draftNewsle
     } catch (err) { return next(err); }
   });
   router.get('/entries/:id', async (req, res, next) => {
+    const id = Number(req.params.id);
+    if (!Number.isSafeInteger(id) || id < 1 || id > 2147483647) {
+      return res.status(404).render('admin/not-found', { title: 'Record not found' });
+    }
     try {
       const entry = await db('Entry as e').join('Staff as s', 'e.StaffEmail', 's.StaffEmail')
-        .select('e.*', 's.StaffFirst', 's.StaffLast').where('e.EntryID', req.params.id).first();
+        .select('e.*', 's.StaffFirst', 's.StaffLast').where('e.EntryID', id).first();
       if (!entry) return res.status(404).render('admin/not-found', { title: 'Record not found' });
       const [metrics, photos] = await Promise.all([
         db('EntryMetric').where('EntryID', entry.EntryID).select('MetricType', 'MetricNum'),
         db('EntryMetricPhoto as ep').join('Photo as p', 'ep.PhotoID', 'p.PhotoID').where('ep.EntryID', entry.EntryID).select('p.PhotoID', 'p.Description'),
       ]);
       const photoItems = photos.map((photo) => ({ ...photo, url: '/admin/entries/' + entry.EntryID + '/photos/' + photo.PhotoID }));
-      return res.render('admin/entry-detail', { title: 'Record review', entry, metrics, photos: photoItems, csrf: csrfFor(req) });
+      return res.render('admin/entry-detail', {
+        title: 'Record review', entry, metrics, photos: photoItems, csrf: csrfFor(req),
+      });
     } catch (err) { return next(err); }
   });
 

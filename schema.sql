@@ -277,4 +277,13 @@ CREATE TABLE "NewsletterTestRecipient" (
     "Newsletter" BOOLEAN NOT NULL DEFAULT TRUE
 );
 
+CREATE TABLE "AdminOverviewSnapshot" (
+    "Kind"         VARCHAR(20) PRIMARY KEY CHECK ("Kind" IN ('entries', 'inquiries')),
+    "Fingerprint" CHAR(64),
+    "Snapshot"     JSONB,
+    "GeneratedAt"  TIMESTAMPTZ,
+    "CheckedAt"    TIMESTAMPTZ,
+    "FailedAt"     TIMESTAMPTZ
+);
+
 COMMIT;
