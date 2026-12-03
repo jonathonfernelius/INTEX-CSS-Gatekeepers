@@ -251,38 +251,48 @@ function createAdminRouter(db, staffMfa) {
     }
   }
 
-  router.get('/login', (req, res) => res.render('admin/login', {
-    title: 'Admin sign in',
-    error: req.query.mfa === 'failed' ? 'Email code sign-in could not be completed. Try again or contact the SR&C office.' : '',
+  function loginPage(res, { status = 200, error = '', email = '', showPassword = !staffMfa } = {}) {
+    return res.status(status).render('admin/login', { title: 'Admin sign in', error, email, showPassword });
+  }
+
+  router.get('/login', (req, res) => loginPage(res, {
+    error: req.query.mfa === 'failed' ? 'Sign-in could not be completed. Try again or contact the SR&C office.' : '',
   }));
 
-  router.post('/login', async (req, res, next) => {
+  router.post('/login', async (req, res) => {
     try {
       const email = String(req.body.email || '').trim().toLowerCase();
       const password = String(req.body.password || '');
+      if (email.length > 254 || !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) {
+        return loginPage(res, { status: 400, error: 'Enter a valid email address.' });
+      }
+      const staff = await db('Staff').where({ StaffEmail: email }).whereIn('Clearance', adminRoles)
+        .select('StaffEmail', 'StaffPasswordHash', 'StaffMFA').first();
+      if (!password && staffMfa) {
+        if (staff?.StaffMFA) return staffMfa.start(req, res, 'admin', email);
+        return loginPage(res, { email, showPassword: true });
+      }
       const cutoff = Date.now() - 15 * 60 * 1000;
       const tries = (lockouts.get(email) || []).filter((time) => time > cutoff);
       if (tries.length >= 5) {
-        return res.status(429).render('admin/login', { title: 'Admin sign in', error: 'Too many attempts. Wait 15 minutes and try again.' });
+        return loginPage(res, { status: 429, email, showPassword: true, error: 'Too many attempts. Wait 15 minutes and try again.' });
       }
-      const staff = await db('Staff').where({ StaffEmail: email }).whereIn('Clearance', adminRoles)
-        .select('StaffEmail', 'StaffFirst', 'StaffLast', 'Clearance', 'StaffPasswordHash', 'StaffMFA').first();
       if (!staff || !verifyHash(password, staff.StaffPasswordHash)) {
         lockouts.set(email, [...tries, Date.now()]);
-        return res.status(401).render('admin/login', { title: 'Admin sign in', error: 'Email or password was not recognized.' });
+        return loginPage(res, { status: 401, email, showPassword: true, error: 'Email or password was not recognized.' });
       }
       if (staff.StaffMFA) {
-        return res.status(403).render('admin/login', {
-          title: 'Admin sign in',
-          error: staffMfa ? 'Use Sign in with email code for this account.' : 'Email code sign-in is temporarily unavailable. Contact the SR&C office.',
+        return loginPage(res, {
+          status: 403,
+          error: staffMfa ? 'Start again by entering your email address.' : 'Sign-in is temporarily unavailable for this account. Contact the SR&C office.',
         });
       }
       lockouts.delete(email);
       issueSession(req, res, email, false);
       return res.redirect('/admin');
-        } catch (err) {
+    } catch (err) {
       console.error('Admin sign-in failed:', err);
-      return res.status(503).render('admin/login', { title: 'Admin sign in', error: 'The sign-in service could not reach the staff database. Check the server log and try again.' });
+      return loginPage(res, { status: 503, error: 'The sign-in service could not reach the staff database. Try again or contact the SR&C office.' });
     }
   });
 
