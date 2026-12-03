@@ -44,6 +44,7 @@ const {
 } = require('./services/newsletterLayout');
 const { photoReference, publicPhotoPath, renderReportPhoto } = require('./services/newsletterReportPhotos');
 const { createNewsletterDrafts } = require('./services/newsletterDraft');
+const { createReportReview } = require('./services/reportReview');
 const { createInquiryEmails } = require('./services/inquiryEmail');
 const universityProjects = require('./data/university-projects');
 const { getDocumentUrl, documentType } = require('./services/documentService');
@@ -145,7 +146,10 @@ app.get('/health', (req, res) => res.json({ status: 'ok' }));
 const newsletters = createNewsletters(knex);
 const inquiryEmails = createInquiryEmails();
 app.use('/newsletters/unsubscribe', newsletters.unsubscribe);
-app.use('/admin', createAdminRouter(knex, staffMfa, passwordSetup, newsletters, createNewsletterDrafts(), inquiryEmails?.notifyAssignment));
+app.use('/admin', createAdminRouter(
+  knex, staffMfa, passwordSetup, newsletters, createNewsletterDrafts(),
+  inquiryEmails?.notifyAssignment, createReportReview(),
+));
 
 app.get('/', (req, res) => res.render('pages/home', {
   ...content, ...publicPages, title: 'Home', isHome: true, currentPage: 'home',
