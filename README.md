@@ -229,18 +229,17 @@ available for accounts that have MFA off.
    remembered devices and other MFA factors. Use admin-only account recovery
    so password resets don't rely on the same inbox as MFA.
 2. Create a confidential Cognito web app client with a client secret and
-   Cognito as its only identity provider. Allow the authorization code flow
-   and the `openid` and `email` scopes. Add
-   `<site-origin>/staff-auth/callback` as the exact allowed callback. Use
-   Managed Login branding with the SR&C mark (`public/img/mark-navy.svg`),
-   navy buttons (`#14304f`), and the light background (`#f6f7f9`). Cognito
-   controls the hosted password and code forms.
+   Cognito as its only identity provider. Enable `ALLOW_USER_PASSWORD_AUTH`
+   so the site's forms can verify the password and answer Cognito's email
+   challenge. For hosted sign-in links, allow the authorization code flow
+   with `openid` and `email`, and keep
+   `<site-origin>/staff-auth/callback` as the exact callback URL.
 3. Set `STAFF_MFA_POOL_ID`, `STAFF_MFA_CLIENT_ID`, and
    `STAFF_MFA_ORIGIN` (the HTTPS site origin without a trailing slash).
    Set `STAFF_MFA_CLIENT_SECRET` through the environment's secret store.
    Allow the application identity `cognito-idp:DescribeUserPool`,
    `cognito-idp:GetUserPoolMfaConfig`, and `cognito-idp:AdminGetUser`
-   on that pool. Through CloudFront, forward query strings and cookies and
+   on that pool. Through CloudFront, forward the Origin header, query strings, and cookies and
    disable caching for `/staff-auth/*`, `/admin/*`, and `/field/api/*`.
 4. Invite each test employee in Cognito with their exact lowercase Aurora
    staff email as both the immutable username and the email attribute.
@@ -253,7 +252,7 @@ available for accounts that have MFA off.
 5. Pilot with one test admin and one FieldStaff account. Keep a separately
    provisioned admin available during rollout. Verify the old password form
    cannot open an MFA-required account. Verify that SES delivers a code to
-   each pilot inbox and that the Cognito code screen uses the SR&C style.
+   each pilot inbox and that the site's code screen opens the correct portal.
    Confirm that a field draft stays
    on the device during a dropped connection or session expiry. Reconnect,
    sign in, and verify the report syncs.

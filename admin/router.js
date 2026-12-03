@@ -251,8 +251,8 @@ function createAdminRouter(db, staffMfa) {
     }
   }
 
-  function loginPage(res, { status = 200, error = '', email = '', showPassword = !staffMfa } = {}) {
-    return res.status(status).render('admin/login', { title: 'Admin sign in', error, email, showPassword });
+  function loginPage(res, { status = 200, error = '', email = '' } = {}) {
+    return res.status(status).render('admin/login', { title: 'Admin sign in', error, email });
   }
 
   router.get('/login', (req, res) => loginPage(res, {
@@ -268,30 +268,25 @@ function createAdminRouter(db, staffMfa) {
       }
       const staff = await db('Staff').where({ StaffEmail: email }).whereIn('Clearance', adminRoles)
         .select('StaffEmail', 'StaffPasswordHash', 'StaffMFA').first();
-      if (!password && staffMfa) {
-        if (staff?.StaffMFA) return staffMfa.start(req, res, 'admin', email);
-        return loginPage(res, { email, showPassword: true });
+      if (staff?.StaffMFA) {
+        if (!staffMfa) return loginPage(res, { status: 503, email, error: 'Sign-in is temporarily unavailable for this account.' });
+        if (await staffMfa.beginPassword(req, res, 'admin', email, password)) return res.redirect(303, '/staff-auth/verify');
+        return loginPage(res, { status: 401, email, error: 'Email or password was not recognized, or the code could not be sent.' });
       }
       const cutoff = Date.now() - 15 * 60 * 1000;
       const tries = (lockouts.get(email) || []).filter((time) => time > cutoff);
       if (tries.length >= 5) {
-        return loginPage(res, { status: 429, email, showPassword: true, error: 'Too many attempts. Wait 15 minutes and try again.' });
+        return loginPage(res, { status: 429, email, error: 'Too many attempts. Wait 15 minutes and try again.' });
       }
       if (!staff || !verifyHash(password, staff.StaffPasswordHash)) {
         lockouts.set(email, [...tries, Date.now()]);
-        return loginPage(res, { status: 401, email, showPassword: true, error: 'Email or password was not recognized.' });
-      }
-      if (staff.StaffMFA) {
-        return loginPage(res, {
-          status: 403,
-          error: staffMfa ? 'Start again by entering your email address.' : 'Sign-in is temporarily unavailable for this account. Contact the SR&C office.',
-        });
+        return loginPage(res, { status: 401, email, error: 'Email or password was not recognized.' });
       }
       lockouts.delete(email);
       issueSession(req, res, email, false);
       return res.redirect('/admin');
     } catch (err) {
-      console.error('Admin sign-in failed:', err);
+      console.error('Admin sign-in failed:', err.name);
       return loginPage(res, { status: 503, error: 'The sign-in service could not reach the staff database. Try again or contact the SR&C office.' });
     }
   });
