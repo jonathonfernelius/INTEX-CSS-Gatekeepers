@@ -339,3 +339,18 @@ can complete Cognito's device challenge after a correct password. Clearing
 the browser's cookies or reaching the expiry returns to email verification.
 Only deploy the pool's opt-in device configuration with an application
 release that supports it.
+
+#### Admin field report review
+
+In Admin → Record review, open a record and choose **Run review**. Editors
+and admins can check for missing metrics, notes, and photos and see up to
+five records with the same project, activity, date, and location. Staff
+decide whether any matching records are duplicates and save the review
+status separately.
+
+To enable AI metric questions, configure `REPORT_REVIEW_BEDROCK_MODEL_ID`
+with a model or inference profile the application role can invoke. Set
+`REPORT_REVIEW_BEDROCK_REGION` if needed. It defaults to the configured
+newsletter Bedrock region or `us-east-1`. The newsletter model and AWS role
+can be reused. The AI request includes only the pillar, activity type,
+metric names, and values. Running a review performs no database writes.

@@ -231,7 +231,7 @@ function staffNotice(code) {
   return ({ created: 'Staff account created.', invited: 'Staff account saved. Cognito sign-in is ready.', updated: 'Staff account updated.', deleted: 'Staff account deleted.' })[code] || '';
 }
 
-function createAdminRouter(db, staffMfa, passwordSetup, newsletters, draftNewsletter) {
+function createAdminRouter(db, staffMfa, passwordSetup, newsletters, draftNewsletter, reviewReport) {
   const router = express.Router();
   router.use((req, res, next) => {
     res.set('Cache-Control', 'no-store');
@@ -660,19 +660,54 @@ function createAdminRouter(db, staffMfa, passwordSetup, newsletters, draftNewsle
       return res.redirect(302, url);
     } catch (err) { return next(err); }
   });
-  router.get('/entries/:id', async (req, res, next) => {
+  async function renderEntry(req, res, next) {
+    const id = Number(req.params.id);
+    if (!Number.isSafeInteger(id) || id < 1 || id > 2147483647) {
+      return res.status(404).render('admin/not-found', { title: 'Record not found' });
+    }
     try {
       const entry = await db('Entry as e').join('Staff as s', 'e.StaffEmail', 's.StaffEmail')
-        .select('e.*', 's.StaffFirst', 's.StaffLast').where('e.EntryID', req.params.id).first();
+        .select('e.*', 's.StaffFirst', 's.StaffLast').where('e.EntryID', id).first();
       if (!entry) return res.status(404).render('admin/not-found', { title: 'Record not found' });
       const [metrics, photos] = await Promise.all([
         db('EntryMetric').where('EntryID', entry.EntryID).select('MetricType', 'MetricNum'),
         db('EntryMetricPhoto as ep').join('Photo as p', 'ep.PhotoID', 'p.PhotoID').where('ep.EntryID', entry.EntryID).select('p.PhotoID', 'p.Description'),
       ]);
       const photoItems = photos.map((photo) => ({ ...photo, url: '/admin/entries/' + entry.EntryID + '/photos/' + photo.PhotoID }));
-      return res.render('admin/entry-detail', { title: 'Record review', entry, metrics, photos: photoItems, csrf: csrfFor(req) });
+      let review = null;
+      if (req.method === 'POST') {
+        const duplicates = await db('Entry as candidate').join('Entry as current', function () {
+          this.on('candidate.Date', '=', 'current.Date')
+            .andOn('candidate.ProjOrBus', '=', 'current.ProjOrBus')
+            .andOn('candidate.EntryType', '=', 'current.EntryType')
+            .andOn('candidate.City', '=', 'current.City')
+            .andOn('candidate.Province', '=', 'current.Province');
+        }).where('current.EntryID', id).whereNot('candidate.EntryID', id)
+          .orderBy('candidate.EntryID', 'desc').limit(5)
+          .select('candidate.EntryID', 'candidate.Status');
+        const checks = [];
+        if (!metrics.length) checks.push('No metrics are attached. Ask which outcomes, if any, should be counted.');
+        if (!entry.Note?.trim()) checks.push('No field note is attached. Ask for context if the activity or measures are unclear.');
+        if (!photos.length) checks.push('No evidence photos are linked. Confirm what evidence is appropriate for this activity.');
+        review = { duplicates, checks, findings: [], aiUnavailable: false };
+        if (reviewReport && metrics.length) {
+          try {
+            review.findings = await reviewReport({ entry, metrics });
+          } catch (err) {
+            console.warn('Field report AI review failed', err.name);
+            review.aiUnavailable = true;
+          }
+        }
+      }
+      return res.render('admin/entry-detail', {
+        title: 'Record review', entry, metrics, photos: photoItems, csrf: csrfFor(req),
+        review, aiReviewEnabled: Boolean(reviewReport),
+      });
     } catch (err) { return next(err); }
-  });
+  }
+
+  router.get('/entries/:id', renderEntry);
+  router.post('/entries/:id/review', requireRole('Admin', 'Editor'), verifyAdminCsrf, renderEntry);
 
   router.post('/entries/:id/status', requireRole('Admin', 'Editor'), async (req, res, next) => {
     try {
