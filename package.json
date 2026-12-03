@@ -28,6 +28,7 @@
     "openid-client": "6.9.1",
     "pdfkit": "0.21.0",
     "pg": "^8.23.1",
+    "sharp": "0.34.5",
     "yauzl": "^3.4.0"
   },
   "description": "Public website for Solomon Rise & Care Association (SRCA). It is an Express\r app with server-rendered EJS pages, built mobile first and kept small for slow,\r costly connections in the Solomon Islands. The health check is at `/health`.",

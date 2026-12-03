@@ -1,4 +1,5 @@
 <%- include('partials/head', { title, active: 'documents' }) %>
+<link rel="stylesheet" href="<%= asset('/css/admin-newsletter.css') %>">
 
 <% if (notice) { %>
   <div class="notice notice-info" role="status">
@@ -42,8 +43,24 @@
           : 'First publication queues a newsletter email for opted-in subscribers.' %></p>
       <% } %>
 
-      <% if (section.key === 'newsletters' && canEdit && newsletterDraftAvailable) { %>
-        <p><a class="button" href="/admin/documents/newsletters/draft">Draft from field reports</a></p>
+      <% if (section.key === 'newsletters' && canEdit) { %>
+        <div class="nl-start">
+          <% if (newsletterDraftAvailable) { %>
+            <a class="nl-start-main" href="/admin/documents/newsletters/draft">
+              <span>
+                <strong>New newsletter</strong>
+                <small>Choose approved field reports and Claude writes a private draft for you to edit and publish.</small>
+              </span>
+              <span class="nl-start-arrow" aria-hidden="true">&rarr;</span>
+            </a>
+          <% } %>
+          <form method="post" action="/admin/documents/newsletters/new">
+            <input type="hidden" name="csrf" value="<%= csrf %>">
+            <button class="<%= newsletterDraftAvailable ? 'nl-link-button' : 'button button-primary' %>" type="submit">
+              <%= newsletterDraftAvailable ? 'Or start from a blank newsletter' : 'New newsletter' %>
+            </button>
+          </form>
+        </div>
       <% } %>
 
       <div class="document-search" role="search">
@@ -58,6 +75,8 @@
 
       <% if (canEdit) { %>
 
+        <details class="composer" data-composer>
+        <summary class="button button-secondary composer-summary"><%= section.key === 'newsletters' ? 'Upload a PDF newsletter' : 'Add a document' %></summary>
         <form class="document-upload"
               method="post"
               action="/admin/documents/upload/<%= section.key %>"
@@ -81,16 +100,8 @@
                       rows="2"></textarea>
           </label>
 
-          <% if (section.key === 'newsletters') { %>
-            <label>
-              Email content
-              <textarea name="emailContent" maxlength="8000" rows="7"></textarea>
-            </label>
-            <p class="form-hint">Write the full newsletter here. Leave blank lines between paragraphs and start section headings with <code>##</code>.</p>
-          <% } %>
-
           <label for="<%= section.key %>-file">
-            <%= section.key === 'newsletters' ? 'PDF or Word file (optional with email content)' : 'Choose a document' %>
+            <%= section.key === 'newsletters' ? 'PDF or Word file' : 'Choose a document' %>
           </label>
 
           <div class="document-upload-controls">
@@ -98,7 +109,7 @@
                    name="file"
                    type="file"
                    accept=".pdf,.doc,.docx"
-                   <%= section.key === 'newsletters' ? '' : 'required' %>>
+                   required>
 
             <button class="button button-primary" type="submit"><%= section.key === 'newsletters' ? 'Add newsletter' : 'Add document' %></button>
           </div>
@@ -120,6 +131,7 @@
              data-upload-message></p>
 
         </form>
+        </details>
 
       <% } %>
 
@@ -149,7 +161,11 @@
                 <p><%= document.Description %></p>
               <% } %>
 
-              <% if (canEdit) { %>
+              <% if (canEdit && document.NewsletterEmailBody) { %>
+
+                <a class="nl-row-edit" href="/admin/documents/newsletters/<%= document.DocumentID %>"><%= document.IsPublished ? 'Open in editor' : 'Continue editing' %> &rarr;</a>
+
+              <% } else if (canEdit) { %>
 
                 <details class="document-edit">
                   <summary>Edit details</summary>
@@ -166,14 +182,6 @@
                              maxlength="200"
                              required>
                     </label>
-
-                    <% if (section.key === 'newsletters') { %>
-                      <label>
-                        Email content
-                        <textarea name="emailContent" maxlength="8000" rows="7"><%= document.NewsletterEmailBody || '' %></textarea>
-                      </label>
-                      <p class="form-hint">Separate paragraphs with blank lines. Start a section heading with <code>##</code>.</p>
-                    <% } %>
 
                     <label>
                       Description
@@ -215,7 +223,7 @@
 
               <% if (canEdit) { %>
 
-                <form method="post"
+                <% if (!document.NewsletterEmailBody || document.IsPublished) { %><form method="post"
                       action="/admin/documents/<%= document.DocumentID %>/publication">
 
                   <input type="hidden" name="csrf" value="<%= csrf %>">
@@ -228,7 +236,7 @@
                     <%= document.IsPublished ? 'Unpublish' : 'Publish' %>
                   </button>
 
-                </form>
+                </form><% } %>
 
                 <form method="post"
                       action="/admin/documents/<%= document.DocumentID %>/delete"
