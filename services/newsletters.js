@@ -10,8 +10,9 @@ const maxEmailBodyLength = 8000;
 const logo = readFileSync(join(__dirname, '../public/img/favicon-192.png'));
 const masthead = readFileSync(join(__dirname, '../public/img/newsletters/masthead.png'));
 const {
-  editorial, escapeHtml, newsletterEditorialHtml, newsletterHeroHtml, newsletterLayout, newsletterSections, newsletterStyles,
+  editorial, escapeHtml, newsletterEditorialHtml, newsletterHeroHtml, newsletterLayout, newsletterSections, newsletterStyles, reportPhotoSlots,
 } = require('./newsletterLayout');
+const { publicPhotoPath, loadReportPhotoVariants } = require('./newsletterReportPhotos');
 
 function loadSettings(env) {
   if (!env.NEWSLETTER_MODE || env.NEWSLETTER_MODE === 'off') return null;
@@ -30,13 +31,26 @@ function loadSettings(env) {
   return { mode, origin: origin.origin, sender, allowed, localTest };
 }
 
-function newsletterEmail(settings, document, recipient, preview = false, browserPreview = false) {
+function newsletterEmail(settings, document, recipient, preview = false, browserPreview = false, inlinePhotos = new Map()) {
   const issueUrl = !preview && document.IsPublished
     ? settings.origin + (document.NewsletterEmailBody ? '/documents/' + document.DocumentID + '/view' : '/newsletters') : '';
   const optOut = settings.origin + '/newsletters/unsubscribe/' + (preview ? 'test/' : '') + recipient.NewsletterUnsubscribeToken;
   const title = String(document.Title).replace(/[\r\n]+/g, ' ').trim();
   const heading = (preview || settings.mode === 'test' ? '[TEST] ' : '') + title;
-  const layout = newsletterLayout(document.NewsletterEmailBody || document.Description || 'Read the latest Solomon Rise & Care newsletter on our website.');
+  const imagePath = (ref, variant) => {
+    const id = variant + '-' + ref.key;
+    if (browserPreview) {
+      // The sandboxed preview frame does not carry the admin session cookie.
+      const image = inlinePhotos.get(id);
+      return image ? 'data:image/jpeg;base64,' + image.toString('base64') : '';
+    }
+    if (preview) return inlinePhotos.has(id) ? 'cid:' + id : '';
+    return document.IsPublished ? publicPhotoPath(document.DocumentID, ref, variant) : '';
+  };
+  const layout = newsletterLayout(
+    document.NewsletterEmailBody || document.Description || 'Read the latest Solomon Rise & Care newsletter on our website.',
+    imagePath,
+  );
   const { sections } = layout;
   const html = layout.styled ? newsletterEditorialHtml(layout, settings.origin) : sections.map((section) => {
     const tag = section.heading ? 'h2' : 'p';
@@ -106,6 +120,10 @@ function newsletterEmail(settings, document, recipient, preview = false, browser
       Attachments: [
         { FileName: 'srca-logo.png', RawContent: layout.styled ? masthead : logo, ContentType: 'image/png',
           ContentDisposition: 'INLINE', ContentTransferEncoding: 'BASE64', ContentId: 'srca-newsletter-logo' },
+        ...Array.from(inlinePhotos, ([id, bytes]) => ({
+          FileName: id + '.jpg', RawContent: bytes, ContentType: 'image/jpeg',
+          ContentDisposition: 'INLINE', ContentTransferEncoding: 'BASE64', ContentId: id,
+        })),
       ],
     } },
   };
@@ -121,7 +139,9 @@ function createNewsletters(db, env = process.env, dependencies = {}) {
     await db('NewsletterTestRecipient').insert(settings.allowed.map((UserEmail) => ({ UserEmail })))
       .onConflict('UserEmail').ignore();
     const recipients = await db('NewsletterTestRecipient').where('Newsletter', true).whereIn('UserEmail', settings.allowed);
-    for (const recipient of recipients) await sendEmail(newsletterEmail(settings, document, recipient, true));
+    if (!recipients.length) return 0;
+    const inlinePhotos = await loadReportPhotoVariants(db, reportPhotoSlots(newsletterLayout(document.NewsletterEmailBody)));
+    for (const recipient of recipients) await sendEmail(newsletterEmail(settings, document, recipient, true, false, inlinePhotos));
     return recipients.length;
   }
 
@@ -228,9 +248,9 @@ function createNewsletters(db, env = process.env, dependencies = {}) {
   return { mode: settings?.mode || 'off', previewAvailable: Boolean(settings?.allowed.length), sendTest, queuePublication, runOnce, start, unsubscribe };
 }
 
-function newsletterBrowserPreview(document) {
+function newsletterBrowserPreview(document, inlinePhotos) {
   return newsletterEmail(
-    { origin: '', sender: '', mode: 'live' }, document, { UserEmail: '', NewsletterUnsubscribeToken: '' }, false, true,
+    { origin: '', sender: '', mode: 'live' }, document, { UserEmail: '', NewsletterUnsubscribeToken: '' }, false, true, inlinePhotos,
   ).Content.Simple.Body.Html.Data;
 }
 

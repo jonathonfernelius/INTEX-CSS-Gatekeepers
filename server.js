@@ -39,7 +39,10 @@ const { createAdminRouter, signInAdminWithMfa, signInAdminWithPassword } = requi
 const { createStaffMfa } = require('./services/staffMfa');
 const { createPasswordSetup } = require('./services/staffPasswords');
 const { createNewsletters } = require('./services/newsletters');
-const { newsletterEditorialHtml, newsletterHeroHtml, newsletterLayout, newsletterStyles } = require('./services/newsletterLayout');
+const {
+  newsletterEditorialHtml, newsletterHeroHtml, newsletterLayout, newsletterStyles, reportPhotoSlots,
+} = require('./services/newsletterLayout');
+const { photoReference, publicPhotoPath, renderReportPhoto } = require('./services/newsletterReportPhotos');
 const { createNewsletterDrafts } = require('./services/newsletterDraft');
 const universityProjects = require('./data/university-projects');
 const { getDocumentUrl, documentType } = require('./services/documentService');
@@ -265,7 +268,8 @@ app.get('/documents/:id/view', async (req, res) => {
       return res.sendStatus(404);
     }
     if (document.Category === 'newsletters' && document.NewsletterEmailBody) {
-      const layout = newsletterLayout(document.NewsletterEmailBody);
+      const layout = newsletterLayout(document.NewsletterEmailBody,
+        (ref, variant) => publicPhotoPath(document.DocumentID, ref, variant));
       return res.render('pages/newsletter-issue', {
         ...content, ...publicPages, title: document.Title, isHome: false, currentPage: 'newsletters',
         documentId: document.DocumentID,
@@ -291,6 +295,26 @@ app.get('/documents/:id/view', async (req, res) => {
   }
 });
 
+app.get('/newsletters/:id/photos/:key/:variant', async (req, res, next) => {
+  res.set('Cache-Control', 'no-store');
+  const id = Number(req.params.id);
+  const ref = photoReference(req.params.key);
+  const { variant } = req.params;
+  if (!Number.isInteger(id) || id <= 0 || id > 2147483647 || !ref || !['hero', 'story'].includes(variant)) {
+    return res.sendStatus(404);
+  }
+  try {
+    const issue = await knex('Document').where({ DocumentID: id, Category: 'newsletters', IsPublished: true })
+      .first('NewsletterEmailBody');
+    if (!issue || !reportPhotoSlots(newsletterLayout(issue.NewsletterEmailBody || ''))
+      .some((slot) => slot.ref.key === ref.key && slot.variant === variant)) return res.sendStatus(404);
+    const image = await renderReportPhoto(knex, ref, variant);
+    return image ? res.type('jpeg').send(image) : res.sendStatus(404);
+  } catch (error) {
+    return next(error);
+  }
+});
+
 app.get('/newsletters/:id/pdf', async (req, res) => {
   res.set('Cache-Control', 'no-store');
   const id = Number(req.params.id);
@@ -301,7 +325,7 @@ app.get('/newsletters/:id/pdf', async (req, res) => {
     if (!issue) return res.sendStatus(404);
     if (issue.NewsletterEmailBody) {
       const filename = issue.Title.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 100);
-      const pdf = await createNewsletterPdf(issue);
+      const pdf = await createNewsletterPdf(issue, knex);
       return res.attachment((filename || 'srca-newsletter-' + id) + '.pdf').send(pdf);
     }
     if (documentType(issue.StorageKey) === 'pdf') {

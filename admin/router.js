@@ -2,8 +2,9 @@ const crypto = require('node:crypto');
 const express = require('express');
 const multer = require('multer');
 const { maxEmailBodyLength, newsletterBrowserPreview } = require('../services/newsletters');
-const { maxReports } = require('../services/newsletterDraft');
-const { photos } = require('../services/newsletterLayout');
+const { photos, newsletterLayout, newsletterSourceIds, reportPhotoReferences, reportPhotoSlots } = require('../services/newsletterLayout');
+const { photoReference, listReportPhotos, areApprovedReportPhotos, renderReportPhoto, loadReportPhotoVariants } = require('../services/newsletterReportPhotos');
+const { registerNewsletterEditor } = require('./newsletterEditor');
 const { hashPassword, managedPassword, requiresPasswordChange, verifyPassword } = require('../services/staffPasswords');
 
 const {
@@ -822,6 +823,23 @@ function createAdminRouter(db, staffMfa, passwordSetup, newsletters, draftNewsle
     cleanup: 'Document removed from the website, but storage cleanup failed. Contact an administrator.'
   };
 
+  function photoReferences(body) {
+    return reportPhotoReferences(newsletterLayout(body || ''));
+  }
+
+  async function newsletterPhotoCatalog(bodies) {
+    const references = new Map(bodies.flatMap(photoReferences).map((ref) => [ref.key, ref]));
+    return { ...photos, ...await listReportPhotos(db, [...references.values()]) };
+  }
+
+  async function validateNewsletterPhotos(connection, body) {
+    if (!await areApprovedReportPhotos(connection, photoReferences(body))) {
+      throw Object.assign(new Error('A selected photo is no longer available from an approved field report. Replace it or remove it.'), {
+        code: 'NEWSLETTER_PHOTO_UNAVAILABLE',
+      });
+    }
+  }
+
   async function renderDocumentLibrary(
     req,
     res,
@@ -903,30 +921,66 @@ function createAdminRouter(db, staffMfa, passwordSetup, newsletters, draftNewsle
     }
   });
 
-  function previewNewsletterPage(document) {
+  async function previewNewsletterPage(document) {
+    const slots = reportPhotoSlots(newsletterLayout(document.NewsletterEmailBody));
+    const inlinePhotos = await loadReportPhotoVariants(db, slots).catch((error) => {
+      console.error('Newsletter preview photo unavailable:', error.name);
+      return new Map();
+    });
     return '<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">'
-      + newsletterBrowserPreview(document);
+      + newsletterBrowserPreview(document, inlinePhotos);
   }
 
-  async function renderNewsletterDraft(req, res, { error = '', status = 200, draft = null } = {}) {
+  // A private email newsletter that step 1 may regenerate (?replace=ID).
+  async function replaceableDraft(value) {
+    const id = Number(value);
+    if (!Number.isInteger(id) || id <= 0 || id > 2147483647) return null;
+    return await db('Document').where({ DocumentID: id, Category: 'newsletters', IsPublished: false })
+      .whereNotNull('NewsletterEmailBody').first('DocumentID', 'Title', 'NewsletterEmailBody') || null;
+  }
+
+  // Step 1 of the newsletter flow: choose reports, then generate. States:
+  // empty (no approved reports), ready, failed (selections kept, Try again).
+  async function renderNewsletterDraft(req, res, { error = '', status = 200, draft = null, failed = false, replacing = null, defaults = null } = {}) {
     const reports = await db('Entry').where('Status', 'Approved')
-      .select('EntryID', 'Date', 'Pillar', 'Province', 'ProjOrBus')
-      .orderBy('Date', 'desc').orderBy('EntryID', 'desc').limit(40);
-    const { reportIds = [], publicContext = '', cover = req.method === 'GET' ? 'islands' : '' } = req.body || {};
+      .select('EntryID', 'Date', 'Pillar', 'Province', 'City', 'ProjOrBus', 'EntryType')
+      .orderBy('Date', 'desc').orderBy('EntryID', 'desc');
+    const { reportIds = [], publicContext = '', cover = req.method === 'GET' ? 'islands' : '' } = defaults || req.body || {};
+    const coverBody = typeof cover === 'string' && photoReference(cover) ? '@design field-notes\n@photo ' + cover : '';
     return res.set('Cache-Control', 'no-store').status(status).render('admin/newsletter-draft', {
-      title: 'Draft a newsletter', csrf: csrfFor(req), reports, photos, draft, error, maxReports,
-      previewHtml: draft ? previewNewsletterPage({ Title: draft.title, NewsletterEmailBody: draft.emailContent }) : '',
+      title: 'New newsletter', csrf: csrfFor(req), reports, photos: await newsletterPhotoCatalog([draft?.emailContent, coverBody]), draft, error,
+      previewHtml: draft ? await previewNewsletterPage({ Title: draft.title, NewsletterEmailBody: draft.emailContent }) : '',
       selected: [reportIds].flat().map(String),
       publicContext: typeof publicContext === 'string' ? publicContext.slice(0, 1500) : '',
-      cover,
+      cover, failed, replacing,
     });
   }
+
+  router.get('/documents/newsletters/report-photos/:key/:variant', documentWriter, async (req, res, next) => {
+    res.set('Cache-Control', 'no-store');
+    try {
+      const image = await renderReportPhoto(db, photoReference(req.params.key), req.params.variant);
+      return image ? res.type('jpeg').send(image) : res.sendStatus(404);
+    } catch (error) {
+      return next(error);
+    }
+  });
 
   const draftingStaff = new Set();
   router.get('/documents/newsletters/draft', documentWriter, async (req, res, next) => {
     if (!draftNewsletter) return res.sendStatus(404);
     try {
-      return await renderNewsletterDraft(req, res);
+      // "Get a different draft" from the editor: start from that draft's reports and cover.
+      const replacing = req.query.replace ? await replaceableDraft(req.query.replace) : null;
+      if (!replacing) return await renderNewsletterDraft(req, res);
+      const body = replacing.NewsletterEmailBody;
+      return await renderNewsletterDraft(req, res, {
+        replacing,
+        defaults: {
+          reportIds: newsletterSourceIds(body).map(String),
+          cover: /^@photo ([a-z0-9-]+)$/m.exec(body.split(/^## /m)[0])?.[1] || '',
+        },
+      });
     } catch (error) {
       return next(error);
     }
@@ -938,13 +992,17 @@ function createAdminRouter(db, staffMfa, passwordSetup, newsletters, draftNewsle
     const ids = [...new Set([reportIds].flat().map(Number))];
     const email = req.admin.email;
     try {
-      if (!ids.length || ids.length > maxReports || ids.some((id) => !Number.isInteger(id) || id <= 0 || id > 2147483647)
+      const reportCover = photoReference(cover);
+      if (!ids.length || ids.some((id) => !Number.isInteger(id) || id <= 0 || id > 2147483647)
         || typeof publicContext !== 'string' || publicContext.length > 1500
-        || (cover !== '' && (typeof cover !== 'string' || !Object.hasOwn(photos, cover))) || confirm !== 'yes') {
+        || (cover !== '' && (typeof cover !== 'string' || (!Object.hasOwn(photos, cover) && !reportCover))) || confirm !== 'yes') {
         return await renderNewsletterDraft(req, res, {
-          error: `Select up to ${maxReports} reports and confirm the selected facts and notes are cleared for publication.`,
+          error: 'Select at least one report and confirm the selected facts and notes are cleared for publication.',
           status: 400,
         });
+      }
+      if (reportCover && !await areApprovedReportPhotos(db, [reportCover])) {
+        return await renderNewsletterDraft(req, res, { error: 'Select a cover photo from an approved field report.', status: 400 });
       }
       if (draftingStaff.has(email)) return res.status(429).send('There is already a draft being generated.');
       draftingStaff.add(email);
@@ -957,6 +1015,7 @@ function createAdminRouter(db, staffMfa, passwordSetup, newsletters, draftNewsle
         const metrics = await db('EntryMetric').whereIn('EntryID', ids)
           .select('EntryID', 'MetricType', 'MetricNum').orderBy('MetricType');
         const sources = reports.map((report) => ({
+          entryId: report.EntryID,
           date: new Date(report.Date).toISOString().slice(0, 10),
           topic: report.Pillar,
           province: report.Province,
@@ -970,10 +1029,15 @@ function createAdminRouter(db, staffMfa, passwordSetup, newsletters, draftNewsle
         } catch (error) {
           console.error('Newsletter drafting failed:', error.name);
           return await renderNewsletterDraft(req, res, {
-            status: 502, error: 'Claude could not generate the draft. Try again in a moment.',
+            status: 502, failed: true, replacing: await replaceableDraft(req.body.replace),
+            error: 'Claude didn’t finish the draft. This is usually temporary. Your reports and settings are still selected.',
           });
         }
-        return await renderNewsletterDraft(req, res, { draft });
+        // Save it straight away as a private draft and open the editor.
+        const draftId = await saveGeneratedDraft({
+          draft, staffEmail: email, replaceId: (await replaceableDraft(req.body.replace))?.DocumentID, reportIds: ids,
+        });
+        return res.redirect(303, `/admin/documents/newsletters/${draftId}?generated=1`);
       } finally {
         draftingStaff.delete(email);
       }
@@ -982,12 +1046,19 @@ function createAdminRouter(db, staffMfa, passwordSetup, newsletters, draftNewsle
     }
   });
 
-  router.post('/documents/newsletters/preview', documentWriter, verifyAdminCsrf, (req, res) => {
-    const draft = documentValues(req.body, 'newsletters');
-    if (!draft?.NewsletterEmailBody) return res.status(400).send('Enter a title and email content to preview.');
-    return res.set('Cache-Control', 'no-store').type('html').send(
-      previewNewsletterPage(draft),
-    );
+  // Steps 2 and 3: the editor, autosave and publishing (admin/newsletterEditor.js).
+  const saveGeneratedDraft = registerNewsletterEditor(router, {
+    db, newsletters, draftAvailable: Boolean(draftNewsletter), documentWriter, verifyAdminCsrf, csrfFor, addAudit, documentId, previewNewsletterPage,
+  });
+
+  router.post('/documents/newsletters/preview', documentWriter, verifyAdminCsrf, async (req, res, next) => {
+    try {
+      const draft = documentValues(req.body, 'newsletters');
+      if (!draft?.NewsletterEmailBody) return res.status(400).send('Enter a title and email content to preview.');
+      return res.set('Cache-Control', 'no-store').type('html').send(await previewNewsletterPage(draft));
+    } catch (error) {
+      return next(error);
+    }
   });
 
   // Upload a new document.
@@ -1028,6 +1099,7 @@ function createAdminRouter(db, staffMfa, passwordSetup, newsletters, draftNewsle
 
         const published = req.body.publish === 'yes';
 
+        await validateNewsletterPhotos(db, values.NewsletterEmailBody);
         key = req.file ? await uploadDocument(category, req.file) : null;
 
         await db.transaction(async (trx) => {
@@ -1084,6 +1156,7 @@ function createAdminRouter(db, staffMfa, passwordSetup, newsletters, draftNewsle
           }
         }
 
+        if (err.code === 'NEWSLETTER_PHOTO_UNAVAILABLE') return renderDocumentLibrary(req, res, err.message, 400).catch(next);
         console.error('Document upload failed:', err);
 
         try {
@@ -1153,6 +1226,7 @@ function createAdminRouter(db, staffMfa, passwordSetup, newsletters, draftNewsle
         }
 
         const changed = await db.transaction(async (trx) => {
+          await validateNewsletterPhotos(trx, values.NewsletterEmailBody);
           const count = await trx('Document')
             .where('DocumentID', id)
             .update(values);
@@ -1174,6 +1248,7 @@ function createAdminRouter(db, staffMfa, passwordSetup, newsletters, draftNewsle
           '/admin/documents?notice=updated'
         );
       } catch (err) {
+        if (err.code === 'NEWSLETTER_PHOTO_UNAVAILABLE') return renderDocumentLibrary(req, res, err.message, 400).catch(next);
         return next(err);
       }
     }
@@ -1190,10 +1265,12 @@ function createAdminRouter(db, staffMfa, passwordSetup, newsletters, draftNewsle
       if (!draft?.NewsletterEmailBody) {
         return await renderDocumentLibrary(req, res, 'Enter a title and email content before sending a test.', 400);
       }
+      await validateNewsletterPhotos(db, draft.NewsletterEmailBody);
       const sent = await newsletters.sendTest(draft);
       if (!sent) return await renderDocumentLibrary(req, res, 'All configured test inboxes have unsubscribed from test sends.', 400);
       return res.redirect(303, '/admin/documents?notice=newsletter-test');
     } catch (error) {
+      if (error.code === 'NEWSLETTER_PHOTO_UNAVAILABLE') return renderDocumentLibrary(req, res, error.message, 400).catch(next);
       console.error('Newsletter test send failed:', error.name);
       try {
         return await renderDocumentLibrary(req, res, 'SES did not complete the test send. Check the test inboxes and try again if needed.', 502);
@@ -1229,6 +1306,7 @@ function createAdminRouter(db, staffMfa, passwordSetup, newsletters, draftNewsle
           if (!row) return false;
 
           if (row.IsPublished !== published) {
+            if (published) await validateNewsletterPhotos(trx, row.NewsletterEmailBody);
             await trx('Document')
               .where('DocumentID', id)
               .update({
@@ -1261,6 +1339,7 @@ function createAdminRouter(db, staffMfa, passwordSetup, newsletters, draftNewsle
         );
 
       } catch (err) {
+        if (err.code === 'NEWSLETTER_PHOTO_UNAVAILABLE') return renderDocumentLibrary(req, res, err.message, 400).catch(next);
         return next(err);
       }
     }

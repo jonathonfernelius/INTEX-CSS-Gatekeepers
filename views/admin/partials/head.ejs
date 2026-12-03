@@ -8,6 +8,12 @@
   <link rel="icon" type="image/png" sizes="192x192" href="/img/favicon-192.png">
   <link rel="apple-touch-icon" href="/img/apple-touch-icon.png">
   <title><%= title %> · SR&amp;C Admin</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Newsreader:opsz,wght@6..72,400;6..72,500&display=swap" rel="stylesheet">
+  <style>
+    @font-face { font-family: 'Montserrat'; src: url('<%= asset('/fonts/montserrat-latin.woff2') %>') format('woff2'); font-style: normal; font-weight: 400 700; font-display: swap; }
+  </style>
   <link rel="stylesheet" href="<%= asset('/css/admin.css') %>">
 </head>
 <body class="admin-body">
@@ -15,16 +21,16 @@
   <div class="admin-shell">
     <aside class="admin-sidebar">
       <a class="admin-brand" href="/admin" aria-label="SR&C admin home">
-        <img src="/img/mark-navy.svg" alt="" width="36" height="36">
+        <img src="/img/mark-white.svg" alt="" width="36" height="36">
         <span><strong>SR&amp;C</strong><small>ADMIN</small></span>
       </a>
       <nav class="admin-nav" aria-label="Admin navigation">
-        <a class="<%= active === 'overview' ? 'is-active' : '' %>" href="/admin" <%= active === 'overview' ? 'aria-current="page"' : '' %>>Overview</a>
-        <a class="<%= active === 'inquiries' ? 'is-active' : '' %>" href="/admin/inquiries" <%= active === 'inquiries' ? 'aria-current="page"' : '' %>>Inquiries</a>
-        <a class="<%= active === 'entries' ? 'is-active' : '' %>" href="/admin/entries" <%= active === 'entries' ? 'aria-current="page"' : '' %>>Field records</a>
-        <% if (canEdit) { %><a class="<%= active === 'content' ? 'is-active' : '' %>" href="/admin/content" <%= active === 'content' ? 'aria-current="page"' : '' %>>Public content</a><% } %>
-        <% if (isAdmin) { %><a class="<%= active === 'staff' ? 'is-active' : '' %>" href="/admin/staff" <%= active === 'staff' ? 'aria-current="page"' : '' %>>Staff accounts</a><% } %>
-        <a class="<%= active === 'documents' ? 'is-active' : '' %>" href="/admin/documents" <%= active === 'documents' ? 'aria-current="page"' : '' %>>Documents</a>
+        <a class="<%= active === 'overview' ? 'is-active' : '' %>" href="/admin" <%= active === 'overview' ? 'aria-current="page"' : '' %>><svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>Overview</a>
+        <a class="<%= active === 'inquiries' ? 'is-active' : '' %>" href="/admin/inquiries" <%= active === 'inquiries' ? 'aria-current="page"' : '' %>><svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3.5 6.5 8.5 6.5 8.5-6.5"/></svg>Inquiries</a>
+        <a class="<%= active === 'entries' ? 'is-active' : '' %>" href="/admin/entries" <%= active === 'entries' ? 'aria-current="page"' : '' %>><svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 4V3h6v1M9 10h6M9 14h6M9 18h3"/></svg>Field records</a>
+        <% if (canEdit) { %><a class="<%= active === 'content' ? 'is-active' : '' %>" href="/admin/content" <%= active === 'content' ? 'aria-current="page"' : '' %>><svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.5 2.6 3.8 5.6 3.8 9s-1.3 6.4-3.8 9c-2.5-2.6-3.8-5.6-3.8-9S9.5 5.6 12 3z"/></svg>Public content</a><% } %>
+        <% if (isAdmin) { %><a class="<%= active === 'staff' ? 'is-active' : '' %>" href="/admin/staff" <%= active === 'staff' ? 'aria-current="page"' : '' %>><svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.6-3.6 3.2-5.5 6.5-5.5s5.9 1.9 6.5 5.5"/><path d="M16 4.6a3.4 3.4 0 0 1 0 6.8M18 14.8c2 .7 3.2 2.4 3.5 5.2"/></svg>Staff accounts</a><% } %>
+        <a class="<%= active === 'documents' ? 'is-active' : '' %>" href="/admin/documents" <%= active === 'documents' ? 'aria-current="page"' : '' %>><svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h8l5 5v13H6z"/><path d="M14 3v5h5M9 13h7M9 17h7"/></svg>Documents</a>
       </nav>
       <div class="admin-sidebar-bottom">
         <div class="admin-identity"><strong><%= adminUser.name || 'Administrator' %></strong><small><%= adminUser.email %></small></div>

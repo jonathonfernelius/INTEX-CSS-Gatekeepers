@@ -1,0 +1,15 @@
+<%
+  // The three steps of making a newsletter. `step` is the current one;
+  // 4 means published (all done).
+  const stepLabels = ['Choose reports', 'Review and edit', 'Publish'];
+%>
+<ol class="nl-steps" aria-label="Newsletter steps">
+  <% stepLabels.forEach((label, i) => {
+       const n = i + 1;
+       const state = n < step ? 'done' : n === step ? 'current' : 'todo'; %>
+    <li class="nl-step is-<%= state %>"<% if (state === 'current') { %> aria-current="step"<% } %>>
+      <span class="nl-step-dot" aria-hidden="true"><% if (state === 'done') { %><svg viewBox="0 0 16 16"><path d="m3.5 8.5 3 3 6-7"/></svg><% } else { %><%= n %><% } %></span>
+      <span class="nl-step-label"><%= label %><% if (state === 'done') { %><span class="visually-hidden"> (done)</span><% } %></span>
+    </li>
+  <% }) %>
+</ol>
