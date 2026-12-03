@@ -23,7 +23,7 @@ const workHeroPhoto = {
 };
 
 const involvedHeroPhoto = {
-  file: 'island-field-officers', width: 1536, height: 2048,
+  file: 'involved-officers-wide', width: 1672, height: 941,
   alt: 'Two SR&C field officers smiling on a veranda in the Solomon Islands.',
 };
 

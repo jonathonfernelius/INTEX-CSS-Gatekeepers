@@ -1,0 +1,27 @@
+<%
+  // "Impact in the field" on Our work: the totals from approved field
+  // reports (services/fieldImpact.js), written as one sentence. Each number
+  // counts up when it scrolls into view (public/js/site.js, [data-impact]).
+  const impact = {};
+  (fieldImpact?.metrics || []).forEach((m) => { impact[m.art] = m; });
+  const ready = ['books', 'uniforms', 'water'].every((key) => impact[key] && impact[key].value !== null);
+  const num = (m) => `<strong class="field-impact-number" data-impact><span aria-hidden="true" data-count="${m.count}" style="--digits: ${m.value.length}">${m.value}</span><span class="visually-hidden">${m.value}</span></strong>`;
+%>
+<section class="field-impact" id="impact" aria-labelledby="field-impact-heading">
+  <div class="wrap">
+    <h2 id="field-impact-heading" class="visually-hidden">Impact in the field</h2>
+
+    <% if (ready) { %>
+      <p class="field-impact-sentence">
+        So far, our field officers have handed out <%- num(impact.books) %> books and
+        <%- num(impact.uniforms) %> school uniforms, and checked
+        <%- num(impact.water) %> community water stations.
+      </p>
+      <p class="field-impact-source">
+        Counted from approved field reports<% if (fieldImpact.staffHours != null) { %>, across <strong><%= fieldImpact.staffHours %> hours</strong> in schools, water and housing<% } %>.
+      </p>
+    <% } else { %>
+      <p class="field-impact-empty"><%= fieldImpact ? 'Field results will appear here as reports are approved.' : 'Field results are currently unavailable.' %></p>
+    <% } %>
+  </div>
+</section>
