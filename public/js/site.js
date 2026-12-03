@@ -99,13 +99,38 @@
   if (panel) {
     var link = panel.querySelector('[data-donate-link]');
     var closeButton = panel.querySelector('.donate-close');
+    var customOption = panel.querySelector('input[name="amount"][value="custom"]');
+    var customField = panel.querySelector('[data-donate-custom-field]');
+    var customInput = panel.querySelector('[data-donate-custom-amount]');
     var hideTimeout;
     var focusables = function () {
-      return panel.querySelectorAll('button:not([disabled]), a[href], input[name="amount"]:checked');
+      return panel.querySelectorAll('button:not([disabled]), a[href], input[name="amount"]:checked, input[data-donate-custom-amount]:not([disabled])');
+    };
+    var updateCustomAmount = function () {
+      var isCustom = customOption && customOption.checked;
+      if (customField) customField.hidden = !isCustom;
+      if (customInput) {
+        customInput.disabled = !isCustom;
+        customInput.required = isCustom;
+      }
     };
     var updateLink = function () {
       var chosen = panel.querySelector('input[name="amount"]:checked');
-      if (link && chosen) link.href = link.dataset.base + '?amount=' + chosen.value;
+      if (!link || !chosen) return;
+
+      var amount = chosen.value;
+      if (chosen.value === 'custom') {
+        var customAmount = customInput.valueAsNumber;
+        if (!customInput.value || !Number.isFinite(customAmount) || !customInput.validity.valid) {
+          link.removeAttribute('href');
+          link.setAttribute('aria-disabled', 'true');
+          return;
+        }
+        amount = customAmount.toFixed(2);
+      }
+
+      link.href = link.dataset.base + '?amount=' + encodeURIComponent(amount);
+      link.removeAttribute('aria-disabled');
     };
 
     var openPanel = function (trigger) {
@@ -147,8 +172,16 @@
       el.addEventListener('click', closePanel);
     });
     panel.querySelectorAll('input[name="amount"]').forEach(function (input) {
-      input.addEventListener('change', updateLink);
+      input.addEventListener('change', function () {
+        updateCustomAmount();
+        updateLink();
+      });
     });
+    if (customInput) customInput.addEventListener('input', updateLink);
+    if (link) link.addEventListener('click', function (event) {
+      if (link.getAttribute('aria-disabled') === 'true') event.preventDefault();
+    });
+    updateCustomAmount();
   }
 
   // ----- "I'm a..." picker: accessible tabs (arrow keys, Home and End) -----

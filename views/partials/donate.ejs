@@ -2,7 +2,7 @@
   "Donate" tab and slide-out panel. The tab stays on screen (right edge on
   desktop, bottom corner on phones). The panel is a dialog: it traps focus
   while open and closes with Esc, the close button, or a click outside.
-  All text, amounts and the link are placeholders set in data/site-content.js.
+  The heading, copy, preset amounts and giving URL are configured in data/site-content.js.
 %>
 <button class="donate-tab" type="button" data-donate-open aria-haspopup="dialog" aria-controls="donate-panel">
   <span>Donate</span>
@@ -21,6 +21,18 @@
         <span>$<%= a %></span>
       </label>
     <% }) %>
+    <label class="donate-amount">
+      <input type="radio" name="amount" value="custom">
+      <span>Custom</span>
+    </label>
+    <div class="donate-custom-field" data-donate-custom-field hidden>
+      <label for="donate-custom-amount">Custom amount</label>
+      <span class="donate-custom-control">
+        <span aria-hidden="true">$</span>
+        <input id="donate-custom-amount" type="number" min="0.01" step="0.01" inputmode="decimal" aria-describedby="donate-custom-hint" data-donate-custom-amount disabled>
+      </span>
+      <p class="donate-custom-hint" id="donate-custom-hint">Enter a positive amount; cents are accepted.</p>
+    </div>
   </fieldset>
   <% if (donate.url) { %>
     <a class="btn btn-sun donate-go" href="<%= donate.url %>" data-donate-link data-base="<%= donate.url %>">Donate now</a>

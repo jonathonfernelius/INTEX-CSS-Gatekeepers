@@ -717,6 +717,13 @@ button.btn.btn-ghost, button.btn.btn-outline { border: 1.5px solid; }
 }
 .donate-amount input:checked + span { background: var(--navy); border-color: var(--navy); color: #fff; }
 .donate-amount input:focus-visible + span { outline: 3px solid var(--sun); outline-offset: 2px; }
+.donate-custom-field { grid-column: 1 / -1; display: grid; gap: 8px; color: var(--text); font-size: 0.9rem; font-weight: 600; }
+.donate-custom-field[hidden] { display: none; }
+.donate-custom-control { display: flex; align-items: center; gap: 8px; min-height: 52px; padding: 8px 14px; border: 1.5px solid var(--line); border-radius: 8px; background: #fff; color: var(--navy); font-size: 1.1rem; }
+.donate-custom-control:focus-within { outline: 3px solid var(--sun); outline-offset: 2px; }
+.donate-custom-control input { width: 100%; min-width: 0; border: 0; outline: 0; background: transparent; color: inherit; font: inherit; }
+.donate-custom-hint { margin: 0; color: #637083; font-size: 0.82rem; font-weight: 400; }
+.donate-go[aria-disabled="true"] { opacity: 0.55; cursor: not-allowed; pointer-events: none; }
 .donate-go { width: 100%; }
 .donate-go:disabled { background: var(--mist); color: var(--text); cursor: default; transform: none; }
 .donate-note { font-size: 0.8rem; margin-top: 12px; }

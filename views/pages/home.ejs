@@ -184,7 +184,7 @@
                 <button class="btn btn-sun" type="button" data-donate-open aria-haspopup="dialog" aria-controls="donate-panel">Donate now</button>
               <% } %>
               <% if (p.link) { %><a class="btn btn-sun" href="<%= p.link.href %>"><%= p.link.label %></a><% } %>
-              <a class="btn btn-ghost" href="mailto:<%= contact.email %>?subject=<%= encodeURIComponent(p.subject) %>">Get in touch</a>
+              <a class="btn btn-ghost" href="/inquiry">Get in touch</a>
             </div>
           </div>
         <% }) %>
