@@ -22,7 +22,12 @@
       <label>Password<input type="password" name="password" autocomplete="current-password" required></label>
       <button class="button button-primary" type="submit">Sign in</button>
     </form>
-    <p class="notice notice-info">Prototype sign-in uses a password only. Add MFA before public launch.</p><p class="login-note">This admin sign-in is separate from SR&amp;C Field.</p>
+    <% if (staffMfaAvailable) { %>
+      <p><a class="button button-primary" href="/staff-auth/start/admin">Sign in with authenticator</a></p>
+      <p class="login-note">Use authenticator sign-in if the SR&amp;C office has enabled MFA for your account.</p>
+    <% } else { %>
+      <p class="notice notice-info">Authenticator sign-in is unavailable.</p>
+    <% } %>
     <a class="back-link" href="/">← Return to public site</a>
   </main>
 </body>

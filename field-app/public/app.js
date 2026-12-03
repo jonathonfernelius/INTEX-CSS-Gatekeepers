@@ -260,9 +260,53 @@
   function renderLoginOffline() {
     $('#login-offline').hidden = navigator.onLine;
     $('#login-btn').disabled = !navigator.onLine;
+    $('#authenticator-sign-in').hidden = !navigator.onLine || !signInOptions.authenticator;
+  }
+  var signInOptions = { authenticator: false, password: true };
+  async function refreshSignInOptions() {
+    if (!navigator.onLine) return;
+    try {
+      var result = await fetch('api/sign-in-options', { cache: 'no-store' });
+      if (!result.ok) return;
+      signInOptions = await result.json();
+      $('#profile-form').hidden = !signInOptions.password;
+      renderLoginOffline();
+    } catch (err) {
+      // Keep the existing sign-in choices when the connection drops.
+    }
+  }
+  function showAuthenticatorError(message) {
+    var box = $('#authenticator-error');
+    box.textContent = message;
+    box.hidden = false;
+  }
+  function saveProfile(body) {
+    store('srca-profile', { name: body.name, email: body.email, role: body.role });
+    store('srca-last-email', body.email);
+  }
+  async function finishAuthenticatorLogin() {
+    var hash = location.hash;
+    if (hash !== '#mfa-complete' && hash !== '#mfa-error') return;
+    if (hash === '#mfa-complete') {
+      try {
+        var result = await fetch('api/session', { cache: 'no-store' });
+        if (result.ok) {
+          saveProfile(await result.json());
+          history.replaceState(null, '', '#home');
+          return;
+        }
+      } catch (err) {
+        // Keep local drafts and show the sign-in screen.
+      }
+    }
+    showAuthenticatorError('Authenticator sign-in could not be completed. Try again or contact the SR&C office.');
+    history.replaceState(null, '', '#profile');
   }
   ['online', 'offline'].forEach(function (type) {
-    window.addEventListener(type, function () { if (!$('#view-profile').hidden) renderLoginOffline(); });
+    window.addEventListener(type, function () {
+      if (!$('#view-profile').hidden) renderLoginOffline();
+      if (type === 'online') refreshSignInOptions();
+    });
   });
 
   // Show/hide for password boxes.
@@ -298,8 +342,7 @@
       });
       var body = await res.json().catch(function () { return {}; });
       if (!res.ok) return fail(body.error || 'Could not log in. Try again.');
-      store('srca-profile', { name: body.name, email: body.email, role: body.role });
-      store('srca-last-email', body.email);
+      saveProfile(body);
       form.password.value = '';
       go('#home');
       sendNow();
@@ -921,6 +964,7 @@
     localStorage.removeItem('srca-profile');
     $('#profile-form').password.value = '';
     $('#profile-form [data-error]').hidden = true;
+    $('#authenticator-error').hidden = true;
     go('#profile');
   }
 
@@ -962,9 +1006,8 @@
   // ---------- Sending ----------
 
   function promptSyncLogin() {
-    var message = $('#profile-form [data-error]');
-    message.textContent = 'Log in again to send your reports.';
-    message.hidden = false;
+    showAuthenticatorError('Sign in again to send your saved reports.');
+    refreshSignInOptions();
     go('#profile');
   }
 
@@ -1319,6 +1362,8 @@
   // ---------- Start up ----------
 
   async function init() {
+    refreshSignInOptions();
+    await finishAuthenticatorLogin();
     options = await (await fetch('options.json')).json();
     options.provinces.forEach(function (p) { $('#province-input').appendChild(el('option', { value: p, text: p })); });
     localStorage.removeItem('srca-draft'); // drafts from the earlier version lived here

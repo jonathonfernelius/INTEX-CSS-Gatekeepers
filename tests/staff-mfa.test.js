@@ -1,0 +1,165 @@
+const assert = require('node:assert/strict');
+const { scryptSync } = require('node:crypto');
+const { once } = require('node:events');
+const { mkdtempSync, rmSync } = require('node:fs');
+const { tmpdir } = require('node:os');
+const { join } = require('node:path');
+const { after, mock, test } = require('node:test');
+const express = require('express');
+const { CognitoIdentityProviderClient } = require('@aws-sdk/client-cognito-identity-provider');
+
+const storage = mkdtempSync(join(tmpdir(), 'srca-mfa-'));
+process.env.FIELD_STORAGE = storage;
+delete process.env.FIELD_AURORA_STAFF_EMAIL;
+after(() => rmSync(storage, { recursive: true, force: true }));
+
+const { createStaffMfa } = require('../services/staffMfa');
+const { createAdminRouter, signInAdminWithMfa } = require('../admin/router');
+const field = require('../field-app/server');
+
+test('Cognito requires an enrolled authenticator and a matching, authorized staff account', async () => {
+  const records = {
+    'admin@example.test': { StaffEmail: 'admin@example.test', StaffFirst: 'Test', StaffLast: 'Admin', Clearance: 'Admin', StaffMFA: true },
+    'employee@example.test': { StaffEmail: 'employee@example.test', StaffFirst: 'Test', StaffLast: 'Employee', Clearance: 'FieldStaff', StaffMFA: true },
+    'unconfirmed@example.test': { StaffEmail: 'unconfirmed@example.test', Clearance: 'Admin', StaffMFA: true },
+  };
+  const salt = Buffer.from('aabbccddeeff', 'hex');
+  const testPassword = 'sandbox-only-test-password';
+  records['admin@example.test'].StaffPasswordHash = salt.toString('hex') + ':' + scryptSync(testPassword, salt, 64).toString('hex');
+  let poolAllowsRegistration = false;
+  let grants = 0;
+  const pool = {
+    AdminCreateUserConfig: { AllowAdminCreateUserOnly: true },
+  };
+  mock.method(CognitoIdentityProviderClient.prototype, 'send', async (command) => {
+    switch (command.constructor.name) {
+      case 'DescribeUserPoolCommand':
+        return { UserPool: poolAllowsRegistration ? { AdminCreateUserConfig: { AllowAdminCreateUserOnly: false } } : pool };
+      case 'GetUserPoolMfaConfigCommand':
+        return { MfaConfiguration: 'ON', SoftwareTokenMfaConfiguration: { Enabled: true } };
+      case 'AdminGetUserCommand': {
+        const email = command.input.Username;
+        return {
+          Username: email, Enabled: true, UserStatus: 'CONFIRMED',
+          UserMFASettingList: email.startsWith('unconfirmed') ? [] : ['SOFTWARE_TOKEN_MFA'],
+          UserAttributes: [{ Name: 'sub', Value: email }, { Name: 'email', Value: email }, { Name: 'email_verified', Value: 'true' }],
+        };
+      }
+      default:
+        throw new Error('Unexpected Cognito command');
+    }
+  });
+  mock.module('openid-client', {
+    exports: {
+      discovery: async () => ({}), ClientSecretBasic: () => {}, enableNonRepudiationChecks: () => {},
+      randomState: () => 'example-state', randomNonce: () => 'example-nonce',
+      randomPKCECodeVerifier: () => 'example-verifier', calculatePKCECodeChallenge: async () => 'example-challenge',
+      buildAuthorizationUrl: (config, params) => {
+        assert.equal(params.prompt, 'login');
+        assert.equal(params.code_challenge_method, 'S256');
+        return new URL('https://staff.example.test/login');
+      },
+      authorizationCodeGrant: async (config, url, checks) => {
+        grants++;
+        assert.equal(checks.expectedState, url.searchParams.get('state'));
+        assert.equal(checks.expectedNonce, 'example-nonce');
+        assert.equal(checks.pkceCodeVerifier, 'example-verifier');
+        const email = url.searchParams.get('code') + '@example.test';
+        return { claims: () => ({
+          email, email_verified: true, sub: email, 'cognito:username': email, auth_time: Math.floor(Date.now() / 1000),
+        }) };
+      },
+    },
+  });
+
+  function db(table) {
+    assert.equal(table, 'Staff');
+    let filter, allowedRoles;
+    const query = {
+      where(criteria) { filter = criteria; return query; },
+      whereIn(column, values) { allowedRoles = values; return query; },
+      select() { return query; },
+      async first() {
+        const staff = records[filter.StaffEmail];
+        if (!staff || (allowedRoles && !allowedRoles.includes(staff.Clearance))
+          || (filter.StaffMFA && !staff.StaffMFA)) return undefined;
+        return staff;
+      },
+    };
+    return query;
+  }
+
+  const app = express();
+  app.set('view engine', 'ejs');
+  app.set('views', join(__dirname, '../views'));
+  app.locals.asset = (file) => file;
+  app.use(express.urlencoded({ extended: false }));
+  const server = app.listen(0, '127.0.0.1');
+  await once(server, 'listening');
+  const origin = 'http://127.0.0.1:' + server.address().port;
+  const mfa = createStaffMfa({
+    STAFF_MFA_POOL_ID: 'us-east-2_sandbox', STAFF_MFA_CLIENT_ID: 'sandbox',
+    STAFF_MFA_CLIENT_SECRET: 'sandbox-test-secret', STAFF_MFA_ORIGIN: origin,
+  });
+  app.use('/staff-auth', mfa.router({
+    admin: (req, res, email) => signInAdminWithMfa(db, req, res, email),
+    field: (req, res, email) => field.signInFieldWithMfa(db, req, res, email),
+  }));
+  app.use('/admin', createAdminRouter(db, mfa));
+  app.get('/admin/test-protected', (req, res) => res.sendStatus(204));
+  app.use('/field', (req, res) => field.handler(req, res, db, true));
+
+  const request = (url, cookie) => fetch(origin + url, { redirect: 'manual', headers: cookie ? { Cookie: cookie } : {} });
+  const sessionCookie = (result, name) => result.headers.getSetCookie().find((cookie) => cookie.startsWith(name + '='))?.split(';')[0];
+  const start = async (portal) => {
+    const result = await request('/staff-auth/start/' + portal);
+    assert.equal(result.headers.get('location'), 'https://staff.example.test/login');
+    return sessionCookie(result, 'staff_mfa_flow');
+  };
+  const callback = (employee, cookie) => request('/staff-auth/callback?state=example-state&code=' + employee, cookie);
+  const passwordLogin = () => fetch(origin + '/admin/login', {
+    method: 'POST', body: new URLSearchParams({ email: 'admin@example.test', password: testPassword }),
+    redirect: 'manual',
+  });
+
+  try {
+    const blockedPassword = await passwordLogin();
+    assert.equal(blockedPassword.status, 403);
+    assert.equal(sessionCookie(blockedPassword, 'admin_session'), undefined);
+    const adminFlow = await start('admin');
+    assert.equal((await callback('admin', adminFlow + 'broken')).headers.get('location'), '/admin/login?mfa=failed');
+    assert.equal(grants, 0);
+    assert.equal((await callback('unconfirmed', adminFlow)).headers.get('location'), '/admin/login?mfa=failed');
+    assert.equal((await callback('employee', adminFlow)).headers.get('location'), '/admin/login?mfa=failed');
+    const admin = await callback('admin', adminFlow);
+    assert.equal(admin.headers.get('location'), '/admin');
+    const adminSession = sessionCookie(admin, 'admin_session');
+    assert.ok(adminSession);
+    assert.ok(admin.headers.getSetCookie().some((cookie) => cookie.startsWith('staff_mfa_flow=;')));
+    assert.equal((await request('/admin/test-protected', adminSession)).status, 204);
+    records['admin@example.test'].StaffMFA = false;
+    assert.equal((await request('/admin/test-protected', adminSession)).headers.get('location'), '/admin/login');
+    const legacySession = sessionCookie(await passwordLogin(), 'admin_session');
+    assert.ok(legacySession);
+    assert.equal((await request('/admin/test-protected', legacySession)).status, 204);
+    records['admin@example.test'].StaffMFA = true;
+    assert.equal((await request('/admin/test-protected', legacySession)).headers.get('location'), '/admin/login');
+
+    const employee = await callback('employee', await start('field'));
+    assert.equal(employee.headers.get('location'), '/field/#mfa-complete');
+    const fieldSession = sessionCookie(employee, 'field_session');
+    assert.ok(fieldSession);
+    assert.deepEqual(await (await request('/field/api/session', fieldSession)).json(),
+      { name: 'Test Employee', email: 'employee@example.test', role: 'FieldStaff' });
+    assert.equal((await request('/field/api/session')).status, 401);
+    records['employee@example.test'].Clearance = 'None';
+    assert.equal((await request('/field/api/session', fieldSession)).status, 401);
+
+    poolAllowsRegistration = true;
+    assert.equal((await request('/staff-auth/start/admin')).headers.get('location'), '/admin/login?mfa=failed');
+    assert.equal(createStaffMfa({}), null);
+  } finally {
+    await new Promise((resolve) => server.close(resolve));
+    mock.restoreAll();
+  }
+});

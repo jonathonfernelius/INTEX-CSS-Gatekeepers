@@ -208,8 +208,52 @@ would remain available for rollback and audit. Photo files would stay private
 in S3, and the publishing flow would check the consent record before making a
 photo public. Do not let the admin edit EJS or JavaScript source files.
 
-This is a demo implementation, not ready for public staff use: the admin
-session is held in process memory and expires on restart, multi-factor
-authentication is not implemented, and the current field-app upload flow does
-not yet enforce photo consent. Add durable sessions, MFA, and consent checks
-before using it with real staff or beneficiary data.
+Admin and field sessions are held in process memory and expire on restart.
+The field-app upload flow also needs photo consent enforcement before staff
+collect real beneficiary data.
+
+### Staff authenticator sign-in
+
+The optional Cognito integration uses the existing `StaffEmail`, `Clearance`,
+and `StaffMFA` columns. The staff checkbox requires Cognito sign-in for that
+row. Cognito manages its own credentials and authenticator enrollment. The
+app rechecks the Aurora staff row when it grants a session and when staff use
+it. Existing schema, migrations, staff keys, and field report storage need no
+changes. With all Cognito settings absent, the existing demo sign-ins remain
+available for accounts that have MFA off.
+
+1. Create a dedicated Cognito user pool in the sandbox. Disable self-sign-up
+   and use ordinary usernames with no email/phone sign-in aliases. Allow
+   passwords as the first factor and require authenticator-app MFA (TOTP)
+   exclusively. Use Cognito managed login for the staff app.
+2. Create a confidential Cognito web app client with a client secret and
+   Cognito as its only identity provider. Allow the authorization code flow
+   and the `openid` and `email` scopes. Add
+   `<site-origin>/staff-auth/callback` as the exact allowed callback.
+3. Set `STAFF_MFA_POOL_ID`, `STAFF_MFA_CLIENT_ID`, and
+   `STAFF_MFA_ORIGIN` (the HTTPS site origin without a trailing slash).
+   Set `STAFF_MFA_CLIENT_SECRET` through the environment's secret store.
+   Allow the application identity `cognito-idp:DescribeUserPool`,
+   `cognito-idp:GetUserPoolMfaConfig`, and `cognito-idp:AdminGetUser`
+   on that pool. Through CloudFront, forward query strings and cookies and
+   disable caching for `/staff-auth/*`, `/admin/*`, and `/field/api/*`.
+4. Invite each test employee in Cognito with their exact lowercase Aurora
+   staff email as both the immutable username and the email attribute.
+   Mark the address verified only after checking it belongs to that employee.
+   Enable the MFA checkbox once the account exists. The employee sets their
+   Cognito password and enrolls their authenticator over a connection.
+   Disable or remove the old Cognito identity before reassigning any staff
+   email address. Complete account recovery in Cognito through the office.
+5. Pilot with one test admin and one FieldStaff account. Keep a separately
+   provisioned admin available during rollout. Verify the old password form
+   cannot open an MFA-required account, and confirm that a field draft stays
+   on the device during a dropped connection or session expiry. Reconnect,
+   sign in, and verify the report syncs.
+
+Admin, Editor, and Viewer retain their current admin portal clearances.
+FieldStaff and Admin can use the Cognito field sign-in with Aurora configured.
+The existing field pilot can still use its password while its staff MFA
+flag is off. Demo report APIs require an authorized staff session when the
+integration is enabled. Offline draft storage stays on the device.
+Run `npm run test:staff-mfa` to verify the flow locally with a simulated
+Cognito provider and staff records.

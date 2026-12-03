@@ -6,9 +6,11 @@
     "node": "24.x"
   },
   "scripts": {
-    "start": "node server.js"
+    "start": "node server.js",
+    "test:staff-mfa": "node --experimental-test-module-mocks --test tests/staff-mfa.test.js"
   },
   "dependencies": {
+    "@aws-sdk/client-cognito-identity-provider": "3.1184.0",
     "@aws-sdk/client-s3": "^3.1184.0",
     "@aws-sdk/s3-request-presigner": "^3.1184.0",
     "cfb": "^1.2.2",
@@ -19,6 +21,7 @@
     "knex": "^3.3.0",
     "maplibre-gl": "^6.20.0",
     "multer": "^2.5.0",
+    "openid-client": "6.9.1",
     "pg": "^8.23.1",
     "yauzl": "^3.4.0"
   },

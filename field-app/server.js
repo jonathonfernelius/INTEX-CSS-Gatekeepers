@@ -25,6 +25,7 @@ const photoStorage = require('./photos');
 const pilotEmail = process.env.FIELD_AURORA_STAFF_EMAIL?.trim().toLowerCase();
 const sessions = new Map();
 const sessionLifetime = 8 * 60 * 60 * 1000;
+const mfaFieldRoles = ['Admin', 'FieldStaff'];
 
 function sessionToken(req) {
   return (req.headers.cookie || '').match(/(?:^|; *)field_session=([a-f0-9]{64})(?:;|$)/)?.[1];
@@ -33,6 +34,50 @@ function sessionToken(req) {
 function sessionCookie(token, age) {
   const secure = process.env.NODE_ENV === 'production' ? '; Secure' : '';
   return `field_session=${token}; Path=/field/; HttpOnly; SameSite=Strict; Max-Age=${age}${secure}`;
+}
+
+function issueSession(req, person, mfa) {
+  const now = Date.now();
+  for (const [token, session] of sessions) {
+    if (session.expires <= now) sessions.delete(token);
+  }
+  sessions.delete(sessionToken(req));
+  const token = randomBytes(32).toString('hex');
+  const staff = { name: person.name, email: person.email, role: person.role };
+  sessions.set(token, { staff, mfa, expires: now + sessionLifetime });
+  return sessionCookie(token, sessionLifetime / 1000);
+}
+
+async function signInFieldWithMfa(db, req, res, email) {
+  if (!db) return false;
+  const staff = await db('Staff').where({ StaffEmail: email, StaffMFA: true })
+    .whereIn('Clearance', mfaFieldRoles).first('StaffFirst', 'StaffLast', 'Clearance');
+  if (!staff) return false;
+  const person = { email, name: [staff.StaffFirst, staff.StaffLast].filter(Boolean).join(' '), role: staff.Clearance };
+  res.append('Set-Cookie', issueSession(req, person, true));
+  return true;
+}
+
+async function authorizedFieldSession(req, res, db, staffMfaEnabled) {
+  const token = sessionToken(req);
+  const session = sessions.get(token);
+  if (!session || session.expires <= Date.now()) {
+    if (token) sessions.delete(token);
+    send(res, 401, { error: 'Log in again to sync field reports' });
+    return null;
+  }
+  if (!db) {
+    send(res, 503, { error: 'Aurora is not configured' });
+    return null;
+  }
+  const access = await db('Staff').where({ StaffEmail: session.staff.email }).first('Clearance', 'StaffMFA');
+  if (!access || access.Clearance === 'None' || Boolean(access.StaffMFA) !== session.mfa
+    || (session.mfa && (!staffMfaEnabled || !mfaFieldRoles.includes(access.Clearance)))) {
+    sessions.delete(token);
+    send(res, 401, { error: 'Your field sign-in has changed. Sign in again or contact the SR&C office.' }, { 'Set-Cookie': sessionCookie('', 0) });
+    return null;
+  }
+  return session.staff;
 }
 
 // Demo accounts are created on first start with this password. Change it
@@ -313,9 +358,10 @@ function verify(res, email, password) {
   return person;
 }
 
-async function login(req, res, db) {
+async function login(req, res, db, staffMfaEnabled) {
   const body = await readJson(req, res);
   if (!body) return;
+  if (staffMfaEnabled && !pilotEmail) return send(res, 403, { error: 'Use Sign in with authenticator.' });
   const person = verify(res, body.email, body.password);
   if (!person) return;
   const headers = {};
@@ -324,18 +370,12 @@ async function login(req, res, db) {
       return send(res, 403, { error: 'Use the configured field test account with its private password' });
     }
     if (!db) return send(res, 503, { error: 'Staff access cannot be checked right now' });
-    const access = await db('Staff').where({ StaffEmail: person.email }).select('Clearance').first();
+    const access = await db('Staff').where({ StaffEmail: person.email }).first('Clearance', 'StaffMFA');
     if (!access || access.Clearance === 'None') {
       return send(res, 403, { error: 'This staff account does not have access to the field app' });
     }
-    const now = Date.now();
-    for (const [token, session] of sessions) {
-      if (session.expires <= now) sessions.delete(token);
-    }
-    sessions.delete(sessionToken(req));
-    const token = randomBytes(32).toString('hex');
-    sessions.set(token, { staff: person, expires: now + sessionLifetime });
-    headers['Set-Cookie'] = sessionCookie(token, sessionLifetime / 1000);
+    if (access.StaffMFA) return send(res, 403, { error: 'Use Sign in with authenticator for this account.' });
+    headers['Set-Cookie'] = issueSession(req, person, false);
   }
   send(res, 200, { name: person.name, email: person.email, role: person.role }, headers);
 }
@@ -404,7 +444,7 @@ async function serveStatic(req, res, pathname) {
 
 // Handles one request. Paths are relative to wherever the app is mounted:
 // "/" on its own, or "/field/" inside the main site (see module.exports).
-async function handler(req, res, db) {
+async function handler(req, res, db, staffMfaEnabled = false) {
   // Inside the main site, "/field" must become "/field/" so the app's
   // relative links (app.css, api/…) resolve under /field/.
   if (req.originalUrl && req.url.split('?')[0] === '/' && !req.originalUrl.split('?')[0].endsWith('/')) {
@@ -419,32 +459,31 @@ async function handler(req, res, db) {
     const { pathname } = new URL(req.url, 'http://localhost');
     const photo = pathname.match(/^\/api\/entries\/([^/]+)\/photos\/([^/]+)(?:\/(upload|complete))?$/);
     const one = pathname.match(/^\/api\/entries\/([^/]+)$/);
+    const sessionRequired = Boolean(pilotEmail) || staffMfaEnabled;
 
     if (pathname === '/health') return send(res, 200, { status: 'ok' });
-    if (pathname === '/api/login' && req.method === 'POST') return await login(req, res, db);
+    if (pathname === '/api/sign-in-options' && req.method === 'GET') {
+      return send(res, 200, { authenticator: staffMfaEnabled, password: !staffMfaEnabled || Boolean(pilotEmail) }, { 'Cache-Control': 'no-store' });
+    }
+    if (pathname === '/api/session' && req.method === 'GET') {
+      const person = await authorizedFieldSession(req, res, db, staffMfaEnabled);
+      if (person) return send(res, 200, person, { 'Cache-Control': 'no-store' });
+      return;
+    }
+    if (pathname === '/api/login' && req.method === 'POST') return await login(req, res, db, staffMfaEnabled);
     if (pathname === '/api/logout' && req.method === 'POST') {
       sessions.delete(sessionToken(req));
       return send(res, 200, { ok: true }, { 'Set-Cookie': sessionCookie('', 0) });
     }
     if (pathname === '/api/password' && req.method === 'POST') {
-      if (pilotEmail) return send(res, 403, { error: 'Ask the app administrator to reset the test password' });
+      if (sessionRequired) return send(res, 403, { error: 'Ask the SR&C office to reset your password' });
       return await changePassword(req, res);
     }
 
     let staff;
-    if (pilotEmail && (pathname === '/api/entries' || one || photo)) {
-      const token = sessionToken(req);
-      const session = sessions.get(token);
-      if (!session || session.expires <= Date.now()) {
-        return send(res, 401, { error: 'Log in again to sync field reports' });
-      }
-      if (!db) return send(res, 503, { error: 'Aurora is not configured' });
-      const access = await db('Staff').where({ StaffEmail: session.staff.email }).select('Clearance').first();
-      if (!access || access.Clearance === 'None') {
-        sessions.delete(token);
-        return send(res, 403, { error: 'This staff account no longer has access to the field app' }, { 'Set-Cookie': sessionCookie('', 0) });
-      }
-      staff = session.staff;
+    if (sessionRequired && (pathname === '/api/entries' || one || photo)) {
+      staff = await authorizedFieldSession(req, res, db, staffMfaEnabled);
+      if (!staff) return;
 
       if (one && req.method === 'GET') {
         if (!UUID.test(one[1])) return send(res, 400, { error: 'Bad id' });
@@ -458,8 +497,8 @@ async function handler(req, res, db) {
       }
     }
     if (pathname === '/api/entries' && req.method === 'POST') return await createEntry(req, res, staff ? db : null, staff);
-    if (pathname === '/api/entries' && req.method === 'GET' && !req.originalUrl && !pilotEmail) return await listEntries(res);
-    if (photo?.[3] === 'upload' && req.method === 'POST' && !pilotEmail) {
+    if (pathname === '/api/entries' && req.method === 'GET' && !req.originalUrl && !sessionRequired) return await listEntries(res);
+    if (photo?.[3] === 'upload' && req.method === 'POST' && !sessionRequired) {
       return send(res, 200, { direct: false });
     }
     if (photo?.[3]) return send(res, 404, { error: 'Not found' });
@@ -479,7 +518,7 @@ async function handler(req, res, db) {
 // logged here and the field app's own requests then fail on their own.
 try {
   fs.mkdirSync(path.join(STORAGE, 'entries'), { recursive: true });
-  if (pilotEmail) fs.mkdirSync(path.join(STORAGE, 'aurora-entries'), { recursive: true, mode: 0o700 });
+  if (pilotEmail || process.env.STAFF_MFA_POOL_ID) fs.mkdirSync(path.join(STORAGE, 'aurora-entries'), { recursive: true, mode: 0o700 });
   fs.mkdirSync(path.join(STORAGE, 'photos'), { recursive: true });
   if (auth.seedDemoStaff(STORAGE, DEMO_PASSWORD)) {
     console.log(`SR&C Field: created demo accounts: ` + auth.loadStaff(STORAGE).map((s) => s.email).join(', '));
@@ -489,7 +528,7 @@ try {
 }
 
 // Inside the main site: app.use('/field', require('./field-app/server').handler)
-module.exports = { handler };
+module.exports = { handler, signInFieldWithMfa };
 
 // On its own, for local testing: node field-app/server.js
 if (require.main === module) {
