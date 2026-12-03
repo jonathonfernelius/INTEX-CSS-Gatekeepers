@@ -71,22 +71,14 @@
     });
   }
 
-  // Instagram has no web share link. On phones, open the phone's share
-  // menu (Instagram is in it: Stories or a direct message). On computers,
-  // copy the link and open Instagram in a new tab so it can be pasted.
+  // Instagram has no web share link, so the button is a plain link to
+  // instagram.com (on a phone that opens the Instagram app) and copies the
+  // website link on the way, ready to paste into a story or message.
   if (instagramButton) {
     instagramButton.addEventListener('click', function () {
-      var touch = window.matchMedia && window.matchMedia('(pointer: coarse)').matches;
-      if (touch && navigator.share) {
-        navigator.share({ title: 'Solomon Rise & Care', text: shareText, url: websiteUrl }).catch(function () {});
-        return;
-      }
-      // Start the copy before opening the tab: the new tab takes focus,
-      // and the clipboard only accepts writes from a focused page.
       copyLink().then(function (ok) {
         showResult(ok ? 'Link copied. Paste it in Instagram.' : fallback);
       });
-      window.open('https://www.instagram.com/', '_blank', 'noopener');
     });
   }
 })();
@@ -175,4 +167,29 @@
   slider.hidden = false;
   divider.hidden = false;
   hint.hidden = false;
+})();
+
+// Ghari words on touch screens: a second tap on the word, or a tap anywhere
+// else, closes its meaning again.
+(function () {
+  'use strict';
+
+  var words = document.querySelectorAll('.pillar-ghari');
+  if (!words.length || !window.matchMedia('(hover: none)').matches) return;
+
+  var wasOpen = null;
+  words.forEach(function (word) {
+    word.addEventListener('pointerdown', function () {
+      wasOpen = document.activeElement === word ? word : null;
+    });
+    word.addEventListener('click', function () {
+      if (wasOpen === word) word.blur();
+      wasOpen = null;
+    });
+  });
+
+  document.addEventListener('click', function (event) {
+    var open = document.activeElement;
+    if (open && open.classList && open.classList.contains('pillar-ghari') && !open.contains(event.target)) open.blur();
+  });
 })();

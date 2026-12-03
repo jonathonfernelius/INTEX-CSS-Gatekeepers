@@ -114,6 +114,9 @@
     return options.activities.find(function (a) { return a.pillar === e.pillar && a.entryType === e.entryType; }) ||
       options.activities.find(function (a) { return a.pillar === e.pillar; }) || options.activities[0];
   }
+  // Metric names are what the office system stores, so they never change.
+  // Staff see a plainer name for each (options.json "say").
+  function say(metric) { return (options.say && options.say[metric]) || metric; }
   function metricsFor(activity) {
     return options.pillars.find(function (p) { return p.name === activity.pillar; }).metrics;
   }
@@ -133,7 +136,7 @@
   function saveDraft() {
     if (!draft) return;
     draft.updatedAt = new Date().toISOString();
-    Outbox.saveDraft(draft).catch(function () { toast('Could not save on this phone. Is the storage full?'); });
+    Outbox.saveDraft(draft).catch(function () { toast('Could not save. The phone may be full.'); });
   }
 
   function closeDraft() {
@@ -190,7 +193,7 @@
         saved++;
         if (onAdded) onAdded(photo, files[i]);
       } catch (e) {
-        toast('That photo could not be saved. Try another.');
+        toast('Could not save that photo. Try again.');
       }
     }
     if (saved) keepStorage();
@@ -280,7 +283,7 @@
     var email = form.email.value.trim();
     var fail = function (message) { box.textContent = message; box.hidden = false; };
     box.hidden = true;
-    if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return fail('Type your email address.');
+    if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return fail('Type your email.');
     if (!form.password.value) return fail('Type your password.');
     if (!navigator.onLine) return fail('You\'re offline. Connect to Wi-Fi or signal to log in.');
 
@@ -294,14 +297,14 @@
         body: JSON.stringify({ email: email, password: form.password.value }),
       });
       var body = await res.json().catch(function () { return {}; });
-      if (!res.ok) return fail(body.error || 'Couldn\'t log in. Try again.');
+      if (!res.ok) return fail(body.error || 'Could not log in. Try again.');
       store('srca-profile', { name: body.name, email: body.email, role: body.role });
       store('srca-last-email', body.email);
       form.password.value = '';
       go('#home');
       sendNow();
     } catch (err) {
-      fail('Couldn\'t reach the office. Check your signal and try again.');
+      fail('No connection. Check your signal and try again.');
     } finally {
       button.disabled = !navigator.onLine;
       button.textContent = 'Log in';
@@ -310,6 +313,7 @@
 
   // ---------- Home ----------
 
+  // The chip at the top right: whether the phone has signal.
   function renderNet() {
     var net = $('#net');
     net.innerHTML = navigator.onLine ? icon('check', 14, 3) + ' Online' : icon('x', 14, 3) + ' No signal';
@@ -320,7 +324,7 @@
     var activity = activityForEntry(e);
     var bits = [e.city, friendlyDate(e.date)];
     if (e.photosTotal) bits.push(plural(e.photosTotal, 'photo'));
-    var statusText = { waiting: 'Waiting', sending: 'Sending…', sent: 'Sent', failed: 'Problem' }[e.status];
+    var statusText = { waiting: 'Waiting', sending: 'Sending…', sent: 'Sent', failed: 'Not sent' }[e.status];
     if (e.status === 'sending' && e.photosTotal) statusText = 'Sending ' + e.photosSent + '/' + e.photosTotal;
     var statusIcon = { sent: icon('check', 16, 3), waiting: icon('clock', 15, 2.4), sending: icon('clock', 15, 2.4), failed: icon('alert', 15, 2.4) }[e.status];
     var status = el('span', { class: 'status ' + e.status, html: statusIcon }, [document.createTextNode(statusText)]);
@@ -347,8 +351,8 @@
       edit.addEventListener('click', function () { editEntry(e); });
       var del = iconButton('trash', 'Delete this report', true);
       del.addEventListener('click', async function () {
-        if (!confirm('Delete this report' + (e.photosTotal ? ' and its ' + plural(e.photosTotal, 'photo') : '') + '? It hasn\'t been sent, so the office will never see it.')) return;
-        if (!(await Outbox.removeEntry(e.id))) toast('It started sending, so it can\'t be deleted now.');
+        if (!confirm('Delete this report' + (e.photosTotal ? ' and its ' + plural(e.photosTotal, 'photo') : '') + '? It was not sent, so the office will not see it.')) return;
+        if (!(await Outbox.removeEntry(e.id))) toast('It is sending now, so you cannot delete it.');
         else toast('Report deleted.');
       });
       item.appendChild(el('div', { class: 'tools' }, [edit, del]));
@@ -357,7 +361,7 @@
     if (e.status === 'failed') {
       var retry = el('button', { type: 'button', class: 'link', text: 'Try again' });
       retry.addEventListener('click', async function () { showSyncResult(await Outbox.retry(e.id)); });
-      item.appendChild(el('div', { class: 'problem' }, [el('span', { text: e.error || 'The office did not accept this report.' }), retry]));
+      item.appendChild(el('div', { class: 'problem' }, [el('span', { text: e.error || 'The office could not take this report.' }), retry]));
     }
     return item;
   }
@@ -382,14 +386,14 @@
         startedAt: entry.createdAt, updatedAt: new Date().toISOString(),
       };
     });
-    if (!d) return toast('It started sending, so it can\'t be changed now.');
+    if (!d) return toast('It is sending now, so you cannot change it.');
     go(stepHash(d.id, STEPS));
   }
 
   function draftItem(d, draftPhotos) {
     var activity = d.activityId && activityById(d.activityId);
     var n = draftPhotos.length;
-    var title = activity ? activity.label : n ? plural(n, 'photo') + ', no details yet' : 'New report';
+    var title = activity ? activity.label : n ? plural(n, 'photo') + ', not finished' : 'New report';
     var sub = (activity && n ? plural(n, 'photo') + ' · ' : '') + 'Started ' + friendlyTime(d.startedAt);
 
     var picture;
@@ -420,9 +424,9 @@
       renderHome();
     });
 
-    var discard = iconButton('trash', 'Throw away this unfinished report', true);
+    var discard = iconButton('trash', 'Delete this unfinished report', true);
     discard.addEventListener('click', async function () {
-      if (!confirm('Throw away this unfinished report' + (n ? ' and its ' + plural(n, 'photo') : '') + '?')) return;
+      if (!confirm('Delete this unfinished report' + (n ? ' and its ' + plural(n, 'photo') : '') + '?')) return;
       await Outbox.removeDraft(d.id);
     });
 
@@ -437,12 +441,62 @@
 
   var homeRender = 0;
   var lastDrafts = [];       // drafts and photo counts from the latest home redraw
+  var selectedDay = null;    // the day shown on the timeline (YYYY-MM-DD)
+
+  function weekdayName(iso) {
+    return new Date(iso + 'T12:00:00').toLocaleDateString(undefined, { weekday: 'long' });
+  }
+
+  // This week, Monday to Sunday. Days with reports get a dot; days still to
+  // come can't be picked.
+  function renderWeek(entries, drafts) {
+    var busy = {};
+    entries.forEach(function (e) { busy[e.date] = true; });
+    drafts.forEach(function (d) { if (d.date) busy[d.date] = true; });
+    var now = new Date();
+    var monday = new Date(now);
+    monday.setDate(now.getDate() - ((now.getDay() + 6) % 7));
+    var box = $('#week');
+    box.textContent = '';
+    for (var i = 0; i < 7; i++) {
+      var d = new Date(monday);
+      d.setDate(monday.getDate() + i);
+      var iso = isoDate(d);
+      var btn = el('button', {
+        type: 'button',
+        class: 'day' + (iso === today() ? ' is-today' : ''),
+        'aria-pressed': String(iso === selectedDay),
+        'aria-label': d.toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long' }) + (busy[iso] ? ', has reports' : ''),
+      }, [
+        el('span', { text: d.toLocaleDateString(undefined, { weekday: 'narrow' }) }),
+        el('b', { text: String(d.getDate()) }),
+        el('i', { class: busy[iso] ? 'has' : '' }),
+      ]);
+      btn.disabled = iso > today();
+      btn.addEventListener('click', (function (day) {
+        return function () { selectedDay = day; renderHome(); };
+      })(iso));
+      box.appendChild(btn);
+    }
+  }
+
+  // One report on the timeline: its time, then the usual report card.
+  function timelineItem(e) {
+    var card = reportItem(e);
+    var inner = card.firstChild && card.firstChild.tagName === 'A' ? card.firstChild : el('div', { class: card.className });
+    if (inner.tagName === 'DIV') while (card.firstChild) inner.appendChild(card.firstChild);
+    var status = e.status === 'sending' ? 'waiting' : e.status;
+    var time = new Date(e.createdAt).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' });
+    return el('li', { class: 'ev ev-' + status }, [el('time', { datetime: e.createdAt, text: time }), inner]);
+  }
+
   async function renderHome() {
     var mine = ++homeRender; // ignore a slower, older redraw
     var p = profile();
-    $('#hello').textContent = p ? 'Hi, ' + p.name.split(' ')[0] : '';
+    if (!selectedDay || selectedDay > today()) selectedDay = today();
+    $('#hello').textContent = p ? 'Hi ' + p.name.split(' ')[0] : '';
     $('#account').textContent = p ? p.name.split(/\s+/).map(function (w) { return w[0]; }).slice(0, 2).join('').toUpperCase() : '';
-    renderNet();
+    $('#day-name').textContent = weekdayName(selectedDay);
     renderInstallCard();
 
     var entries = await Outbox.list();
@@ -456,50 +510,57 @@
 
     var groups = { failed: [], waiting: [], sent: [] };
     entries.forEach(function (e) { groups[e.status === 'sending' ? 'waiting' : e.status].push(e); });
+    renderNet();
+    renderWeek(entries, drafts);
 
-    // Banner: the one thing to know at a glance about sending.
+    // Banner: only when something needs fixing. The chip says the rest.
     var banner = $('#banner');
-    var pending = groups.waiting.length;
-    banner.hidden = !entries.length;
+    banner.hidden = !groups.failed.length;
     if (groups.failed.length) {
       banner.className = 'banner bad';
       $('#banner-icon').innerHTML = icon('alert', 22, 2.4);
-      $('#banner-title').textContent = plural(groups.failed.length, 'report') + ' need' + (groups.failed.length === 1 ? 's' : '') + ' fixing';
-      $('#banner-text').textContent = 'Tap "Try again" below. If it keeps failing, tell your coordinator.';
-    } else if (pending) {
-      // The "Waiting to send" list says it already; no banner needed.
-      banner.hidden = true;
-    } else {
-      banner.className = 'banner ok';
-      $('#banner-icon').innerHTML = icon('check', 22, 3);
-      $('#banner-title').textContent = 'All reports sent';
-      $('#banner-text').textContent = 'Nice work. The office has everything.';
+      $('#banner-title').textContent = plural(groups.failed.length, 'report') + ' not sent';
+      $('#banner-text').textContent = 'Tap "Try again". If it still does not send, tell your coordinator.';
     }
 
-    // Unfinished reports
+    // Unfinished reports, whatever day they're from.
     var list = $('#drafts');
     list.textContent = '';
     drafts.forEach(function (d, i) { list.appendChild(draftItem(d, draftPhotos[i])); });
     $('#unfinished').hidden = !drafts.length;
 
-    // Reports not yet at the office. Sent ones are on the history screen.
+    // The chosen day's reports, earliest first.
+    var dayEntries = entries.filter(function (e) { return e.date === selectedDay; });
+    dayEntries.sort(function (a, b) { return a.createdAt.localeCompare(b.createdAt); });
+    var timeline = $('#timeline');
+    timeline.textContent = '';
+    dayEntries.forEach(function (e) { timeline.appendChild(timelineItem(e)); });
+    timeline.hidden = !dayEntries.length;
+    $('#timeline-title').textContent = 'Reports for ' + weekdayName(selectedDay);
+    $('#empty').hidden = dayEntries.length > 0;
+    $('#empty-text').textContent = selectedDay === today()
+      ? 'No reports today. After a visit, tap New report.'
+      : 'No reports for ' + weekdayName(selectedDay) + '.';
+
+    // Reports from other days that haven't reached the office yet.
     var box = $('#groups');
     box.textContent = '';
     var needsLogin = groups.waiting.some(function (e) { return e.needsLogin; });
     var sending = groups.waiting.some(function (e) { return e.status === 'sending'; });
-    var waitingHint = !navigator.onLine ? 'Saved on this device. Connect to send.'
-      : needsLogin ? 'Sign in again to send your saved reports.'
-      : sending ? 'Sending now…' : 'Saved on this device and waiting to send.';
-    $('#send-now').textContent = needsLogin ? 'Sign in to send' : 'Send now';
-    [['failed', 'Needs fixing', ''], ['waiting', 'Waiting to send', waitingHint]].forEach(function (g) {
-      if (!groups[g[0]].length) return;
+    var waitingHint = !navigator.onLine ? 'Saved on your phone. It sends when you have signal.'
+      : needsLogin ? 'Log in again to send your reports.'
+      : sending ? 'Sending now…' : 'Saved on your phone. Waiting to send.';
+    $('#send-now').textContent = needsLogin ? 'Log in to send' : 'Send now';
+    var otherDay = function (e) { return e.date !== selectedDay; };
+    [['failed', 'Not sent, other days', ''], ['waiting', 'Waiting to send, other days', waitingHint]].forEach(function (g) {
+      var items = groups[g[0]].filter(otherDay);
+      if (!items.length) return;
       box.appendChild(el('section', {}, [
         el('h2', { class: 'group-title', text: g[1] }),
         g[2] ? el('p', { class: 'hint group-hint', text: g[2] }) : null,
-        el('ul', { class: 'reports' }, groups[g[0]].map(reportItem)),
+        el('ul', { class: 'reports' }, items.map(reportItem)),
       ]));
     });
-    $('#empty').hidden = entries.length > 0 || drafts.length > 0;
     $('#send-now').hidden = !(groups.waiting.length && navigator.onLine);
     $('#see-all').hidden = !groups.sent.length;
     $('#see-all-count').textContent = plural(groups.sent.length, 'report') + ' in the last 30 days';
@@ -549,9 +610,9 @@
 
     var rows = [
       ['Where and when', placeLabel(e) + ' · ' + friendlyDate(e.date)],
-      ['Numbers', e.metrics.length ? e.metrics.map(function (m) { return m.type + ': ' + m.value; }).join(' · ') : 'None counted'],
+      ['Numbers', e.metrics.length ? e.metrics.map(function (m) { return say(m.type) + ': ' + m.value; }).join(' · ') : 'No numbers'],
       ['Note', e.note || 'No note'],
-      ['Recorded by', e.recordedBy.name],
+      ['Sent by', e.recordedBy.name],
     ];
     var box = $('#sent-details');
     box.textContent = '';
@@ -574,7 +635,7 @@
       return;
     }
     if (!navigator.onLine) {
-      note.appendChild(el('p', { class: 'notice blue', text: 'Photos are kept at the office once they\'re sent. Connect to Wi-Fi or signal to see them.' }));
+      note.appendChild(el('p', { class: 'notice blue', text: 'Sent photos are kept at the office. You need signal to see them.' }));
       return;
     }
     if (onMobileData() && !asked) {
@@ -587,7 +648,7 @@
     e.photoIds.forEach(function (pid, i) {
       var img = el('img', { src: 'api/entries/' + e.id + '/photos/' + pid, alt: 'Photo ' + (i + 1) + ' from this report', loading: 'lazy' });
       img.addEventListener('error', function () {
-        img.replaceWith(el('span', { class: 'busy', text: 'Couldn\'t load' }));
+        img.replaceWith(el('span', { class: 'busy', text: 'Could not load' }));
       });
       list.appendChild(el('li', {}, [img]));
     });
@@ -603,6 +664,7 @@
     $('#sheet-text').textContent = text || '';
     $('#sheet-text').hidden = !text;
     var box = $('#sheet-actions');
+    box.className = 'sheet-actions';
     box.textContent = '';
     actions.forEach(function (a) {
       var node;
@@ -621,11 +683,12 @@
       box.appendChild(node);
     });
     $('#sheet-backdrop').hidden = false;
-    box.firstChild.focus();
+    if (box.firstChild) box.firstChild.focus();
   }
 
   function closeSheet() {
     $('#sheet-backdrop').hidden = true;
+    $('#sheet-actions').className = 'sheet-actions';
     $('#sheet').style.transform = '';
   }
 
@@ -665,10 +728,33 @@
 
   // ---------- New report and Quick photo ----------
 
-  $('#new-report').addEventListener('click', async function () {
-    var d = newDraft();
-    await Outbox.saveDraft(d);
-    go(stepHash(d.id, 1));
+  // New report: "what did you do?" slides up over the day, and picking one
+  // goes straight to "where and when". A report started on an earlier day
+  // of the week is dated that day.
+  $('#new-report').addEventListener('click', function () {
+    openSheet('What did you do?', 'Tap one. You can change it later.', []);
+    var box = $('#sheet-actions');
+    box.className = 'sheet-actions pick-grid';
+    options.activities.forEach(function (a) {
+      var pick = el('button', { type: 'button', class: 'pick' }, [
+        el('span', { class: 'icon-tile big ' + a.icon, html: icon(a.icon, 30) }),
+        el('strong', { text: a.label }),
+      ]);
+      pick.addEventListener('click', async function () {
+        closeSheet();
+        var d = newDraft();
+        d.activityId = a.id;
+        if (selectedDay && selectedDay !== today()) { d.date = selectedDay; d.when = whenFor(selectedDay); }
+        await Outbox.saveDraft(d);
+        go(stepHash(d.id, 2));
+      });
+      box.appendChild(pick);
+    });
+    var photoOnly = el('button', { type: 'button', class: 'pick-photo', html: icon('camera', 20) },
+      [document.createTextNode(' Just taking photos? Use Quick photo')]);
+    photoOnly.addEventListener('click', function () { closeSheet(); $('#quick-photo-btn').click(); });
+    box.appendChild(photoOnly);
+    box.firstChild.focus();
   });
 
   var SAME_SITE_MINUTES = 30;
@@ -681,11 +767,11 @@
     if (!recent) return $('#quick-photo').click();
     var d = recent.draft;
     var activity = d.activityId && activityById(d.activityId);
-    openSheet('Same site?',
+    openSheet('Same place?',
       'You took ' + plural(recent.photos, 'photo') + ' ' + friendlyTime(d.lastPhotoAt) + (activity ? ' (' + activity.label + ')' : '') + '.',
       [
         { label: 'Yes, add to those photos', kind: 'primary', icon: 'camera', onFiles: function (files) { quickAdd(d, files); } },
-        { label: 'No, this is a new site', kind: 'outline', icon: 'plus', onFiles: quickNew },
+        { label: 'No, a new place', kind: 'outline', icon: 'plus', onFiles: quickNew },
         { label: 'Cancel', kind: 'ghost' },
       ]);
   });
@@ -729,7 +815,7 @@
     renderHome();
     var full = count >= MAX_PHOTOS;
     openSheet('Photo saved',
-      plural(count, 'photo') + ' at this site so far.' + (full ? ' That\'s the most for one report.' : '') + ' Add the details later from "Unfinished".',
+      plural(count, 'photo') + ' at this place.' + (full ? ' That is the most for one report.' : '') + ' Add the details later. Find it under "Unfinished".',
       (full ? [] : [{ label: 'Another photo here', kind: 'primary', icon: 'camera', onFiles: function (files) { quickAdd(d, files); } }])
         .concat([{ label: 'Done', kind: full ? 'primary' : 'outline', icon: 'check' }]));
   }
@@ -752,7 +838,7 @@
     var link = $('#password-link');
     link.classList.toggle('disabled', !navigator.onLine);
     link.setAttribute('aria-disabled', String(!navigator.onLine));
-    $('#password-hint').textContent = navigator.onLine ? 'Pick a new password for your account' : 'Needs Wi-Fi or signal. You\'re offline right now.';
+    $('#password-hint').textContent = navigator.onLine ? 'Pick a new password for your account' : 'You need signal for this. You have no signal now.';
   }
 
   function startPassword() {
@@ -789,7 +875,7 @@
     if (!navigator.onLine) problem = 'You\'re offline. Connect to Wi-Fi or signal first.';
     else if (!form.current.value) problem = 'Type your current password.';
     else if (form.next.value.length < 12) problem = 'The new password needs at least 12 characters.';
-    else if (form.next.value !== form.again.value) problem = 'The two new passwords don\'t match.';
+    else if (form.next.value !== form.again.value) problem = 'The two new passwords are not the same.';
     else if (form.next.value === form.current.value) problem = 'The new password must be different from the current one.';
     box.textContent = problem;
     box.hidden = !problem;
@@ -805,7 +891,7 @@
       });
       var body = await res.json().catch(function () { return {}; });
       if (!res.ok) {
-        box.textContent = res.status === 401 ? 'Your current password isn\'t right.' : (body.error || 'Couldn\'t change it. Try again.');
+        box.textContent = res.status === 401 ? 'Your current password is wrong.' : (body.error || 'Could not change it. Try again.');
         box.hidden = false;
         return;
       }
@@ -813,7 +899,7 @@
       result.textContent = 'Password changed. Use the new one next time you log in.';
       result.hidden = false;
     } catch (err) {
-      box.textContent = 'Couldn\'t reach the office. Check your signal and try again.';
+      box.textContent = 'No connection. Check your signal and try again.';
       box.hidden = false;
     } finally {
       button.disabled = !navigator.onLine;
@@ -858,7 +944,7 @@
   SrcaInstall.onChange(renderInstallCard);
 
   $('#send-now').addEventListener('click', function () {
-    if (this.textContent === 'Sign in to send') return promptSyncLogin();
+    if (this.textContent === 'Log in to send') return promptSyncLogin();
     sendNow();
   });
 
@@ -877,7 +963,7 @@
 
   function promptSyncLogin() {
     var message = $('#profile-form [data-error]');
-    message.textContent = 'Sign in again to send your saved reports.';
+    message.textContent = 'Log in again to send your reports.';
     message.hidden = false;
     go('#profile');
   }
@@ -954,7 +1040,7 @@
   $('#step-next').addEventListener('click', next);
   $('#step-back').addEventListener('click', function () { history.back(); });
   $('#step-cancel').addEventListener('click', function () {
-    if (draft && (draft.activityId || photos.length)) toast('Kept under "Unfinished".');
+    if (draft && (draft.activityId || photos.length)) toast('Saved under "Unfinished".');
     go('#home');
   });
 
@@ -963,18 +1049,18 @@
     if (n === 1 && !draft.activityId) return 'Tap what you did.';
     if (n === 2) {
       if (!draft.date) return 'Pick the day you went.';
-      if (draft.date > today()) return 'The day can\'t be in the future.';
+      if (draft.date > today()) return 'Pick today or a day before today.';
       if (!draft.place || !draft.place.city || !draft.place.province) {
-        return draft.newPlace ? 'Choose the province and type the town or village.' : 'Tap where you were.';
+        return draft.newPlace ? 'Pick the province and type the town or village.' : 'Tap where you were.';
       }
     }
     if (n === 3) {
       var bad = Object.keys(draft.counts).find(function (k) { var v = draft.counts[k]; return v !== '' && !(Number(v) >= 0); });
       if (bad) return bad + ' must be a number, 0 or more.';
     }
-    if (n === 4 && photosBusy) return 'Wait for the photos to finish.';
+    if (n === 4 && photosBusy) return 'Wait. The photos are still saving.';
     if (n === 4 && photos.length && !photoMetric()) {
-      return countsList().length ? 'Choose which metric the photos support.' : 'Add a number for the metric these photos support.';
+      return countsList().length ? 'Tap what the photos show.' : 'Photos need a number. Go back and add one.';
     }
     return '';
   }
@@ -1077,8 +1163,8 @@
         input.value = v;
         saveDraft();
       };
-      var minus = el('button', { type: 'button', class: 'round minus', 'aria-label': 'Less ' + name, html: icon('minus', 20, 3) });
-      var plus = el('button', { type: 'button', class: 'round plus', 'aria-label': 'More ' + name, html: icon('plus', 20, 3) });
+      var minus = el('button', { type: 'button', class: 'round minus', 'aria-label': 'Less ' + say(name), html: icon('minus', 20, 3) });
+      var plus = el('button', { type: 'button', class: 'round plus', 'aria-label': 'More ' + say(name), html: icon('plus', 20, 3) });
       minus.addEventListener('click', function () {
         if (input.value === '') return;
         set(Math.max(0, Math.ceil(Number(input.value) || 0) - 1));
@@ -1086,7 +1172,7 @@
       plus.addEventListener('click', function () { set(Math.floor(Number(input.value) || 0) + 1); });
       input.addEventListener('input', function () { draft.counts[name] = input.value; saveDraft(); });
       box.appendChild(el('div', { class: 'counter' }, [
-        el('label', { for: id, text: name }),
+        el('label', { for: id, text: say(name) }),
         el('div', { class: 'counter-controls' }, [minus, input, plus]),
       ]));
     });
@@ -1126,13 +1212,21 @@
     });
     var metrics = countsList();
     $('#photo-metric-field').hidden = !photos.length || metrics.length < 2;
-    var selector = $('#photo-metric');
-    selector.replaceChildren(el('option', { value: '', text: 'Choose a metric' }));
+    var chips = $('#photo-metric');
+    chips.textContent = '';
+    var chosen = photoMetric();
     metrics.forEach(function (metric) {
-      selector.appendChild(el('option', { value: metric.type, text: metric.type }));
+      var on = metric.type === chosen;
+      var chip = el('button', { type: 'button', class: 'chip', 'aria-pressed': String(on), html: on ? icon('check', 16, 3) : '' },
+        [document.createTextNode(say(metric.type))]);
+      chip.addEventListener('click', function () {
+        draft.photoMetric = metric.type;
+        saveDraft();
+        renderThumbs();
+      });
+      chips.appendChild(chip);
     });
-    selector.value = photoMetric() || '';
-    for (var b = 0; b < photosBusy; b++) list.appendChild(el('li', { class: 'busy', text: 'Shrinking…' }));
+    for (var b = 0; b < photosBusy; b++) list.appendChild(el('li', { class: 'busy', text: 'Saving…' }));
   }
 
   function photoMetric() {
@@ -1141,11 +1235,6 @@
     if (metrics.length === 1) return metrics[0].type;
     return metrics.some(function (metric) { return metric.type === draft.photoMetric; }) ? draft.photoMetric : null;
   }
-
-  $('#photo-metric').addEventListener('change', function (e) {
-    draft.photoMetric = e.target.value;
-    saveDraft();
-  });
 
   ['#camera', '#gallery'].forEach(function (sel) {
     $(sel).addEventListener('change', function (e) {
@@ -1172,7 +1261,7 @@
     var rows = [
       ['What', activity.label, 1],
       ['Where and when', (draft.place && draft.place.city ? placeLabel(draft.place) : '?') + ' · ' + (draft.date ? friendlyDate(draft.date) : '?'), 2],
-      ['Numbers', counts.length ? counts.map(function (c) { return c.type + ': ' + c.value; }).join(' · ') : 'None counted', 3],
+      ['Numbers', counts.length ? counts.map(function (c) { return say(c.type) + ': ' + c.value; }).join(' · ') : 'No numbers', 3],
       ['Photos and note', (photos.length ? plural(photos.length, 'photo') : 'No photos') + (note ? ' · "' + (note.length > 40 ? note.slice(0, 40) + '…' : note) + '"' : ''), 4],
     ];
     var box = $('#review');
@@ -1212,7 +1301,7 @@
     try {
       await Outbox.submit(entry);
     } catch (err) {
-      return showError('Could not save on this phone (' + (err && err.name) + '). Is the phone\'s storage full?');
+      return showError('Could not save (' + (err && err.name) + '). The phone may be full.');
     }
 
     // Remember this place for next time (most recent first, up to 4).
@@ -1223,7 +1312,7 @@
 
     returnToReview = false;
     go('#home');
-    toast(navigator.onLine ? 'Saved! Sending now…' : 'Saved on your phone. It will send when you have signal.');
+    toast(navigator.onLine ? 'Saved! Sending now…' : 'Saved on your phone. It sends when you have signal.');
     queueSend();
   });
 

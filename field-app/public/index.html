@@ -21,12 +21,13 @@
        offline in the field. -->
   <section id="view-profile" class="view login-view" hidden>
     <div class="login-top">
-      <img class="login-mark" src="icons/field-lockup-white.svg" alt="SR&amp;C Field" width="190" height="70">
+      <img class="login-mark" src="icons/field-lockup-white.svg" alt="SR&amp;C Field" width="150" height="55">
+      <h1 class="login-title">Welcome</h1>
+      <p class="login-sub">Log in with the email and password the SR&amp;C office gave you.</p>
     </div>
     <div class="login-card">
-      <h2>Log in</h2>
-      <p class="hint">Use the email and password the SR&amp;C office gave you.</p>
-      <p class="notice" id="login-offline" hidden>You're offline. Logging in needs Wi-Fi or signal once. After that, the app works without signal.</p>
+      <h2 class="visually-hidden">Log in</h2>
+      <p class="notice" id="login-offline" hidden>You have no signal. You need signal to log in the first time. After that, the app works without signal.</p>
       <form id="profile-form" class="stack" novalidate>
         <label class="field">Email
           <input name="email" type="email" autocomplete="username" inputmode="email" autocapitalize="none" spellcheck="false" maxlength="200">
@@ -42,30 +43,33 @@
         <p class="error" data-error role="alert" hidden></p>
         <button class="btn primary huge" type="submit" id="login-btn">Log in</button>
       </form>
-      <p class="hint center login-help">Forgot your password or need an account? Ask the SR&amp;C office.</p>
+      <p class="hint center login-help">Forgot your password? Need an account? Ask the SR&amp;C office.</p>
     </div>
   </section>
 
-  <!-- ===== Home ===== -->
-  <section id="view-home" class="view" hidden>
-    <header class="topbar">
-      <h1><img class="lockup" src="icons/field-lockup-white.svg" alt="SR&amp;C Field" width="120" height="44"></h1>
+  <!-- ===== Home: my day =====
+       The week across the top, the chosen day's reports down a timeline,
+       and one button at the bottom to start a report. -->
+  <section id="view-home" class="view home-view" hidden>
+    <header class="day-head">
+      <div class="day-title">
+        <span id="hello"></span>
+        <h1 id="day-name"></h1>
+      </div>
       <div class="topbar-right">
         <span class="net" id="net" role="status"></span>
         <a class="avatar" id="account" href="#settings" aria-label="Settings and log out"></a>
       </div>
     </header>
-    <div class="body stack-lg">
-      <div class="greeting">
-        <span id="hello"></span>
-        <h2>My reports</h2>
-      </div>
+    <div class="week" id="week" role="group" aria-label="Choose a day this week"></div>
+
+    <div class="day-sheet stack-lg">
       <!-- Shown in Chrome when the app isn't installed yet -->
       <div class="install-card" id="install-card" hidden>
         <img src="icons/icon-192.png" alt="" width="48" height="48">
         <div>
           <strong>Install the app</strong>
-          <span>Opens from your home screen and works offline.</span>
+          <span>Open it from your home screen. It works with no signal.</span>
         </div>
         <button type="button" class="btn primary" id="install-app">Install</button>
         <button type="button" class="dismiss" id="install-dismiss" aria-label="Not now">
@@ -81,26 +85,23 @@
         </div>
       </div>
 
-      <div class="start-buttons">
-        <button type="button" class="btn primary tile" id="new-report">
-          <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
-          New report
-        </button>
-        <button type="button" class="btn outline tile" id="quick-photo-btn">
-          <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M3 8a2 2 0 0 1 2-2h2l2-2h6l2 2h2a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><circle cx="12" cy="13" r="4"/></svg>
-          Quick photo
-        </button>
-        <input type="file" accept="image/*" capture="environment" id="quick-photo" class="visually-hidden" tabindex="-1" aria-hidden="true">
-      </div>
-      <p class="hint center">At a site? Take <strong>Quick photos</strong> now and add the details later.</p>
-
       <section id="unfinished" hidden>
         <h2 class="group-title">Unfinished</h2>
         <ul class="reports" id="drafts"></ul>
       </section>
 
+      <section>
+        <h2 class="visually-hidden" id="timeline-title"></h2>
+        <ol class="timeline" id="timeline"></ol>
+        <div class="empty-day" id="empty">
+          <span class="empty-icon" aria-hidden="true">
+            <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="5" width="16" height="15" rx="2"/><path d="M4 10h16M9 3v4M15 3v4"/></svg>
+          </span>
+          <p id="empty-text"></p>
+        </div>
+      </section>
+
       <div id="groups"></div>
-      <p class="empty" id="empty" hidden>No reports yet. Tap <strong>New report</strong> to start your first one.</p>
 
       <button type="button" class="link" id="send-now" hidden>Send now</button>
 
@@ -111,6 +112,17 @@
         </span>
         <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg>
       </a>
+    </div>
+
+    <div class="fab">
+      <button type="button" class="fab-main" id="new-report">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+        New report
+      </button>
+      <button type="button" class="fab-photo" id="quick-photo-btn" aria-label="Quick photo. Take photos now, add the details later.">
+        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M3 8a2 2 0 0 1 2-2h2l2-2h6l2 2h2a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><circle cx="12" cy="13" r="4"/></svg>
+      </button>
+      <input type="file" accept="image/*" capture="environment" id="quick-photo" class="visually-hidden" tabindex="-1" aria-hidden="true">
     </div>
   </section>
 
@@ -128,7 +140,7 @@
       <h2>Sent reports</h2>
       <div id="history-groups"></div>
       <p class="empty" id="history-empty" hidden>Nothing sent yet.</p>
-      <p class="hint center">Reports you sent in the last 30 days are kept on this phone, so you can see them without signal.</p>
+      <p class="hint center">Reports from the last 30 days stay on this phone. You can see them with no signal.</p>
     </div>
   </section>
 
@@ -152,7 +164,7 @@
       <div class="step" data-step="1" hidden>
         <h2>What did you do today?</h2>
         <div class="stack" id="activities"></div>
-        <p class="hint">Tap one to continue.</p>
+        <p class="hint">Tap one.</p>
       </div>
 
       <!-- Step 2: where and when -->
@@ -187,7 +199,7 @@
       <!-- Step 3: how many -->
       <div class="step" data-step="3" hidden>
         <h2>How many?</h2>
-        <p class="hint">Skip any you didn't count. Tap a number to type it.</p>
+        <p class="hint">Leave it empty if you did not count it. Tap a number to type it.</p>
         <div class="stack" id="counters"></div>
       </div>
 
@@ -207,24 +219,24 @@
           </label>
         </div>
         <ul class="thumbs" id="thumbs"></ul>
-        <label class="field" id="photo-metric-field" hidden>
-          Which metric do these photos support?
-          <select id="photo-metric"></select>
-        </label>
-        <p class="notice">No children's faces unless a parent has said yes.</p>
+        <div class="group" id="photo-metric-field" hidden>
+          <p class="q" id="q-photo-metric">What do the photos show?</p>
+          <div class="chips" id="photo-metric" role="group" aria-labelledby="q-photo-metric"></div>
+        </div>
+        <p class="notice">No photos of children's faces, unless a parent said yes.</p>
         <label class="field">What happened?
-          <span class="hint">Optional. A sentence or two for donors.</span>
-          <textarea id="note-input" rows="3" maxlength="2000" placeholder="e.g. Fixed the tap at the school station. Families can fill water again."></textarea>
+          <span class="hint">You can skip this. Say what you did in one or two short sentences.</span>
+          <textarea id="note-input" rows="3" maxlength="2000" placeholder="Example: We fixed the water tap at the school."></textarea>
         </label>
       </div>
 
       <!-- Step 5: review -->
       <div class="step" data-step="5" hidden>
-        <h2>Does this look right?</h2>
+        <h2>Check your report</h2>
         <div class="review" id="review"></div>
         <p class="notice blue">
           <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l8 4v5c0 5-3.5 8-8 9-4.5-1-8-4-8-9V7z"/></svg>
-          No signal? That's fine. It saves on your phone and sends by itself later.
+          No signal? That is OK. It saves on your phone and sends by itself later.
         </p>
       </div>
 
@@ -284,7 +296,7 @@
       <section class="stack">
         <h2 class="group-title">Your profile</h2>
         <div class="review" id="settings-profile"></div>
-        <p class="hint">Your name, email and role come from your SR&amp;C account. Ask the office to change them.</p>
+        <p class="hint">To change your name, email or role, ask the SR&amp;C office.</p>
       </section>
 
       <section class="stack">
@@ -292,7 +304,7 @@
         <a class="see-all" href="#password" id="password-link">
           <span>
             <strong>Change password</strong>
-            <span id="password-hint">Needs Wi-Fi or signal</span>
+            <span id="password-hint">You need signal for this</span>
           </span>
           <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg>
         </a>
@@ -314,11 +326,11 @@
     </header>
     <div class="body stack-lg">
       <h2>Change password</h2>
-      <p class="notice" id="password-offline" hidden>You're offline. Changing your password needs Wi-Fi or signal, so the office's system can check it.</p>
+      <p class="notice" id="password-offline" hidden>You have no signal. You need signal to change your password.</p>
       <form id="password-form" class="stack" novalidate>
         <label class="field">Current password <input type="password" name="current" autocomplete="current-password"></label>
         <label class="field">New password
-          <span class="hint">At least 12 characters. A short sentence is easy to remember.</span>
+          <span class="hint">Use 12 letters or more. A short sentence is easy to remember.</span>
           <input type="password" name="next" autocomplete="new-password">
         </label>
         <label class="field">Type the new password again <input type="password" name="again" autocomplete="new-password"></label>

@@ -1601,7 +1601,7 @@
    handwriting faces with the Ghari letters ɔ and ŋ), on grainy paper from
    the #paper-grain filter in partials/texture-filters.ejs. */
 .pillar-name .pillar-ghari { font-family: Mynerve, var(--serif); font-weight: 400; font-size: 1.15em; letter-spacing: 0.01em; }
-.pillar-name .pillar-ghari > [lang] { filter: url(#paper-grain); }
+.pillar-name .pillar-ghari > [lang] { display: inline-block; }
 
 /* A paper texture on the animated drawings (What we do, Our model), from
    the #paper filter in partials/texture-filters.ejs. */
@@ -1650,7 +1650,12 @@
 .work-action { margin-top: clamp(20px, 3vw, 32px); }
 
 /* The Ghari word pop-ups get the same paper tooth as the drawings. */
-.pillar-meaning { filter: url(#paper-card); }
+/* Safari (iPhone and Mac) draws nothing for text under an SVG filter, so
+   the paper texture on the words and pop-ups is left to other browsers. */
+@supports not (font: -apple-system-body) {
+  .pillar-name .pillar-ghari > [lang] { filter: url(#paper-grain); }
+  .pillar-meaning { filter: url(#paper-card); }
+}
 .pillar-meaning { background: #0a1b30; }
 .pillar-meaning::after { border-top-color: #0a1b30; }
 
@@ -1767,4 +1772,25 @@
 }
 @media (prefers-reduced-motion: no-preference) {
   .island-community::before { animation: involved-drift 90s linear infinite; }
+}
+
+/* Touch screens: the Ghari meaning opens just below the word and pushes the
+   content down, instead of floating over the text above it. */
+@media (hover: none) {
+  .pillar-name .pillar-ghari { display: flex; flex-direction: column; align-items: center; }
+  .pillar-meaning {
+    position: relative;
+    left: auto;
+    bottom: auto;
+    max-height: 0;
+    margin: 0;
+    padding-block: 0;
+    overflow: visible;
+    transform: translateY(-4px);
+    transition: opacity 0.2s var(--ease), transform 0.2s var(--ease), max-height 0.25s var(--ease), margin 0.25s var(--ease), padding 0.25s var(--ease);
+  }
+  .pillar-meaning::after { top: auto; bottom: 100%; border-top-color: transparent; border-bottom-color: #0a1b30; }
+  .pillar-ghari:focus .pillar-meaning { max-height: 3em; margin: 8px 0 6px; padding-block: 5px; opacity: 1; transform: none; }
+  .pillar-ghari:not(:focus) .pillar-meaning { opacity: 0; transform: translateY(-4px); }
+  .pillar-ghari:not(:focus) .pillar-meaning::after { display: none; }
 }

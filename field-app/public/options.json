@@ -2,45 +2,64 @@
   "activities": [
     {
       "id": "water",
-      "label": "Water or housing project",
-      "hint": "Water stations, tanks, homes",
+      "label": "Water or houses",
+      "hint": "Water tanks, taps, homes",
       "icon": "drop",
       "entryType": "Project visit",
       "pillar": "Clean water & safe homes"
     },
     {
       "id": "school",
-      "label": "School or student visit",
-      "hint": "Fees, uniforms, books",
+      "label": "School visit",
+      "hint": "School fees, uniforms, books",
       "icon": "book",
       "entryType": "Project visit",
       "pillar": "Education"
     },
     {
       "id": "business",
-      "label": "Business check-in",
-      "hint": "Staff, hours, money earned",
+      "label": "Business visit",
+      "hint": "Workers, hours, money",
       "icon": "case",
       "entryType": "Business metric check",
       "pillar": "Job creation"
     }
   ],
   "entryTypes": [
-    { "name": "Project visit", "projOrBus": "Project" },
-    { "name": "Business metric check", "projOrBus": "Business" }
+    {
+      "name": "Project visit",
+      "projOrBus": "Project"
+    },
+    {
+      "name": "Business metric check",
+      "projOrBus": "Business"
+    }
   ],
   "pillars": [
     {
       "name": "Clean water & safe homes",
-      "metrics": ["Stations checked", "Households reached", "Staff hours"]
+      "metrics": [
+        "Stations checked",
+        "Households reached",
+        "Staff hours"
+      ]
     },
     {
       "name": "Education",
-      "metrics": ["Students served", "Uniforms provided", "Books provided", "Staff hours"]
+      "metrics": [
+        "Students served",
+        "Uniforms provided",
+        "Books provided",
+        "Staff hours"
+      ]
     },
     {
       "name": "Job creation",
-      "metrics": ["Employees", "Work hours per week", "Monthly revenue (SBD)"]
+      "metrics": [
+        "Employees",
+        "Work hours per week",
+        "Monthly revenue (SBD)"
+      ]
     }
   ],
   "provinces": [
@@ -54,5 +73,16 @@
     "Rennell and Bellona",
     "Temotu",
     "Western"
-  ]
+  ],
+  "say": {
+    "Stations checked": "Water stations checked",
+    "Households reached": "Families helped",
+    "Staff hours": "Hours you worked",
+    "Students served": "Students helped",
+    "Uniforms provided": "Uniforms given",
+    "Books provided": "Books given",
+    "Employees": "Workers",
+    "Work hours per week": "Work hours this week",
+    "Monthly revenue (SBD)": "Money made this month (SBD)"
+  }
 }
