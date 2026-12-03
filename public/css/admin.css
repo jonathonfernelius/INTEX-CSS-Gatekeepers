@@ -1314,3 +1314,6 @@ tbody tr:last-child td { border-bottom: 0; }
   .ai-overview-stats { padding-left: 26px; border-left: 1px solid var(--border, var(--line)); }
   .ai-overview-cta { justify-self: end; }
 }
+
+/* Inquiries: the status and overdue pills get room between them. */
+.status-stack { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 6px; }
