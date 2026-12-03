@@ -260,10 +260,8 @@
   function renderLoginOffline() {
     $('#login-offline').hidden = navigator.onLine;
     $('#login-btn').disabled = !navigator.onLine;
-    $('#login-password-field').hidden = signInOptions.emailCode && !passwordEmail;
   }
   var signInOptions = { emailCode: false, password: true };
-  var passwordEmail = '';
   async function refreshSignInOptions() {
     if (!navigator.onLine) return;
     try {
@@ -342,22 +340,15 @@
   }
   eyeToggle($('#login-eye'), function () { return [$('#profile-form').password]; });
 
-  $('#profile-form').email.addEventListener('input', function () {
-    passwordEmail = '';
-    $('#profile-form').password.value = '';
-    renderLoginOffline();
-  });
-
   $('#profile-form').addEventListener('submit', async function (e) {
     e.preventDefault();
     var form = e.target;
     var box = form.querySelector('[data-error]');
     var email = form.email.value.trim().toLowerCase();
-    var needsPassword = !signInOptions.emailCode || passwordEmail === email;
     var fail = function (message) { box.textContent = message; box.hidden = false; };
     box.hidden = true;
     if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return fail('Type your email.');
-    if (needsPassword && !form.password.value) return fail('Type your password.');
+    if (!form.password.value) return fail('Type your password.');
     if (!navigator.onLine) return fail('You\'re offline. Connect to Wi-Fi or signal to log in.');
 
     var button = $('#login-btn');
@@ -367,25 +358,16 @@
       var res = await fetch('api/login', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ email: email, password: needsPassword ? form.password.value : '' }),
+        body: JSON.stringify({ email: email, password: form.password.value }),
       });
       var body = await res.json().catch(function () { return {}; });
       if (!res.ok) return fail(body.error || 'Could not log in. Try again.');
-      if (body.mfaRequired) {
-        var start = el('form', { method: 'post', action: '/staff-auth/start/field' });
-        start.appendChild(el('input', { type: 'hidden', name: 'email', value: email }));
-        document.body.appendChild(start);
-        start.submit();
-        return;
-      }
-      if (body.passwordRequired) {
-        passwordEmail = email;
-        renderLoginOffline();
-        form.password.focus();
+      if (body.verifyCode) {
+        form.password.value = '';
+        location.assign('/staff-auth/verify');
         return;
       }
       saveProfile(body);
-      passwordEmail = '';
       form.password.value = '';
       go('#home');
       sendNow();

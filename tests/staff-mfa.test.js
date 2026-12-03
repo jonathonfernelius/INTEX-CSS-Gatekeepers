@@ -1,5 +1,5 @@
 const assert = require('node:assert/strict');
-const { scryptSync } = require('node:crypto');
+const { createHmac, scryptSync } = require('node:crypto');
 const { once } = require('node:events');
 const { mkdtempSync, rmSync } = require('node:fs');
 const { tmpdir } = require('node:os');
@@ -29,6 +29,7 @@ test('Cognito requires email MFA and a matching, authorized staff account', asyn
   let poolAllowsRegistration = false;
   const poolMfa = { MfaConfiguration: 'ON', EmailMfaConfiguration: { Subject: 'Sign-in code' } };
   let grants = 0;
+  let codeAttempts = 0;
   const pool = {
     AdminCreateUserConfig: { AllowAdminCreateUserOnly: true },
     EmailConfiguration: { EmailSendingAccount: 'DEVELOPER' },
@@ -39,6 +40,26 @@ test('Cognito requires email MFA and a matching, authorized staff account', asyn
         return { UserPool: poolAllowsRegistration ? { AdminCreateUserConfig: { AllowAdminCreateUserOnly: false } } : pool };
       case 'GetUserPoolMfaConfigCommand':
         return poolMfa;
+      case 'InitiateAuthCommand': {
+        const { AuthFlow, AuthParameters } = command.input;
+        assert.equal(AuthFlow, 'USER_PASSWORD_AUTH');
+        assert.equal(AuthParameters.SECRET_HASH, createHmac('sha256', 'sandbox-test-secret')
+          .update(AuthParameters.USERNAME + 'sandbox').digest('base64'));
+        if (AuthParameters.PASSWORD !== testPassword) {
+          throw Object.assign(new Error('invalid password'), { name: 'NotAuthorizedException' });
+        }
+        return { ChallengeName: 'EMAIL_OTP', Session: 'pending:' + AuthParameters.USERNAME };
+      }
+      case 'RespondToAuthChallengeCommand': {
+        codeAttempts++;
+        const { Session, ChallengeName, ChallengeResponses } = command.input;
+        assert.equal(ChallengeName, 'EMAIL_OTP');
+        assert.equal(Session, 'pending:' + ChallengeResponses.USERNAME);
+        if (ChallengeResponses.EMAIL_OTP_CODE !== '624508') {
+          throw Object.assign(new Error('invalid code'), { name: 'CodeMismatchException' });
+        }
+        return { AuthenticationResult: { AccessToken: 'test-access-token' } };
+      }
       case 'AdminGetUserCommand': {
         const email = command.input.Username;
         return {
@@ -111,7 +132,7 @@ test('Cognito requires email MFA and a matching, authorized staff account', asyn
   }));
   app.use('/admin', createAdminRouter(db, mfa));
   app.get('/admin/test-protected', (req, res) => res.sendStatus(204));
-  app.use('/field', (req, res) => field.handler(req, res, db, true));
+  app.use('/field', (req, res) => field.handler(req, res, db, mfa));
 
   const request = (url, cookie) => fetch(origin + url, { redirect: 'manual', headers: cookie ? { Cookie: cookie } : {} });
   const sessionCookie = (result, name) => result.headers.getSetCookie().find((cookie) => cookie.startsWith(name + '='))?.split(';')[0];
@@ -121,30 +142,40 @@ test('Cognito requires email MFA and a matching, authorized staff account', asyn
     return sessionCookie(result, 'staff_mfa_flow');
   };
   const callback = (employee, cookie) => request('/staff-auth/callback?state=example-state&code=' + employee, cookie);
-  const passwordLogin = () => fetch(origin + '/admin/login', {
-    method: 'POST', body: new URLSearchParams({ email: 'admin@example.test', password: testPassword }),
+  const passwordLogin = (password = testPassword) => fetch(origin + '/admin/login', {
+    method: 'POST', headers: { Origin: origin }, body: new URLSearchParams({ email: 'admin@example.test', password }),
     redirect: 'manual',
   });
-  const submitEmail = (path, email) => fetch(origin + path, {
-    method: 'POST', body: new URLSearchParams({ email }), redirect: 'manual',
+  const submitCode = (cookie, csrf, code) => fetch(origin + '/staff-auth/verify', {
+    method: 'POST', headers: { Cookie: cookie, Origin: origin }, body: new URLSearchParams({ csrf, code }), redirect: 'manual',
   });
+  const readCsrf = async (cookie) => (await (await request('/staff-auth/verify', cookie)).text())
+    .match(/name="csrf" value="([a-f0-9]{64})"/)[1];
 
   try {
-    const blockedPassword = await passwordLogin();
-    assert.equal(blockedPassword.status, 403);
+    const blockedPassword = await passwordLogin('wrong-password');
+    assert.equal(blockedPassword.status, 401);
     assert.equal(sessionCookie(blockedPassword, 'admin_session'), undefined);
-    assert.match(await blockedPassword.text(), /Start again by entering your email address/);
     const adminPage = await (await request('/admin/login')).text();
-    assert.doesNotMatch(adminPage, /Sign in with email code|name="password"/);
-    const adminStart = await submitEmail('/admin/login', 'admin@example.test');
+    assert.match(adminPage, /name="password"/);
+    const adminStart = await passwordLogin();
     assert.equal(adminStart.status, 303);
-    assert.equal(new URL(adminStart.headers.get('location')).searchParams.get('login_hint'), 'admin@example.test');
-    const boundFlow = sessionCookie(adminStart, 'staff_mfa_flow');
-    assert.equal((await callback('employee', boundFlow)).headers.get('location'), '/admin/login?mfa=failed');
+    assert.equal(adminStart.headers.get('location'), '/staff-auth/verify');
+    assert.equal(sessionCookie(adminStart, 'admin_session'), undefined);
+    const adminPending = sessionCookie(adminStart, 'staff_mfa_pending');
+    assert.ok(adminPending);
+    const csrf = await readCsrf(adminPending);
+    assert.equal((await submitCode(adminPending, '0'.repeat(64), '624508')).status, 403);
+    assert.equal(codeAttempts, 0);
+    assert.equal((await submitCode(adminPending, csrf, '000000')).status, 400);
+    const completed = await submitCode(adminPending, csrf, '624508');
+    assert.equal(completed.headers.get('location'), '/admin');
+    assert.equal((await request('/admin/test-protected', sessionCookie(completed, 'admin_session'))).status, 204);
+    assert.equal(sessionCookie(await submitCode(adminPending, csrf, '624508'), 'admin_session'), undefined);
     assert.deepEqual(await (await request('/field/api/sign-in-options')).json(), { emailCode: true, password: false, sessionRequired: true });
     const adminFlow = await start('admin');
     assert.equal((await callback('admin', adminFlow + 'broken')).headers.get('location'), '/admin/login?mfa=failed');
-    assert.equal(grants, 1);
+    assert.equal(grants, 0);
     assert.match(await mfa.enrollmentError('unconfirmed@example.test'), /Enable email MFA/);
     assert.equal((await callback('unconfirmed', adminFlow)).headers.get('location'), '/admin/login?mfa=failed');
     assert.equal((await callback('employee', adminFlow)).headers.get('location'), '/admin/login?mfa=failed');
@@ -156,8 +187,6 @@ test('Cognito requires email MFA and a matching, authorized staff account', asyn
     assert.ok(admin.headers.getSetCookie().some((cookie) => cookie.startsWith('staff_mfa_flow=;')));
     assert.equal((await request('/admin/test-protected', adminSession)).status, 204);
     records['admin@example.test'].StaffMFA = false;
-    const legacyPage = await submitEmail('/admin/login', 'admin@example.test');
-    assert.match(await legacyPage.text(), /name="password"/);
     assert.equal((await request('/admin/test-protected', adminSession)).headers.get('location'), '/admin/login');
     const legacySession = sessionCookie(await passwordLogin(), 'admin_session');
     assert.ok(legacySession);
@@ -167,16 +196,14 @@ test('Cognito requires email MFA and a matching, authorized staff account', asyn
 
     const fieldStart = await fetch(origin + '/field/api/login', {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ email: 'employee@example.test' }),
+      headers: { 'Content-Type': 'application/json', Origin: origin },
+      body: JSON.stringify({ email: 'employee@example.test', password: testPassword }),
     });
-    assert.deepEqual(await fieldStart.json(), { mfaRequired: true });
-    const fieldContinue = await submitEmail('/staff-auth/start/field', 'employee@example.test');
-    assert.equal(fieldContinue.status, 303);
-    assert.equal(new URL(fieldContinue.headers.get('location')).searchParams.get('login_hint'), 'employee@example.test');
-    const employee = await callback('employee', sessionCookie(fieldContinue, 'staff_mfa_flow'));
-    assert.equal(employee.status, 200);
-    assert.match(await employee.text(), /http-equiv="refresh" content="0;url=\/field\/#mfa-complete"/);
+    assert.deepEqual(await fieldStart.json(), { verifyCode: true });
+    assert.equal(sessionCookie(fieldStart, 'field_session'), undefined);
+    const fieldPending = sessionCookie(fieldStart, 'staff_mfa_pending');
+    const employee = await submitCode(fieldPending, await readCsrf(fieldPending), '624508');
+    assert.equal(employee.headers.get('location'), '/field/#mfa-complete');
     const fieldSession = sessionCookie(employee, 'field_session');
     assert.ok(fieldSession);
     assert.deepEqual(await (await request('/field/api/session?mfa=required', fieldSession)).json(),

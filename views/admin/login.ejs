@@ -19,9 +19,7 @@
     <% if (error) { %><p class="notice notice-error" role="alert"><%= error %></p><% } %>
     <form method="post" action="/admin/login" class="stack-form">
       <label>Email address<input type="email" name="email" value="<%= email %>" autocomplete="username" required></label>
-      <% if (showPassword) { %>
-        <label>Password<input type="password" name="password" autocomplete="current-password" required></label>
-      <% } %>
+      <label>Password<input type="password" name="password" autocomplete="current-password" required></label>
       <button class="button button-primary" type="submit">Sign in</button>
     </form>
     <a class="back-link" href="/">← Return to public site</a>

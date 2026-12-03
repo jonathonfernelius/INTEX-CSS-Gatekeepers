@@ -1,14 +1,19 @@
-const { createHmac, timingSafeEqual } = require('node:crypto');
+const { createHmac, randomBytes, timingSafeEqual } = require('node:crypto');
 const { Router } = require('express');
 const {
   AdminGetUserCommand,
   CognitoIdentityProviderClient,
   DescribeUserPoolCommand,
   GetUserPoolMfaConfigCommand,
+  InitiateAuthCommand,
+  RespondToAuthChallengeCommand,
 } = require('@aws-sdk/client-cognito-identity-provider');
 
 const flowLifetime = 10 * 60;
 const flowCookie = 'staff_mfa_flow';
+const pendingCookie = 'staff_mfa_pending';
+const challengeLifetime = 3 * 60 * 1000;
+const codeFields = { EMAIL_OTP: 'EMAIL_OTP_CODE', EMAIL_MFA: 'EMAIL_MFA_CODE' };
 const routes = {
   admin: { error: '/admin/login?mfa=failed', success: '/admin' },
   field: { error: '/field/#mfa-error', success: '/field/#mfa-complete' },
@@ -47,6 +52,8 @@ function createStaffMfa(env = process.env) {
   const redirectUri = origin + '/staff-auth/callback';
   const cookieOptions = { httpOnly: true, secure, sameSite: 'lax', path: '/staff-auth' };
   const cognito = new CognitoIdentityProviderClient({ region });
+  const pending = new Map();
+  const pendingOptions = { ...cookieOptions, sameSite: 'strict' };
   let discovery;
 
   function getClient() {
@@ -102,6 +109,63 @@ function createStaffMfa(env = process.env) {
     return '';
   }
 
+  function challengeParameters(email) {
+    return {
+      USERNAME: email,
+      SECRET_HASH: createHmac('sha256', clientSecret).update(email + clientId).digest('base64'),
+    };
+  }
+
+  function requestPassword(email, password) {
+    return cognito.send(new InitiateAuthCommand({
+      ClientId: clientId,
+      AuthFlow: 'USER_PASSWORD_AUTH',
+      AuthParameters: { ...challengeParameters(email), PASSWORD: password },
+    }));
+  }
+
+  function readPending(req) {
+    const token = (req.headers.cookie || '').match(/(?:^|; *)staff_mfa_pending=([a-f0-9]{64})(?=;|$)/)?.[1];
+    const flow = pending.get(token);
+    if (!flow) return null;
+    if (flow.expiresAt <= Date.now()) {
+      pending.delete(token);
+      return null;
+    }
+    return { token, flow };
+  }
+
+  function trackChallenge(req, res, portal, email, result) {
+    const stage = result.ChallengeName;
+    if (!result.Session || (stage !== 'NEW_PASSWORD_REQUIRED' && !Object.hasOwn(codeFields, stage))) return false;
+    const previous = readPending(req);
+    if (previous) pending.delete(previous.token);
+    for (const [id, flow] of pending) {
+      if (flow.expiresAt <= Date.now()) pending.delete(id);
+    }
+    if (pending.size >= 1000) return false;
+    const token = randomBytes(32).toString('hex');
+    pending.set(token, {
+      portal, email, stage, session: result.Session,
+      csrf: randomBytes(32).toString('hex'), expiresAt: Date.now() + challengeLifetime, attempts: 0,
+    });
+    res.cookie(pendingCookie, token, { ...pendingOptions, maxAge: challengeLifetime });
+    return true;
+  }
+
+  async function beginPassword(req, res, portal, email, password) {
+    if (req.headers.origin !== origin || !Object.hasOwn(routes, portal) || !isStaffEmail(email)
+      || typeof password !== 'string' || !password.length || password.length > 256) return false;
+    await checkPool();
+    try {
+      return trackChallenge(req, res, portal, email, await requestPassword(email, password));
+    } catch (error) {
+      if (['NotAuthorizedException', 'UserNotFoundException', 'PasswordResetRequiredException',
+        'TooManyRequestsException', 'LimitExceededException'].includes(error.name)) return false;
+      throw error;
+    }
+  }
+
   async function start(req, res, portal, email) {
     if (!Object.hasOwn(routes, portal)) return res.sendStatus(404);
     if (email !== undefined && !isStaffEmail(email)) return res.redirect(303, routes[portal].error);
@@ -138,6 +202,66 @@ function createStaffMfa(env = process.env) {
     app.get('/start/:portal', (req, res) => start(req, res, req.params.portal));
     app.post('/start/:portal', (req, res) => start(req, res, req.params.portal,
       String(req.body?.email || '').trim().toLowerCase()));
+
+    function showChallenge(res, flow, error = '', status = 200) {
+      return res.set('Referrer-Policy', 'same-origin').status(status).render('staff-auth/verify', {
+        flow, error, passwordStep: flow.stage === 'NEW_PASSWORD_REQUIRED',
+      });
+    }
+
+    app.get('/verify', (req, res) => {
+      const current = readPending(req);
+      return current ? showChallenge(res, current.flow) : res.redirect('/admin/login?mfa=failed');
+    });
+
+    app.post('/verify', async (req, res) => {
+      const current = readPending(req);
+      if (!current) return res.redirect(303, '/admin/login?mfa=failed');
+      const { token, flow } = current;
+      const submitted = req.body?.csrf;
+      if (req.headers.origin !== origin || typeof submitted !== 'string' || !/^[a-f0-9]{64}$/.test(submitted)
+        || !timingSafeEqual(Buffer.from(submitted, 'hex'), Buffer.from(flow.csrf, 'hex'))) {
+        return showChallenge(res, flow, 'This page expired. Reload it and try again.', 403);
+      }
+      const passwordStep = flow.stage === 'NEW_PASSWORD_REQUIRED';
+      const value = passwordStep ? req.body.password : String(req.body.code || '').trim();
+      if (passwordStep ? typeof value !== 'string' || value.length < 8 || value.length > 256 : !/^\d{6}$/.test(value)) {
+        return showChallenge(res, flow, passwordStep ? 'Enter a new password of at least eight characters.' : 'Enter the six-digit code.', 400);
+      }
+      pending.delete(token);
+      flow.attempts++;
+      try {
+        const result = await cognito.send(new RespondToAuthChallengeCommand({
+          ClientId: clientId, Session: flow.session, ChallengeName: flow.stage,
+          ChallengeResponses: {
+            ...challengeParameters(flow.email),
+            [passwordStep ? 'NEW_PASSWORD' : codeFields[flow.stage]]: value,
+          },
+        }));
+        if (passwordStep) {
+          const next = result.AuthenticationResult ? await requestPassword(flow.email, value) : result;
+          if (Object.hasOwn(codeFields, next.ChallengeName) && trackChallenge(req, res, flow.portal, flow.email, next)) {
+            return res.redirect(303, '/staff-auth/verify');
+          }
+        } else if (result.AuthenticationResult?.AccessToken) {
+          const account = await findAccount(flow.email);
+          if (account?.enrolled && account.status === 'CONFIRMED' && await signIn[flow.portal](req, res, flow.email)) {
+            res.clearCookie(pendingCookie, pendingOptions);
+            return res.redirect(303, routes[flow.portal].success);
+          }
+        }
+      } catch (error) {
+        const retry = ['CodeMismatchException', 'InvalidPasswordException', 'PasswordHistoryPolicyViolationException'];
+        if (retry.includes(error.name) && flow.expiresAt > Date.now() && flow.attempts < 5) {
+          pending.set(token, flow);
+          return showChallenge(res, flow, passwordStep ? 'Choose a different password with upper and lowercase letters, a number, and a symbol.'
+            : 'That code did not match. Try the latest code from your email.', 400);
+        }
+        console.error('Staff email code verification failed:', error.name);
+      }
+      res.clearCookie(pendingCookie, pendingOptions);
+      return res.redirect(303, routes[flow.portal].error);
+    });
 
     app.get('/callback', async (req, res) => {
       res.clearCookie(flowCookie, cookieOptions);
@@ -182,7 +306,7 @@ function createStaffMfa(env = process.env) {
     return app;
   }
 
-  return { router, enrollmentError, start };
+  return { router, enrollmentError, beginPassword };
 }
 
 module.exports = { createStaffMfa };

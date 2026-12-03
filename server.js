@@ -115,7 +115,7 @@ if (staffMfa) {
     field: (req, res, email) => field.signInFieldWithMfa(fieldDb, req, res, email),
   }));
 }
-app.use('/field', (req, res) => field.handler(req, res, fieldDb, Boolean(staffMfa)));
+app.use('/field', (req, res) => field.handler(req, res, fieldDb, staffMfa));
 
 app.locals.asset = (file) => {
   try {

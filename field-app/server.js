@@ -362,20 +362,25 @@ function verify(res, email, password) {
   return person;
 }
 
-async function login(req, res, db, staffMfaEnabled) {
+async function login(req, res, db, staffMfa) {
   const body = await readJson(req, res);
   if (!body) return;
-  if (staffMfaEnabled && !body.password) {
+  if (staffMfa) {
     const email = String(body.email || '').trim().toLowerCase();
-    if (email.length > 254 || !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) {
-      return send(res, 400, { error: 'Enter a valid email address.' });
+    if (email.length > 254 || !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)
+      || typeof body.password !== 'string' || !body.password || body.password.length > 256) {
+      return send(res, 400, { error: 'Enter your staff email address and password.' });
     }
-    if (email !== pilotEmail) return send(res, 200, { mfaRequired: true });
     if (!db) return send(res, 503, { error: 'Staff access cannot be checked right now.' });
-    const access = await db('Staff').where({ StaffEmail: email }).first('StaffMFA');
-    return send(res, 200, access?.StaffMFA ? { mfaRequired: true } : { passwordRequired: true });
+    const access = await db('Staff').where({ StaffEmail: email }).first('StaffMFA', 'Clearance');
+    if (access?.StaffMFA && mfaFieldRoles.includes(access.Clearance)
+      && await staffMfa.beginPassword(req, res, 'field', email, body.password)) {
+      return send(res, 200, { verifyCode: true });
+    }
+    if (email !== pilotEmail || access?.StaffMFA) {
+      return send(res, 401, { error: 'Email or password was not recognized, or the code could not be sent.' });
+    }
   }
-  if (staffMfaEnabled && !pilotEmail) return send(res, 403, { error: 'Start again by entering your email address.' });
   const person = verify(res, body.email, body.password);
   if (!person) return;
   const headers = {};
@@ -388,7 +393,7 @@ async function login(req, res, db, staffMfaEnabled) {
     if (!access || access.Clearance === 'None') {
       return send(res, 403, { error: 'This staff account does not have access to the field app' });
     }
-    if (access.StaffMFA) return send(res, 403, { error: 'Start again by entering your email address.' });
+    if (access.StaffMFA) return send(res, 403, { error: 'Sign-in is temporarily unavailable for this account.' });
     headers['Set-Cookie'] = issueSession(req, person, false);
   }
   send(res, 200, { name: person.name, email: person.email, role: person.role }, headers);
@@ -458,7 +463,8 @@ async function serveStatic(req, res, pathname) {
 
 // Handles one request. Paths are relative to wherever the app is mounted:
 // "/" on its own, or "/field/" inside the main site (see module.exports).
-async function handler(req, res, db, staffMfaEnabled = false) {
+async function handler(req, res, db, staffMfa = null) {
+  const staffMfaEnabled = Boolean(staffMfa);
   // Inside the main site, "/field" must become "/field/" so the app's
   // relative links (app.css, api/…) resolve under /field/.
   if (req.originalUrl && req.url.split('?')[0] === '/' && !req.originalUrl.split('?')[0].endsWith('/')) {
@@ -484,7 +490,7 @@ async function handler(req, res, db, staffMfaEnabled = false) {
       if (person) return send(res, 200, person);
       return;
     }
-    if (pathname === '/api/login' && req.method === 'POST') return await login(req, res, db, staffMfaEnabled);
+    if (pathname === '/api/login' && req.method === 'POST') return await login(req, res, db, staffMfa);
     if (pathname === '/api/logout' && req.method === 'POST') {
       sessions.delete(sessionToken(req));
       return send(res, 200, { ok: true }, { 'Set-Cookie': sessionCookie('', 0) });
