@@ -8,7 +8,7 @@ const s3 = photoBucket ? new S3Client({ region: process.env.FIELD_PHOTO_REGION |
 const sessions = new Map();
 const lockouts = new Map();
 const sessionDuration = 8 * 60 * 60 * 1000;
-const inquiryStatuses = ['New', 'Contacted', 'In conversation', 'Partner/Donor', 'Closed'];
+const inquiryStatuses = ['New', 'Contacted', 'In conversation', 'Partner/Donor', 'Closed', 'Do not contact'];
 const adminRoles = ['Admin', 'Editor', 'Viewer'];
 
 function localCalendarDate(value) {

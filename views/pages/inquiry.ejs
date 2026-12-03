@@ -83,11 +83,14 @@
           </label>
 
           <div class="form-two-col">
-            <label class="form-field"><span>Name <span aria-hidden="true">*</span></span><input name="name" autocomplete="name" required></label>
-            <label class="form-field"><span>Email <span aria-hidden="true">*</span></span><input type="email" name="email" autocomplete="email" required></label>
+            <label class="form-field"><span>First name <span aria-hidden="true">*</span></span><input name="firstName" maxlength="100" autocomplete="given-name" required></label>
+            <label class="form-field"><span>Last name (optional)</span><input name="lastName" maxlength="100" autocomplete="family-name"></label>
           </div>
           <div class="form-two-col">
+            <label class="form-field"><span>Email <span aria-hidden="true">*</span></span><input type="email" name="email" autocomplete="email" required></label>
             <label class="form-field"><span>Phone (optional)</span><input type="tel" name="phone" autocomplete="tel"></label>
+          </div>
+          <div class="form-two-col">
             <label class="form-field"><span>Country or state <span aria-hidden="true">*</span></span>
               <select name="country" autocomplete="country-name" required><option value="">Choose one</option><option>Solomon Islands</option><option>United States</option><option>Australia</option><option>Other</option></select>
             </label>
@@ -126,7 +129,7 @@
             <label class="form-field"><span>University or program (optional)</span><input name="program"></label>
           </div>
           <label class="form-field"><span>Message <span aria-hidden="true">*</span></span><textarea name="message" rows="5" required></textarea></label>
-          <label class="consent-check newsletter-check"><input type="checkbox" name="newsletter" value="yes"><span>I’d also like to receive occasional updates.</span></label>
+          <label class="consent-check newsletter-check"><input type="checkbox" name="newsletter" value="yes"><span>Sign me up for the SR&amp;C email newsletter with occasional updates.</span></label>
           <label class="consent-check">
             <input type="checkbox" name="contactConsent" value="yes" required>
             <span>
@@ -146,8 +149,70 @@
 
           <button class="btn btn-sun" type="submit">Send inquiry</button>
         </form>
+        <dialog class="contact-review-dialog" data-contact-review-dialog aria-labelledby="contact-review-heading" aria-describedby="contact-review-description">
+          <div class="contact-review-dialog-inner">
+            <p class="eyebrow">Before you send</p>
+            <h2 id="contact-review-heading">Review your contact details</h2>
+            <p id="contact-review-description">Please check these details. If this email has been used before, the name and phone will update on the shared contact record and appear with all inquiries linked to it.</p>
+            <div class="contact-review-fields">
+              <label class="form-field"><span>First name</span><input type="text" data-review-first-name maxlength="100" required autocomplete="given-name" autofocus></label>
+              <label class="form-field"><span>Last name (optional)</span><input type="text" data-review-last-name maxlength="100" autocomplete="family-name"></label>
+              <label class="form-field"><span>Email</span><input type="email" data-review-email maxlength="254" required autocomplete="email"></label>
+              <label class="form-field"><span>Phone (optional)</span><input type="tel" data-review-phone maxlength="30" autocomplete="tel"></label>
+              <label class="consent-check contact-review-newsletter"><input type="checkbox" data-review-newsletter><span>Sign me up for the SR&amp;C email newsletter with occasional updates.<small>Leaving this unchecked won’t remove an earlier newsletter opt-in.</small></span></label>
+            </div>
+            <div class="contact-review-actions">
+              <button class="btn btn-outline" type="button" data-review-cancel>Cancel and edit</button>
+              <button class="btn btn-sun" type="button" data-review-confirm>Confirm and send inquiry</button>
+            </div>
+          </div>
+        </dialog>
         <script>
           (() => {
+            const form = document.querySelector('.inquiry-form');
+            const dialog = document.querySelector('[data-contact-review-dialog]');
+            const firstNameInput = form?.querySelector('[name="firstName"]');
+            const lastNameInput = form?.querySelector('[name="lastName"]');
+            const emailInput = form?.querySelector('[name="email"]');
+            const phoneInput = form?.querySelector('[name="phone"]');
+            const newsletterInput = form?.querySelector('[name="newsletter"]');
+            const reviewFirstName = dialog?.querySelector('[data-review-first-name]');
+            const reviewLastName = dialog?.querySelector('[data-review-last-name]');
+            const reviewEmail = dialog?.querySelector('[data-review-email]');
+            const reviewPhone = dialog?.querySelector('[data-review-phone]');
+            const reviewNewsletter = dialog?.querySelector('[data-review-newsletter]');
+            let approved = false;
+
+            form?.addEventListener('submit', (event) => {
+              if (approved) {
+                approved = false;
+                return;
+              }
+              event.preventDefault();
+              reviewFirstName.value = firstNameInput.value;
+              reviewLastName.value = lastNameInput.value;
+              reviewEmail.value = emailInput.value;
+              reviewPhone.value = phoneInput.value;
+              reviewNewsletter.checked = newsletterInput.checked;
+              dialog.showModal();
+            });
+            dialog?.querySelector('[data-review-cancel]')?.addEventListener('click', () => {
+              dialog.close();
+              firstNameInput.focus();
+            });
+            dialog?.querySelector('[data-review-confirm]')?.addEventListener('click', () => {
+              if (!reviewFirstName.reportValidity() || !reviewEmail.reportValidity()) return;
+              firstNameInput.value = reviewFirstName.value;
+              lastNameInput.value = reviewLastName.value;
+              emailInput.value = reviewEmail.value;
+              phoneInput.value = reviewPhone.value;
+              newsletterInput.checked = reviewNewsletter.checked;
+              if (!form.reportValidity()) return;
+              dialog.close();
+              approved = true;
+              form.requestSubmit();
+            });
+
             const type = document.querySelector('[name="inquiryType"]');
             const field = document.querySelector('[data-giving-range-field]');
             const range = field?.querySelector('[name="givingRange"]');
