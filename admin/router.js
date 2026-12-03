@@ -1,3 +1,5 @@
+const { reviewLimit } = require('../services/adminOverview');
+const { currentOverviewRange, loadOverview, applyOverviewAi } = require('../services/adminOverviewCache');
 const crypto = require('node:crypto');
 const express = require('express');
 const multer = require('multer');
@@ -233,7 +235,7 @@ function staffNotice(code) {
   return ({ created: 'Staff account created.', invited: 'Staff account saved. Cognito sign-in is ready.', updated: 'Staff account updated.', 'password-reset': 'Temporary Cognito password set. Share it with the employee through an approved private channel.', deleted: 'Staff account deleted.' })[code] || '';
 }
 
-function createAdminRouter(db, staffMfa, passwordSetup, newsletters, draftNewsletter, notifyInquiryAssignment, reviewReport) {
+function createAdminRouter(db, staffMfa, passwordSetup, newsletters, draftNewsletter, notifyInquiryAssignment, reviewOverview, overviewCache) {
   const router = express.Router();
   router.use((req, res, next) => {
     res.set('Cache-Control', 'no-store');
@@ -555,13 +557,15 @@ function createAdminRouter(db, staffMfa, passwordSetup, newsletters, draftNewsle
         pillar: String(req.query.pillar || ''),
         search: String(req.query.q || '').trim().slice(0, 100),
       };
-      const [inquiries, staff] = await Promise.all([
+      const [inquiries, staff, savedOverview] = await Promise.all([
         inquiryQuery(db, filters),
         db('Staff').select('StaffEmail', 'StaffFirst', 'StaffLast').orderBy('StaffLast'),
+        res.locals.canEdit && overviewCache ? overviewCache.read('inquiries') : null,
       ]);
+      if (req.method === 'GET' && res.locals.canEdit) overviewCache?.refreshAfterResponse('inquiries', res);
       const agedInquiries = inquiries.map((item) => addInquiryAging(item));
       return res.render('admin/inquiries', {
-        title: 'Inquiry manager', inquiries: agedInquiries, filters, staff,
+        title: 'Inquiry manager', inquiries: agedInquiries, filters, staff, savedOverview,
         statuses: inquiryStatuses,
         types: ['donor', 'funder', 'university', 'business', 'volunteer', 'other'],
         pillars: ['education', 'water-shelter', 'jobs', 'humanitarian'],
@@ -636,6 +640,59 @@ function createAdminRouter(db, staffMfa, passwordSetup, newsletters, draftNewsle
       return res.send(output.join('\r\n'));
     } catch (err) { return next(err); }
   });
+  function overview(type) {
+    const isField = type === 'entries';
+    const title = isField ? 'Field reports overview' : 'Inquiries overview';
+
+    return async (req, res, next) => {
+      const range = currentOverviewRange();
+      const input = req.method === 'POST' ? req.body : req.query;
+      const from = typeof input.from === 'string' ? validIsoDate(input.from) : range.from;
+      const to = typeof input.to === 'string' ? validIsoDate(input.to) : range.to;
+      const days = (Date.parse(to) - Date.parse(from)) / 86400000 + 1;
+      const view = {
+        title, active: type, groupLabel: isField ? 'Pillar' : 'Inquiry type', from, to,
+        csrf: csrfFor(req), aiEnabled: Boolean(reviewOverview), reviewLimit,
+        total: 0, groups: [], reviewed: 0, sentToAi: 0, duplicates: [], missing: [],
+        flags: [], aiState: 'idle', error: '',
+      };
+      if (!from || !to || days < 1 || days > 90) {
+        view.error = 'Choose a valid date range of up to 90 days.';
+        return res.status(400).render('admin/overview-review', view);
+      }
+
+      try {
+        if (req.method === 'GET' && from === range.from && to === range.to && overviewCache) {
+          overviewCache.refreshAfterResponse(type, res);
+          const saved = await overviewCache.read(type);
+          if (saved) return res.render('admin/overview-review', { ...view, ...saved });
+        }
+        const { items, summary } = await loadOverview(db, type, from, to);
+        Object.assign(view, summary);
+        if (req.method === 'POST' && reviewOverview) {
+          try {
+            Object.assign(view, await applyOverviewAi(reviewOverview, type, items, summary));
+          } catch (err) {
+            console.warn('Admin overview AI review failed', err.name);
+            view.aiState = 'unavailable';
+          }
+        }
+        return res.render('admin/overview-review', view);
+      } catch (err) { return next(err); }
+    };
+  }
+
+  for (const type of ['entries', 'inquiries']) {
+    const path = '/' + type + '/overview';
+    const render = overview(type);
+    router.get(path, requireRole('Admin', 'Editor'), render);
+    router.get(path + '.json', requireRole('Admin', 'Editor'), async (req, res) => {
+      const saved = overviewCache ? await overviewCache.read(type) : null;
+      return res.json({ overview: saved });
+    });
+    router.post(path, requireRole('Admin', 'Editor'), verifyAdminCsrf, render);
+  }
+
   router.get('/inquiries/:id', async (req, res, next) => {
     try {
       const inquiry = await db('Inquiry as i').join('User as u', 'i.UserEmail', 'u.UserEmail')
@@ -721,12 +778,13 @@ function createAdminRouter(db, staffMfa, passwordSetup, newsletters, draftNewsle
         dateFrom: validIsoDate(String(req.query.from || '')),
         dateTo: validIsoDate(String(req.query.to || '')),
       };
-      const [entries, staffRows, typeRows, pillarRows, provinceRows] = await Promise.all([
+      const [entries, staffRows, typeRows, pillarRows, provinceRows, savedOverview] = await Promise.all([
         entryQuery(db, raw),
         db('Staff').select('StaffEmail', 'StaffFirst', 'StaffLast').orderBy('StaffLast').orderBy('StaffFirst'),
         db('Entry').distinct('EntryType').orderBy('EntryType'),
         db('Entry').distinct('Pillar').orderBy('Pillar'),
         db('Entry').distinct('Province').orderBy('Province'),
+        res.locals.canEdit && overviewCache ? overviewCache.read('entries') : null,
       ]);
       const types = typeRows.map((row) => row.EntryType).filter(Boolean);
       const pillars = pillarRows.map((row) => row.Pillar).filter(Boolean);
@@ -738,8 +796,9 @@ function createAdminRouter(db, staffMfa, passwordSetup, newsletters, draftNewsle
         ...raw,
         status: entryStatuses.includes(raw.status) ? raw.status : '',
       };
+      if (req.method === 'GET' && res.locals.canEdit) overviewCache?.refreshAfterResponse('entries', res);
       return res.render('admin/entries', {
-        title: 'Record review', entries, filters, statuses: entryStatuses, types, pillars, provinces, staff: staffRows,
+        title: 'Record review', entries, filters, statuses: entryStatuses, types, pillars, provinces, staff: staffRows, savedOverview,
         notice: ({
           updated: 'Record status updated.',
           deleted: 'Field record and its linked data were permanently deleted.',
@@ -764,7 +823,7 @@ function createAdminRouter(db, staffMfa, passwordSetup, newsletters, draftNewsle
       return res.redirect(302, url);
     } catch (err) { return next(err); }
   });
-  async function renderEntry(req, res, next) {
+  router.get('/entries/:id', async (req, res, next) => {
     const id = Number(req.params.id);
     if (!Number.isSafeInteger(id) || id < 1 || id > 2147483647) {
       return res.status(404).render('admin/not-found', { title: 'Record not found' });
@@ -778,40 +837,11 @@ function createAdminRouter(db, staffMfa, passwordSetup, newsletters, draftNewsle
         db('EntryMetricPhoto as ep').join('Photo as p', 'ep.PhotoID', 'p.PhotoID').where('ep.EntryID', entry.EntryID).select('p.PhotoID', 'p.Description'),
       ]);
       const photoItems = photos.map((photo) => ({ ...photo, url: '/admin/entries/' + entry.EntryID + '/photos/' + photo.PhotoID }));
-      let review = null;
-      if (req.method === 'POST') {
-        const duplicates = await db('Entry as candidate').join('Entry as current', function () {
-          this.on('candidate.Date', '=', 'current.Date')
-            .andOn('candidate.ProjOrBus', '=', 'current.ProjOrBus')
-            .andOn('candidate.EntryType', '=', 'current.EntryType')
-            .andOn('candidate.City', '=', 'current.City')
-            .andOn('candidate.Province', '=', 'current.Province');
-        }).where('current.EntryID', id).whereNot('candidate.EntryID', id)
-          .orderBy('candidate.EntryID', 'desc').limit(5)
-          .select('candidate.EntryID', 'candidate.Status');
-        const checks = [];
-        if (!metrics.length) checks.push('No metrics are attached. Ask which outcomes, if any, should be counted.');
-        if (!entry.Note?.trim()) checks.push('No field note is attached. Ask for context if the activity or measures are unclear.');
-        if (!photos.length) checks.push('No evidence photos are linked. Confirm what evidence is appropriate for this activity.');
-        review = { duplicates, checks, findings: [], aiUnavailable: false };
-        if (reviewReport && metrics.length) {
-          try {
-            review.findings = await reviewReport({ entry, metrics });
-          } catch (err) {
-            console.warn('Field report AI review failed', err.name);
-            review.aiUnavailable = true;
-          }
-        }
-      }
       return res.render('admin/entry-detail', {
         title: 'Record review', entry, metrics, photos: photoItems, csrf: csrfFor(req),
-        review, aiReviewEnabled: Boolean(reviewReport),
       });
     } catch (err) { return next(err); }
-  }
-
-  router.get('/entries/:id', renderEntry);
-  router.post('/entries/:id/review', requireRole('Admin', 'Editor'), verifyAdminCsrf, renderEntry);
+  });
 
   router.post('/entries/:id/status', requireRole('Admin', 'Editor'), async (req, res, next) => {
     try {

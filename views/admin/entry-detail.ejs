@@ -15,37 +15,7 @@
     <% if (!photos.length) { %><p class="muted">No photos are linked to this record.</p><% } else { %><ul class="photo-list"><% photos.forEach((photo) => { %><li><img class="evidence-photo" src="<%= photo.url %>" alt="<%= photo.Description %>" loading="lazy"><span><%= photo.Description %></span></li><% }) %></ul><% } %>
   </section>
   <% if (canEdit) { %><section class="panel">
-    <h2 id="report-review">Check this report</h2>
-    <p class="muted">Check for missing information and possible duplicates before making a review decision.</p>
-    <% if (aiReviewEnabled) { %><p class="muted">AI also checks the pillar, activity and reported metrics for questions worth following up on.</p><% } %>
-    <form method="post" action="/admin/entries/<%= entry.EntryID %>/review#report-review" class="stack-form">
-      <input type="hidden" name="csrf" value="<%= csrf %>">
-      <button class="button button-secondary" type="submit">Run review</button>
-    </form>
-    <% if (review) { %>
-      <h3 class="subheading">Report checks</h3>
-      <% if (review.checks.length) { %>
-        <ul><% review.checks.forEach((check) => { %><li><%= check %></li><% }) %></ul>
-      <% } %>
-      <% if (review.duplicates.length) { %>
-        <p>These records match the project, activity, date and location. Check whether they describe the same work.</p>
-        <ul><% review.duplicates.forEach((match) => { %>
-          <li><a href="/admin/entries/<%= match.EntryID %>">Field record #<%= match.EntryID %></a> · <%= match.Status %></li>
-        <% }) %></ul>
-      <% } %>
-      <% if (!review.checks.length && !review.duplicates.length) { %><p class="muted">No missing items or matching records found in these checks.</p><% } %>
-      <% if (aiReviewEnabled && metrics.length) { %>
-        <h3 class="subheading">AI follow-up questions</h3>
-        <% if (review.aiUnavailable) { %>
-          <p role="status">AI review is temporarily unavailable. You can retry or continue reviewing the report.</p>
-        <% } else if (review.findings.length) { %>
-          <ul><% review.findings.forEach((item) => { %>
-            <li><strong><%= item.metric %></strong><p><%= item.concern %> <%= item.question %></p></li>
-          <% }) %></ul>
-        <% } else { %><p class="muted">AI found no specific metric questions to raise. Verify the report before approving.</p><% } %>
-      <% } %>
-    <% } %>
-    <h2 class="subheading">Approve public reporting</h2>
+    <h2>Approve public reporting</h2>
     <p class="muted">Approved records are the source for future public results. Check the metrics and context before approving.</p>
     <form method="post" action="/admin/entries/<%= entry.EntryID %>/status" class="stack-form">
       <label>Review status<select name="status" required><option value="Pending" <%= entry.Status === 'Pending' ? 'selected' : '' %>>Pending</option><option value="Approved" <%= entry.Status === 'Approved' ? 'selected' : '' %>>Approved</option><option value="Rejected" <%= entry.Status === 'Rejected' ? 'selected' : '' %>>Rejected</option></select></label>
