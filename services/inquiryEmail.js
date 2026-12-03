@@ -10,7 +10,7 @@ const acknowledgment = {
 };
 const emailPattern = /^[^\s@<>,;]+@[^\s@<>,;]+\.[^\s@<>,;]+$/;
 
-function renderEmail({ title, html, link }) {
+function renderEmail({ title, html, link, button = 'Open inquiry' }) {
   return `<!doctype html>
   <html lang="en">
   <head>
@@ -42,7 +42,7 @@ function renderEmail({ title, html, link }) {
             <h1 class="receipt-title" style="margin:15px 0 14px;color:#142c44;letter-spacing:-1px;font:700 37px/1.12 Montserrat,Arial,Helvetica,sans-serif">${title}</h1>
             <p style="margin:0;color:#33485b;font:18px/1.6 Georgia,'Times New Roman',serif">${html}</p>
             ${link ? `<table role="presentation" cellspacing="0" cellpadding="0" style="margin-top:21px">
-              <tr><td bgcolor="#142c44"><a href="${link}" style="display:block;padding:12px 20px;color:#fff;font:bold 15px/1.35 Arial,sans-serif;text-decoration:none">Open inquiry</a></td></tr>
+              <tr><td bgcolor="#142c44"><a href="${link}" style="display:block;padding:12px 20px;color:#fff;font:bold 15px/1.35 Arial,sans-serif;text-decoration:none">${button}</a></td></tr>
             </table>` : ''}
           </td></tr>
           <tr><td height="7" bgcolor="#142c44" style="background:#142c44;font-size:0;line-height:0">&nbsp;</td></tr>
@@ -85,6 +85,17 @@ function createInquiryEmails(env = process.env) {
 
   return {
     acknowledge: (email) => send(email, acknowledgment),
+    confirmNewsletter(email, link) {
+      const copy = 'Confirm your email to get Solomon Rise & Care newsletters. If you didn’t ask for this, ignore this email and nothing will change.';
+      return send(email, {
+        subject: 'Confirm your SR&C newsletter subscription',
+        title: 'Confirm your subscription',
+        text: copy + '\n\nConfirm: ' + link,
+        html: 'Confirm your email to get Solomon Rise &amp; Care newsletters. If you didn’t ask for this, ignore this email and nothing will change.',
+        link, button: 'Confirm subscription',
+      });
+    },
+    origin,
     notifyAssignment(email, id) {
       const link = origin + '/admin/inquiries/' + id;
       const copy = 'An inquiry has been assigned to you. Sign in to the SR&C staff portal to review it.';
