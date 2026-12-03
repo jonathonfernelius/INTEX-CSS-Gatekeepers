@@ -42,12 +42,12 @@
           <article class="document-card">
 
             <% const fileType = document.OriginalFilename
-              .split('.')
+              ?.split('.')
               .pop()
               .toUpperCase(); %>
 
             <span class="document-type">
-              <%= fileType %> DOCUMENT
+              <%= fileType ? fileType + ' DOCUMENT' : 'NEWSLETTER' %>
             </span>
 
             <h3><%= document.Title %></h3>
@@ -75,11 +75,11 @@
                  target="_blank"
                  rel="noopener noreferrer"
                <% } %>
-               aria-label="<%= fileType === 'PDF' ? 'View' : 'Download' %> <%= document.Title %> (<%= fileType %>)">
+               aria-label="<%= fileType ? (fileType === 'PDF' ? 'View' : 'Download') : 'Read' %> <%= document.Title %>">
 
               <%= fileType === 'PDF'
                 ? 'View PDF'
-                : 'Download ' + fileType %>
+                : fileType ? 'Download ' + fileType : 'Read newsletter' %>
 
               <span aria-hidden="true">&rarr;</span>
 

@@ -38,7 +38,7 @@ const publicPages = require('./data/public-pages');
 const { createAdminRouter, signInAdminWithMfa, signInAdminWithPassword } = require('./admin/router');
 const { createStaffMfa } = require('./services/staffMfa');
 const { createPasswordSetup } = require('./services/staffPasswords');
-const { createNewsletters } = require('./services/newsletters');
+const { createNewsletters, newsletterSections } = require('./services/newsletters');
 const universityProjects = require('./data/university-projects');
 const { getDocumentUrl } = require('./services/documentService');
 
@@ -73,6 +73,7 @@ app.disable('x-powered-by');
 app.set('trust proxy', 1);
 
 app.use(compression());
+app.use('/admin/documents', express.urlencoded({ extended: false, limit: '100kb' }));
 app.use(express.urlencoded({ extended: false, limit: '16kb' }));
 
 app.use((req, res, next) => {
@@ -258,6 +259,12 @@ app.get('/documents/:id/view', async (req, res) => {
 
     if (!document) {
       return res.sendStatus(404);
+    }
+    if (!document.StorageKey) {
+      return res.render('pages/newsletter-issue', {
+        ...content, ...publicPages, title: document.Title, isHome: false, currentPage: 'newsletters',
+        sections: newsletterSections(document.NewsletterEmailBody || ''),
+      });
     }
 
     const url = await getDocumentUrl(

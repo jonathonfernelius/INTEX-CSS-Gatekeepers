@@ -44,9 +44,11 @@ test('publishing emails only opted-in test recipients and honors unsubscribe', {
       CREATE TABLE "Document" ("DocumentID" INTEGER PRIMARY KEY, "Category" TEXT NOT NULL, "IsPublished" BOOL NOT NULL,
       "Title" TEXT NOT NULL, "Description" TEXT, "StorageKey" TEXT, "OriginalFilename" TEXT);
       CREATE TABLE "AdminAuditLog" ("EntityType" TEXT, "EntityID" TEXT, "Action" TEXT, "Details" JSONB);`);
-    await db('Document').insert({ DocumentID: 99, Category: 'newsletters', IsPublished: false, Title: 'Archived issue' });
+    await db('Document').insert({ DocumentID: 99, Category: 'newsletters', IsPublished: false, Title: 'Archived issue',
+      StorageKey: 'archived.pdf', OriginalFilename: 'archived.pdf' });
     await db('AdminAuditLog').insert({ EntityType: 'Document', EntityID: '99', Action: 'published' });
     await db.raw(readFileSync(join(__dirname, '../migrations/002_newsletter_delivery.sql'), 'utf8'));
+    await db.raw(readFileSync(join(__dirname, '../migrations/003_newsletter_email_content.sql'), 'utf8'));
     await db('User').insert([first, second, 'outside@example.test'].map((UserEmail) => ({ UserEmail, Newsletter: true })));
     await db('Document').insert([1, 2, 3, 4].map((DocumentID) => ({
       DocumentID, Category: 'newsletters', IsPublished: true, Title: 'Field stories <2026>',
@@ -69,7 +71,7 @@ test('publishing emails only opted-in test recipients and honors unsubscribe', {
     assert.deepEqual(sent.map((message) => message.Destination.ToAddresses[0]).sort(), [first, second]);
     assert.match(sent[0].Content.Simple.Subject.Data, /^\[TEST\]/);
     assert.match(sent[0].Content.Simple.Body.Html.Data, /Field stories &lt;2026&gt;/);
-    assert.equal(sent[0].Content.Simple.Attachments[0].FileName, 'newsletter.pdf');
+    assert.ok(sent[0].Content.Simple.Attachments.some((attachment) => attachment.FileName === 'newsletter.pdf'));
 
     const app = express();
     app.set('view engine', 'ejs');
@@ -100,6 +102,27 @@ test('publishing emails only opted-in test recipients and honors unsubscribe', {
     })).status, 200);
     await queue(3);
     assert.equal(await newsletters.runOnce(), false);
+
+    const previewIssue = { Title: 'Inside the email', NewsletterEmailBody: '## From the field\nA story with <markup>.',
+      IsPublished: false };
+    assert.equal(await newsletters.sendTest(previewIssue), 2);
+    const previewMessage = sent[3].Content.Simple;
+    assert.match(previewMessage.Body.Html.Data, /<h2 [^>]*>From the field<\/h2>/);
+    assert.match(previewMessage.Body.Html.Data, /A story with &lt;markup&gt;\./);
+    assert.match(previewMessage.Body.Text.Data, /From the field\n\nA story/);
+    assert.equal(previewMessage.Attachments.length, 1);
+    assert.equal(previewMessage.Attachments[0].ContentId, 'srca-newsletter-logo');
+    assert.doesNotMatch(previewMessage.Body.Html.Data, /Read this issue online/);
+    const previewAddress = sent[3].Destination.ToAddresses[0];
+    await db('User').where('UserEmail', previewAddress).update({ Newsletter: true });
+    const previewToken = (await db('NewsletterTestRecipient').where('UserEmail', previewAddress).first()).NewsletterUnsubscribeToken;
+    const testUnsubscribe = await fetch(endpoint.replace(NewsletterUnsubscribeToken, 'test/' + previewToken), {
+      method: 'POST', body: new URLSearchParams({ confirm: 'yes' }),
+    });
+    assert.equal(testUnsubscribe.status, 200);
+    assert.equal((await db('User').where('UserEmail', previewAddress).first()).Newsletter, true);
+    assert.equal(await newsletters.sendTest(previewIssue), 1);
+    assert.notEqual(sent.at(-1).Destination.ToAddresses[0], previewAddress);
   } finally {
     if (server) await new Promise((resolve) => server.close(resolve));
     await db.raw('DROP SCHEMA IF EXISTS ?? CASCADE', [schema]);

@@ -56,13 +56,15 @@
       form.addEventListener('submit', (event) => {
         const file = input.files[0];
 
-        if (
-          !file ||
-          !allowedExtensions.has(
-            file.name.split('.').pop().toLowerCase()
-          ) ||
-          file.size > 10 * 1024 * 1024
-        ) {
+        const emailContent = form.elements.emailContent?.value.trim();
+        if (!file && !emailContent) {
+          event.preventDefault();
+          message.textContent = form.elements.emailContent
+            ? 'Add email content or choose a document.'
+            : 'Choose a document.';
+          return;
+        }
+        if (file && (!allowedExtensions.has(file.name.split('.').pop().toLowerCase()) || file.size > 10 * 1024 * 1024)) {
           event.preventDefault();
 
           message.textContent =
@@ -71,7 +73,7 @@
           return;
         }
 
-        message.textContent = 'Uploading document…';
+        message.textContent = file ? 'Uploading document…' : 'Saving newsletter…';
 
         form.querySelector('button[type="submit"]').disabled = true;
       });

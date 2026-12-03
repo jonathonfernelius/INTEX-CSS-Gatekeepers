@@ -271,7 +271,8 @@ Cognito provider and staff records.
 
 ### Emailing published newsletters
 
-Apply `migrations/002_newsletter_delivery.sql` first. The Beanstalk database
+Apply `migrations/002_newsletter_delivery.sql` and
+`migrations/003_newsletter_email_content.sql` first. The Beanstalk database
 user needs access to create issue and delivery rows, update delivery status,
 and read and update newsletter preferences on `User`. The Beanstalk instance
 role needs `ses:SendEmail` scoped to the verified sender identity and must
@@ -284,10 +285,18 @@ test inboxes. `NEWSLETTER_REGION` defaults to `us-east-2`. Use test inboxes that
 have explicitly opted in on the inquiry form. Confirm the newsletter use
 case with AWS before setting `NEWSLETTER_MODE=live`.
 
-Publish a new test newsletter from Admin → Documents and check for the
-attachment and the Unsubscribe button. Unsubscribe one inbox and publish a
-second issue. Saving a draft, re-publishing the same issue, and publishing a
-governance document do not queue newsletter mail.
+Write the complete issue in the **Email content** field in Admin → Documents
+→ Newsletters. Separate paragraphs with blank lines and start section headings
+with `##`. The app renders the content as branded HTML and plain text. Staff
+can save a draft without a file. A PDF can still be uploaded for the public
+newsletter page, and an existing PDF-only issue still sends as an attachment.
+
+Save a draft, reopen **Edit details**, and choose **Send test email** to send the
+current editor content to the configured test inboxes. Test unsubscribe applies
+to the preview list only. To test scheduled delivery, publish a test issue,
+unsubscribe one inbox from that issue, and publish another. Saving a draft,
+re-publishing the same issue, and publishing a governance document do not queue
+newsletter mail.
 
 Use `NewsletterDelivery` to review queued, sent, skipped, and failed messages.
 A delivery left in `sending` by an interrupted process requires checking SES
