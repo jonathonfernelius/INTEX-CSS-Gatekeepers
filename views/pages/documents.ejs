@@ -1,103 +1,97 @@
 <%- include('../partials/head') %>
 
-<section class="section-pad" aria-labelledby="page-heading">
-  <div class="wrap">
-    <h1 class="section-title" id="page-heading">
-      <%= title %>
-    </h1>
+<%
+  const commitments = [
+    { title: 'Responsible stewardship', text: 'All expenditures are reviewed and approved to ensure resources are used responsibly.', icon: 'M12 22s8-4 8-11V5l-8-3-8 3v6c0 7 8 11 8 11z M9 12l2 2 4-4' },
+    { title: 'Transparent reporting', text: 'We use cash-based accounting and provide monthly financial reports to donors and authorities.', icon: 'M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z M14 2v6h6 M8 13h8 M8 17h8' },
+    { title: 'Community-led decisions', text: 'Local Church leaders help identify needs, and a committee guides decisions in consultation with donors and partners.', icon: 'M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2 M22 21v-2a4 4 0 0 0-3-3.9 M16 3.1a4 4 0 0 1 0 7.8 M13 7a4 4 0 1 1-8 0 4 4 0 0 1 8 0z' }
+  ];
+%>
 
-    <p class="page-deck"><%= description %></p>
-  </div>
-</section>
-
-<section class="section-pad documents-section"
-         aria-labelledby="documents-heading">
-
-  <div class="wrap">
-
-    <h2 class="section-title" id="documents-heading">
-      <%= category === 'newsletters'
-        ? 'Latest newsletters'
-        : 'Governance documents' %>
-    </h2>
-
-    <% if (documentError) { %>
-
-      <p role="alert"><%= documentError %></p>
-
-    <% } else if (documents.length === 0) { %>
-
-      <p>
-        <%= category === 'newsletters'
-          ? 'No newsletters have been published yet. Check back soon for updates.'
-          : 'No governance documents have been published yet. Check back soon.' %>
-      </p>
-
-    <% } else { %>
-
-      <div class="documents-grid">
-
-        <% documents.forEach(document => { %>
-
-          <article class="document-card">
-
-            <% const fileType = document.OriginalFilename
-              ?.split('.')
-              .pop()
-              .toUpperCase(); %>
-
-            <% const webIssue = category === 'newsletters' && document.HasNewsletterContent; %>
-            <span class="document-type"><%= webIssue || !fileType ? 'NEWSLETTER' : fileType + ' DOCUMENT' %></span>
-
-            <h3><%= document.Title %></h3>
-
-            <% if (document.PublishedAt) { %>
-
-              <p class="document-date">
-                <%= new Date(document.PublishedAt).toLocaleDateString('en-US', {
-                  year: 'numeric',
-                  month: 'long',
-                  day: 'numeric',
-                  timeZone: 'UTC'
-                }) %>
-              </p>
-
-            <% } %>
-
-            <% if (document.Description) { %>
-              <p><%= document.Description %></p>
-            <% } %>
-
-            <a class="document-link"
-               href="/documents/<%= document.DocumentID %>/view"
-               <% if (fileType === 'PDF' && !webIssue) { %>
-                 target="_blank"
-                 rel="noopener noreferrer"
-               <% } %>
-               aria-label="<%= webIssue || !fileType ? 'Read' : fileType === 'PDF' ? 'View' : 'Download' %> <%= document.Title %>">
-
-              <%= webIssue ? 'Read newsletter' : fileType === 'PDF'
-                ? 'View PDF'
-                : fileType ? 'Download ' + fileType : 'Read newsletter' %>
-
-              <span aria-hidden="true">&rarr;</span>
-
-            </a>
-            <% if (category === 'newsletters' && (webIssue || fileType === 'PDF')) { %>
-              <a class="document-link" href="/newsletters/<%= document.DocumentID %>/pdf"
-                 aria-label="Download PDF for <%= document.Title %>">Download PDF</a>
-            <% } %>
-
-          </article>
-
-        <% }); %>
-
+<div class="gov-page">
+  <div class="gov-wrap">
+    <header class="gov-hero">
+      <div>
+        <p class="gov-eyebrow">Built on trust</p>
+        <h1 id="page-heading"><%= title %></h1>
+        <p class="gov-deck">Every contribution comes with a responsibility. Learn how we steward resources, make decisions, and remain accountable to the communities we serve.</p>
       </div>
+      <aside class="gov-registration" aria-label="Charitable trust registration">
+        <div class="gov-icon">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="<%= commitments[0].icon %>"/></svg>
+        </div>
+        <h2>Registered charitable trust</h2>
+        <p>Solomon Rise &amp; Care Association</p>
+        <div class="gov-registration-detail">
+          <span>Registration reference</span>
+          <strong><%= contact.registration %></strong>
+          <small>Solomon Islands &middot; Charitable Trust Act</small>
+        </div>
+      </aside>
+    </header>
 
-    <% } %>
+    <section class="gov-section" aria-labelledby="commitments-heading">
+      <h2 id="commitments-heading">Our commitment to accountability</h2>
+      <div class="gov-grid">
+        <% commitments.forEach(item => { %>
+          <article class="gov-card">
+            <div class="gov-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="<%= item.icon %>"/></svg></div>
+            <h3><%= item.title %></h3>
+            <p><%= item.text %></p>
+          </article>
+        <% }); %>
+      </div>
+    </section>
 
+    <section class="gov-section" aria-labelledby="documents-heading">
+      <div class="gov-section-head">
+        <h2 id="documents-heading">Governance documents</h2>
+        <% if (!documentError) { %>
+          <span><%= documents.length %> <%= documents.length === 1 ? 'document' : 'documents' %></span>
+        <% } %>
+      </div>
+      <% if (documentError) { %>
+        <p class="gov-empty" role="alert"><%= documentError %></p>
+      <% } else if (!documents.length) { %>
+        <div class="gov-empty">
+          <div class="gov-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 18V6a2 2 0 0 1 2-2h5l2 3h7a2 2 0 0 1 2 2v1 M3 18l3-8h16l-3 9a1 1 0 0 1-1 .7H5a2 2 0 0 1-2-1.7z"/></svg></div>
+          <h3>Our document library</h3>
+          <p>No governance documents have been published yet. Published documents will appear here.</p>
+        </div>
+      <% } else { %>
+        <div class="gov-grid">
+          <% documents.forEach(document => {
+            const fileType = document.OriginalFilename?.match(/\.([a-z0-9]+)$/i)?.[1].toUpperCase() || '';
+            const action = fileType === 'PDF' ? 'View PDF' : fileType ? 'Download ' + fileType : 'Open document';
+          %>
+            <article class="gov-card gov-document">
+              <div class="gov-document-top">
+                <div class="gov-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="<%= commitments[1].icon %>"/></svg></div>
+                <span class="gov-file-type"><%= fileType || 'Document' %></span>
+              </div>
+              <h3><%= document.Title %></h3>
+              <% if (document.PublishedAt) { %>
+                <p class="gov-date"><%= new Date(document.PublishedAt).toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric', timeZone: 'UTC' }) %></p>
+              <% } %>
+              <% if (document.Description) { %><p><%= document.Description %></p><% } %>
+              <a class="gov-document-link" href="/documents/<%= document.DocumentID %>/view"
+                 <% if (fileType === 'PDF') { %>target="_blank" rel="noopener noreferrer"<% } %>
+                 aria-label="<%= action %>: <%= document.Title %><%= fileType === 'PDF' ? ' (opens in a new tab)' : '' %>">
+                <%= action %> <span aria-hidden="true">&rarr;</span>
+              </a>
+            </article>
+          <% }); %>
+        </div>
+      <% } %>
+    </section>
+
+    <section class="gov-contact" aria-labelledby="gov-contact-heading">
+      <div>
+        <h2 id="gov-contact-heading">Have questions about our governance?</h2>
+        <p>We welcome questions about our organization, financial stewardship, and work in the Solomon Islands.</p>
+      </div>
+      <a class="gov-contact-link" href="/inquiry">Get in touch <span aria-hidden="true">&rarr;</span></a>    </section>
   </div>
-
-</section>
+</div>
 
 <%- include('../partials/footer') %>
