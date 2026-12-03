@@ -1469,3 +1469,283 @@
 @media (max-width: 860px) {
   .work-areas { grid-template-columns: 1fr; gap: 48px; max-width: 520px; margin-inline: auto; }
 }
+
+/* Footer: a still white block of the Solomon pattern in the top-right
+   corner, fading out toward the middle and downward (mirrors Get involved). */
+.site-footer { position: relative; isolation: isolate; overflow: hidden; }
+.site-footer::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: clamp(240px, 30vw, 400px);
+  background: url("/img/tribal-mid-white-v2.svg") right top / auto 100% repeat-x;
+  opacity: 0.035;
+  -webkit-mask-image: linear-gradient(to left, #000, transparent 65%), linear-gradient(to bottom, #000 30%, transparent);
+  -webkit-mask-composite: source-in;
+  mask-image: linear-gradient(to left, #000, transparent 65%), linear-gradient(to bottom, #000 30%, transparent);
+  mask-composite: intersect;
+  pointer-events: none;
+}
+
+/* Home intro: one vertical band of the Solomon pattern stands beside the
+   logo while it draws itself, drifting slowly, then fades as the logo moves
+   to the header. */
+.hero-tribal { display: none; }
+.has-intro .hero-tribal {
+  --band: clamp(140px, 18vw, 240px);
+  display: block;
+  position: absolute;
+  z-index: 1;
+  top: 0;
+  bottom: 0;
+  left: calc(50% - min(228px, 39vw) - 36px - var(--band));
+  width: var(--band);
+  background: url("/img/tribal-band-vertical-v3.svg") center top / 100% auto repeat-y;
+  opacity: 0;
+  -webkit-mask-image: linear-gradient(to bottom, transparent 8%, #000 35%, #000 65%, transparent 92%);
+  mask-image: linear-gradient(to bottom, transparent 8%, #000 35%, #000 65%, transparent 92%);
+  pointer-events: none;
+  animation: hero-tribal-in 1.1s var(--ease) 0.1s forwards, hero-tribal-drift 6s linear forwards;
+}
+.has-intro.intro-landed .hero-tribal { animation: hero-tribal-out 0.7s var(--ease) forwards; }
+@keyframes hero-tribal-in { from { opacity: 0; } to { opacity: 0.05; } }
+@keyframes hero-tribal-drift { from { background-position: 50% -60px; } to { background-position: 50% 60px; } }
+@keyframes hero-tribal-out { from { opacity: 0.05; } to { opacity: 0; } }
+/* Phones: the logo fills most of the width, so the band runs as a narrow
+   strip down the left edge of the screen. */
+@media (max-width: 699px) { .has-intro .hero-tribal { --band: 26vw; left: -12vw; } }
+
+/* The Solomon pattern as a vertical band on the right edge of navy
+   sections (the closing calls to action and the inquiry contact box). Partly cut off by the edge, faded top and bottom, drifting
+   very slowly. */
+.page-cta, .inquiry-aside { position: relative; isolation: isolate; overflow: hidden; }
+.page-cta::after, .inquiry-aside::after {
+  --band: clamp(110px, 12vw, 170px);
+  content: "";
+  position: absolute;
+  z-index: -1;
+  top: 0;
+  bottom: 0;
+  right: calc(var(--band) * -0.35);
+  width: var(--band);
+  background: url("/img/tribal-band-vertical-v3.svg") center top / 100% auto repeat-y;
+  opacity: 0.06;
+  -webkit-mask-image: linear-gradient(to bottom, transparent, #000 30%, #000 70%, transparent);
+  mask-image: linear-gradient(to bottom, transparent, #000 30%, #000 70%, transparent);
+  pointer-events: none;
+}
+.inquiry-aside::after { --band: 96px; }
+@media (max-width: 699px) {
+  .page-cta::after { --band: 26vw; right: -12vw; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  :is(.page-cta, .inquiry-aside)::after { animation: band-drift 40s linear infinite; }
+}
+/* One full repeat of the band at 100% width is 1174/224 of its width. */
+@keyframes band-drift { to { background-position: 50% calc(var(--band) * 5.241); } }
+
+/* Home "Get involved": a slowly drifting white block of the Solomon pattern in the
+   top-left corner of the navy section, fading out toward the middle and
+   downward. */
+.involved { position: relative; isolation: isolate; overflow: hidden; }
+.involved::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  top: 0;
+  left: 0;
+  right: 0;
+  --h: clamp(240px, 30vw, 400px);
+  height: var(--h);
+  background: url("/img/tribal-mid-white-v2.svg") left top / auto 100% repeat-x;
+  opacity: 0.06;
+  -webkit-mask-image: linear-gradient(to right, #000, transparent 65%), linear-gradient(to bottom, #000 30%, transparent);
+  -webkit-mask-composite: source-in;
+  mask-image: linear-gradient(to right, #000, transparent 65%), linear-gradient(to bottom, #000 30%, transparent);
+  mask-composite: intersect;
+  pointer-events: none;
+}
+/* Slow sideways drift; one full tile (1174:322) per loop so it never jumps. */
+@media (prefers-reduced-motion: no-preference) {
+  .involved::before { animation: involved-drift 90s linear infinite; }
+}
+@keyframes involved-drift { to { background-position: calc(var(--h) * -3.646) top; } }
+
+/* What we do: each area is headed by its Ghari word (Ndɔni, Mauri, Aŋgo),
+   with the English name underneath. */
+.pillar-name .pillar-ghari { display: block; }
+.pillar-name .pillar-en { display: block; margin-top: 4px; color: var(--sun-text); font: 600 0.82rem/1.4 var(--sans); letter-spacing: 0.08em; text-transform: uppercase; }
+/* The Ghari words look handwritten in pen (Mynerve, one of the few
+   handwriting faces with the Ghari letters ɔ and ŋ), on grainy paper from
+   the #paper-grain filter in partials/texture-filters.ejs. */
+.pillar-name .pillar-ghari { font-family: Mynerve, var(--serif); font-weight: 400; font-size: 1.15em; letter-spacing: 0.01em; }
+.pillar-name .pillar-ghari > [lang] { filter: url(#paper-grain); }
+
+/* A paper texture on the animated drawings (What we do, Our model), from
+   the #paper filter in partials/texture-filters.ejs. */
+.pillar-art, .pilot-art { filter: url(#paper); }
+/* The impact marks (Our impact so far) get a stronger paper texture,
+   so it still shows at their small size. */
+.stat-marks .marks { filter: url(#paper-strong); }
+
+/* The home page Solomon Islands map gets the paper texture too. */
+.islands-shape-land { filter: url(#paper); }
+
+/* What we do: the Ghari word and English name sit above each drawing. */
+.pillar > .pillar-name { margin: 0 0 14px; }
+
+/* Hovering, tapping or tabbing to a Ghari word shows its meaning in a
+   small label above it. The intro above leaves room for the label. */
+.pillar-name { display: flex; flex-direction: column; align-items: center; }
+.pillar-name .pillar-ghari { position: relative; display: inline-block; cursor: help; outline: none; }
+.pillar-meaning {
+  position: absolute;
+  bottom: calc(100% + 6px);
+  left: 50%;
+  padding: 5px 12px;
+  border-radius: 999px;
+  background: var(--navy);
+  color: #fff;
+  font: italic 400 0.95rem/1.3 var(--serif);
+  letter-spacing: 0;
+  white-space: nowrap;
+  opacity: 0;
+  transform: translate(-50%, 4px);
+  transition: opacity 0.2s var(--ease), transform 0.2s var(--ease);
+  pointer-events: none;
+}
+.pillar-meaning::after { content: ""; position: absolute; top: 100%; left: 50%; margin-left: -5px; border: 5px solid transparent; border-top-color: var(--navy); }
+.pillar-ghari:is(:hover, :focus) .pillar-meaning { opacity: 1; transform: translate(-50%, 0); }
+.pillar-ghari:focus-visible > [lang] { outline: 2px solid var(--sun); outline-offset: 4px; border-radius: 4px; }
+.work .work-intro { margin-bottom: 52px; }
+
+/* What we do, tighter: the pattern sits behind the content, so the section
+   needs no extra room for it. */
+.work { padding: clamp(40px, 5.5vw, 72px) 0; }
+.work-intro { margin-bottom: 24px; }
+.pillar > .pillar-name { margin-bottom: 8px; }
+.pillar-art-wrap { height: clamp(140px, 17vw, 180px); margin-bottom: 14px; }
+.work-action { margin-top: clamp(20px, 3vw, 32px); }
+
+/* The Ghari word pop-ups get the same paper tooth as the drawings. */
+.pillar-meaning { filter: url(#paper-card); }
+.pillar-meaning { background: #0a1b30; }
+.pillar-meaning::after { border-top-color: #0a1b30; }
+
+/* Get involved: one orange throughout. The chosen chip and the small
+   "Individual donors" label match the Donate now button. */
+.path-chip[aria-selected='true'] { background: var(--sun-text); border-color: var(--sun-text); color: #fff; }
+.path-who { color: var(--sun-text); font-weight: 600; }
+
+/* Solomon Islands page: "The barriers to opportunity" is navy and the
+   closing "Help a family" block is white (swapped from the original). */
+.island-community { background: var(--navy-deep); color: #c9d3de; }
+.island-community .section-title,
+.island-community-grid h3 { color: #fff; }
+.island-community .number-label { color: var(--sun-soft); }
+.island-community-grid article { border-top-color: var(--sun-soft); }
+
+.island-cta { background: #fff; color: var(--text); border-top: 1px solid var(--line); }
+.island-cta h2 { color: var(--navy); }
+.island-cta .motto { color: var(--sun-text); }
+.island-cta .link-light { color: var(--navy); border-bottom-color: rgba(20, 48, 79, 0.35); }
+.island-cta .link-light:hover { border-bottom-color: var(--navy); }
+
+/* Get involved "Support can take more than one form" and About
+   "A few things people ask": a faint navy
+   block of the Solomon pattern in the top-left corner of the mist band,
+   drifting slowly and fading toward the middle and downward. */
+.gi-kind-section, .faq-section { position: relative; isolation: isolate; overflow: hidden; }
+.gi-kind-section::before, .faq-section::before {
+  --h: clamp(240px, 30vw, 400px);
+  content: "";
+  position: absolute;
+  z-index: -1;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: var(--h);
+  background: url("/img/tribal-mid-navy-v2.svg") left top / auto 100% repeat-x;
+  opacity: 0.06;
+  -webkit-mask-image: linear-gradient(to right, #000, transparent 55%), linear-gradient(to bottom, #000 30%, transparent);
+  -webkit-mask-composite: source-in;
+  mask-image: linear-gradient(to right, #000, transparent 55%), linear-gradient(to bottom, #000 30%, transparent);
+  mask-composite: intersect;
+  pointer-events: none;
+}
+@media (prefers-reduced-motion: no-preference) {
+  :is(.gi-kind-section, .faq-section)::before { animation: involved-drift 90s linear infinite; }
+}
+
+/* Donate panel and the About mission quote: a faint navy vertical band of
+   the Solomon pattern down the right edge, fading in at top and bottom,
+   drifting slowly downward. */
+.mission-quote { position: relative; isolation: isolate; overflow: hidden; }
+.donate-panel::before, .mission-quote::before {
+  --band: 110px;
+  content: "";
+  position: absolute;
+  z-index: -1;
+  top: 0;
+  bottom: 0;
+  right: 0;
+  width: var(--band);
+  background: url("/img/tribal-band-vertical-navy-v3.svg") 50% 0 / 100% auto repeat-y;
+  opacity: 0.07;
+  -webkit-mask-image: linear-gradient(to bottom, transparent, #000 20%, #000 80%, transparent);
+  mask-image: linear-gradient(to bottom, transparent, #000 20%, #000 80%, transparent);
+  pointer-events: none;
+}
+@media (prefers-reduced-motion: no-preference) {
+  :is(.donate-panel, .mission-quote)::before { animation: band-drift 40s linear infinite; }
+}
+.donate-panel::before { --band: 170px; opacity: 0.03; }
+@media (prefers-reduced-motion: no-preference) {
+  .donate-panel::before { animation-duration: 90s; }
+}
+
+/* About mission quote: horizontal instead, a very faint navy band along the
+   bottom of the box, fading upward and drifting slowly sideways. */
+.mission-quote::before {
+  --h: 220px;
+  top: auto;
+  left: 0;
+  width: auto;
+  height: var(--h);
+  background: url("/img/tribal-mid-navy-v2.svg") left bottom / auto 100% repeat-x;
+  opacity: 0.04;
+  -webkit-mask-image: linear-gradient(to top, #000 20%, transparent);
+  mask-image: linear-gradient(to top, #000 20%, transparent);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .mission-quote::before { animation: quote-drift 90s linear infinite; }
+}
+@keyframes quote-drift { to { background-position: calc(var(--h) * -3.646) bottom; } }
+
+/* Solomon Islands "The barriers to opportunity" (navy): a faint white block
+   of the Solomon pattern in the top-right corner, fading toward the middle
+   and downward, drifting slowly. */
+.island-community { position: relative; isolation: isolate; overflow: hidden; }
+.island-community::before {
+  --h: clamp(240px, 30vw, 400px);
+  content: "";
+  position: absolute;
+  z-index: -1;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: var(--h);
+  background: url("/img/tribal-mid-white-v2.svg") right top / auto 100% repeat-x;
+  opacity: 0.06;
+  -webkit-mask-image: linear-gradient(to left, #000, transparent 60%), linear-gradient(to bottom, #000 30%, transparent);
+  -webkit-mask-composite: source-in;
+  mask-image: linear-gradient(to left, #000, transparent 60%), linear-gradient(to bottom, #000 30%, transparent);
+  mask-composite: intersect;
+  pointer-events: none;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .island-community::before { animation: involved-drift 90s linear infinite; }
+}
