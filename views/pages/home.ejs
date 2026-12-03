@@ -138,7 +138,9 @@
       <ul class="pilot-list" data-pilots>
         <% pilots.forEach((p) => { %>
           <li>
-            <div class="pilot-art-wrap" aria-hidden="true"><%- include('../partials/illustration-' + p.slug) %></div>
+            <a class="pilot-art-link" href="/our-work#jobs-model" aria-label="Explore Job Creation: <%= p.name %>">
+              <div class="pilot-art-wrap" aria-hidden="true"><%- include('../partials/illustration-' + p.slug) %></div>
+            </a>
             <strong><%= p.name %></strong>
             <% if (p.proposed) { %><span class="pilot-status">Proposed pilot</span><% } %>
             <p><%= p.text %></p>
