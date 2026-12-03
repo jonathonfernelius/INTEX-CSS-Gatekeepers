@@ -1,80 +1,156 @@
 <%- include('partials/head', { title, active }) %>
-<p><a class="button button-secondary" href="/admin/<%= active %>">Back to <%= active === 'entries' ? 'field records' : 'inquiries' %></a></p>
-<div class="toolbar">
-  <form class="filter-form" method="get" action="/admin/<%= active %>/overview">
-    <label>From<input type="date" name="from" value="<%= from %>" required></label>
-    <label>Through<input type="date" name="to" value="<%= to %>" required></label>
-    <button type="submit" class="button button-primary">Apply dates</button>
+<%
+  const isField = active === 'entries';
+  const noun = (n) => isField ? (n === 1 ? 'field report' : 'field reports') : (n === 1 ? 'inquiry' : 'inquiries');
+  const recordLabel = isField ? 'Field report' : 'Inquiry';
+  const utc = (iso, withYear) => {
+    const d = new Date(String(iso) + 'T00:00:00Z');
+    return isNaN(d) ? String(iso) : d.toLocaleDateString('en-US', { month: 'short', day: 'numeric', ...(withYear ? { year: 'numeric' } : {}), timeZone: 'UTC' });
+  };
+  const sameYear = String(from).slice(0, 4) === String(to).slice(0, 4);
+  const today = new Date().toISOString().slice(0, 10);
+  const back = (days) => new Date(Date.parse(today) - (days - 1) * 86400000).toISOString().slice(0, 10);
+  const presets = [7, 30, 90].map((days) => ({ days, from: back(days) }));
+  const cap = (s) => { s = String(s || 'Other'); return s.charAt(0).toUpperCase() + s.slice(1); };
+  const most = Math.max(1, ...groups.map((g) => g.count));
+  const tone = (k) => /spam/i.test(k) ? 'spam' : /time|urgent/i.test(k) ? 'urgent' : 'note';
+  const ago = (v) => {
+    const d = new Date(v); if (isNaN(d)) return '';
+    const mins = Math.max(0, Math.round((Date.now() - d) / 60000));
+    if (mins < 1) return 'just now';
+    if (mins < 60) return mins + (mins === 1 ? ' minute ago' : ' minutes ago');
+    const hours = Math.round(mins / 60);
+    return hours < 24 ? hours + (hours === 1 ? ' hour ago' : ' hours ago') : Math.round(hours / 24) + ' days ago';
+  };
+  const refreshed = locals.generatedAt ? ago(generatedAt) : '';
+  const checks = isField ? duplicates.length + missing.length : 0;
+%>
+
+<div class="ov-top">
+  <a class="ov-back" href="/admin/<%= active %>"><span aria-hidden="true">←</span> <%= isField ? 'Field records' : 'Inquiries' %></a>
+  <form class="ov-range" method="get" action="/admin/<%= active %>/overview">
+    <nav class="ov-presets" aria-label="Date range">
+      <% presets.forEach((p) => { const on = from === p.from && to === today; %>
+        <a href="/admin/<%= active %>/overview?from=<%= p.from %>&to=<%= today %>"<%- on ? ' aria-current="true"' : '' %>>Last <%= p.days %> days</a>
+      <% }) %>
+    </nav>
+    <span class="ov-dates">
+      <label><span class="visually-hidden">From</span><input type="date" name="from" value="<%= from %>" required></label>
+      <span aria-hidden="true">–</span>
+      <label><span class="visually-hidden">Through</span><input type="date" name="to" value="<%= to %>" required></label>
+      <button type="submit" class="button button-secondary">Apply</button>
+    </span>
   </form>
 </div>
+
 <% if (error) { %>
   <p class="notice notice-error" role="alert"><%= error %></p>
 <% } else { %>
-  <div class="detail-grid">
-    <section class="panel">
-      <h2><%= total %> <%= active === 'entries' ? 'field reports' : 'inquiries' %></h2>
-      <p class="muted"><%= from %> through <%= to %> · <%= active === 'entries' ? 'activity dates' : 'received dates (UTC)' %></p>
-      <% if (groups.length) { %>
-        <h3 class="subheading">By <%= groupLabel.toLowerCase() %></h3>
-        <div class="metric-list">
-          <% groups.forEach(({ label, count }) => { %><div><span><%= label %></span><strong><%= count %></strong></div><% }) %>
-        </div>
-      <% } else { %>
-        <p>No records in this date range.</p>
-      <% } %>
-    </section>
-    <section class="panel">
-      <h2>Needs attention</h2>
-      <% if (total > reviewLimit) { %>
-        <p class="muted">Counts cover the whole date range. This review checks the <%= reviewed %> most recent records.</p>
-      <% } %>
-      <% if (active === 'entries' && reviewed) { %>
-        <h3 class="subheading">Report checks</h3>
-        <% if (missing.length) { %>
-          <p><strong><%= missing.length %> without metrics</strong></p>
-          <ul><% missing.forEach((id) => { %><li><a href="/admin/entries/<%= id %>">Field report #<%= id %></a></li><% }) %></ul>
-        <% } %>
-        <% if (duplicates.length) { %>
-          <p><strong><%= duplicates.length %> possible duplicate <%= duplicates.length === 1 ? 'group' : 'groups' %></strong></p>
-          <ul>
-            <% duplicates.forEach((ids) => { %><li><% ids.forEach((id, i) => { %><%= i ? ', ' : '' %><a href="/admin/entries/<%= id %>">Field report #<%= id %></a><% }) %></li><% }) %>
-          </ul>
-        <% } %>
-        <% if (!duplicates.length && !missing.length) { %><p class="muted">No matching reports or missing metrics found.</p><% } %>
-      <% } %>
+<div class="ov-grid">
+  <section class="ov-card ov-summary" aria-labelledby="ov-total">
+    <p class="ov-eyebrow"><%= utc(from, !sameYear) %> – <%= utc(to, true) %></p>
+    <h2 id="ov-total"><strong><%= total %></strong> <%= noun(total) %></h2>
+    <p class="ov-muted"><%= isField ? 'By activity date' : 'By received date (UTC)' %><% if (refreshed) { %> · Refreshed <%= refreshed %><% } %></p>
+    <% if (locals.stale) { %><p class="ov-tag">Showing last saved review</p><% } %>
+    <% if (groups.length) { %>
+      <h3 class="ov-subhead">By <%= groupLabel.toLowerCase() %></h3>
+      <ul class="ov-bars">
+        <% groups.forEach(({ label, count }) => { %>
+          <li>
+            <span class="ov-bar-label"><%= cap(label) %></span>
+            <span class="ov-bar" aria-hidden="true"><span style="width: <%= Math.round(count / most * 100) %>%"></span></span>
+            <strong><%= count %></strong>
+          </li>
+        <% }) %>
+      </ul>
+    <% } else { %>
+      <p class="ov-empty">No <%= noun(2) %> in this date range.</p>
+    <% } %>
+  </section>
+
+  <section class="ov-card ov-attention" aria-labelledby="ov-attention">
+    <header class="ov-card-head">
+      <div>
+        <h2 id="ov-attention">Needs attention</h2>
+        <p class="ov-muted">Suggestions for staff to review. Staff decide what to do with each one.</p>
+      </div>
       <% if (reviewed && aiEnabled) { %>
-        <h3 class="subheading">AI flags</h3>
-        <% if (aiState === 'unavailable') { %>
-          <p class="notice notice-error" role="status">AI review is temporarily unavailable. You can retry or review the records directly.</p>
-        <% } else if (aiState === 'empty') { %>
-          <p>No reports with metrics to review.</p>
-        <% } else if (aiState === 'complete') { %>
-          <p class="muted"><%= sentToAi %> reviewed by AI. Staff decide how to handle each flag.</p>
-          <% if (flags.length) { %>
-            <ul>
-              <% flags.forEach(({ id, kind, reason }) => { %>
-                <li>
-                  <a href="/admin/<%= active %>/<%= id %>"><%= active === 'entries' ? 'Field report' : 'Inquiry' %> #<%= id %></a>
-                  <strong> · <%= kind %></strong>
-                  <p><%= reason %></p>
-                </li>
-              <% }) %>
-            </ul>
-          <% } else { %><p>No specific issues flagged by AI.</p><% } %>
-        <% } %>
-        <form class="stack-form" method="post" action="/admin/<%= active %>/overview">
+        <form method="post" action="/admin/<%= active %>/overview">
           <input type="hidden" name="csrf" value="<%= csrf %>">
           <input type="hidden" name="from" value="<%= from %>">
           <input type="hidden" name="to" value="<%= to %>">
-          <% if (active === 'inquiries') { %>
-            <p class="muted">AI reviews a short excerpt of each message. Email addresses, recognizable phone numbers, and web links are masked.</p>
-          <% } %>
           <button class="button button-secondary" type="submit"><%= aiState === 'idle' ? 'Run AI review' : 'Run AI review again' %></button>
         </form>
-      <% } else if (reviewed) { %>
-        <p class="muted">AI review is unavailable in this environment.</p>
       <% } %>
-    </section>
-  </div>
+    </header>
+
+    <% if (total > reviewLimit) { %>
+      <p class="ov-note">Counts cover the whole range. The review checks the <%= reviewed %> most recent <%= noun(2) %>.</p>
+    <% } %>
+
+    <% if (!reviewed) { %>
+      <p class="ov-empty">Nothing to review in this date range.</p>
+    <% } %>
+
+    <% if (isField && reviewed) { %>
+      <div class="ov-block">
+        <h3 class="ov-subhead">Report checks <span class="ov-count"><%= checks %></span></h3>
+        <% if (duplicates.length) { %>
+          <div class="ov-row">
+            <span class="ov-chip ov-chip-note">Possible duplicates</span>
+            <ul class="ov-groups">
+              <% duplicates.forEach((ids) => { %><li><% ids.forEach((id) => { %><a class="ov-id" href="/admin/entries/<%= id %>">#<%= id %></a><% }) %></li><% }) %>
+            </ul>
+          </div>
+        <% } %>
+        <% if (missing.length) { %>
+          <div class="ov-row">
+            <span class="ov-chip ov-chip-note">No metrics</span>
+            <p class="ov-ids"><% missing.forEach((id) => { %><a class="ov-id" href="/admin/entries/<%= id %>">#<%= id %></a><% }) %></p>
+          </div>
+        <% } %>
+        <% if (!checks) { %><p class="ov-muted">No matching reports or missing metrics found.</p><% } %>
+      </div>
+    <% } %>
+
+    <% if (reviewed && aiEnabled) { %>
+      <div class="ov-block">
+        <h3 class="ov-subhead">AI flags<% if (aiState === 'complete') { %> <span class="ov-count"><%= flags.length %></span><% } %></h3>
+        <% if (aiState === 'unavailable') { %>
+          <p class="notice notice-error" role="status">AI review is temporarily unavailable. You can retry or review the records directly.</p>
+        <% } else if (aiState === 'empty') { %>
+          <p class="ov-muted">No reports with metrics to review.</p>
+        <% } else if (aiState === 'idle') { %>
+          <p class="ov-muted">The AI review hasn’t run on this range yet.</p>
+        <% } else if (aiState === 'complete') { %>
+          <% if (flags.length) { %>
+            <ul class="ov-flags">
+              <% flags.forEach(({ id, kind, reason }) => { %>
+                <li>
+                  <a class="ov-flag" href="/admin/<%= active %>/<%= id %>">
+                    <span class="ov-flag-top">
+                      <span class="ov-chip ov-chip-<%= tone(kind) %>"><%= kind %></span>
+                      <span class="ov-flag-id"><%= recordLabel %> #<%= id %></span>
+                    </span>
+                    <span class="ov-flag-reason"><%= reason %></span>
+                    <span class="ov-flag-open">Open <span aria-hidden="true">→</span></span>
+                  </a>
+                </li>
+              <% }) %>
+            </ul>
+          <% } else { %>
+            <p class="ov-muted">The AI didn’t flag any of the <%= sentToAi %> it read. Staff still check each one.</p>
+          <% } %>
+        <% } %>
+        <p class="ov-foot">
+          <% if (aiState === 'complete') { %><%= sentToAi %> <%= noun(sentToAi) %> read by AI.<% } %>
+          <% if (!isField) { %> AI reads a short excerpt of each message, with email addresses, phone numbers and web links masked.<% } %>
+        </p>
+      </div>
+    <% } else if (reviewed) { %>
+      <p class="ov-muted">AI review is unavailable in this environment.</p>
+    <% } %>
+  </section>
+</div>
 <% } %>
 <%- include('partials/foot') %>
