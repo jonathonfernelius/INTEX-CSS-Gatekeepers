@@ -881,19 +881,20 @@ td small {
 .mfa-warning { font-size:.8rem; margin:0 }
 .clearance-help { margin:0; font-size:.78rem }
 .staff-list-panel { min-width:0; display:flex; flex-direction:column }
-.staff-list-panel > .form-hint { margin-top:auto }
+.staff-list-panel > .form-hint:not(.staff-management-help) { margin-top:auto }
 .staff-list-panel .table-scroll { width:100%; min-width:0 }
 .staff-table { width:100%; min-width:0; table-layout:fixed }
 .staff-table th,.staff-table td { padding:10px 8px; font-size:.78rem }
-.staff-table th:nth-child(1) { width:30% }
-.staff-table th:nth-child(2) { width:24% }
-.staff-table th:nth-child(3) { width:21% }
-.staff-table th:nth-child(4) { width:15% }
-.staff-table th:nth-child(5) { width:10% }
+.staff-table th:nth-child(1) { width:26% }
+.staff-table th:nth-child(2) { width:19% }
+.staff-table th:nth-child(3) { width:17% }
+.staff-table th:nth-child(4) { width:22% }
+.staff-table th:nth-child(5) { width:16% }
 .staff-table th:last-child,.staff-table td:last-child { text-align:center }
 .staff-table td { overflow-wrap:anywhere }
-.staff-actions { display:flex; align-items:flex-start; flex-direction:column; gap:4px }
+.staff-actions { display:flex; align-items:center; flex-direction:column; gap:4px }
 .staff-actions form { margin:0 }
+.staff-management-help { margin:12px 0 4px }
 .danger-text { color:#9d3434; background:#fceeee }
 .staff-edit-panel { max-width:760px }
 @media(max-width:1000px) { .staff-layout { grid-template-columns:1fr } }
