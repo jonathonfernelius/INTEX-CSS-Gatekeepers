@@ -1842,10 +1842,9 @@
 .inquiry-section .form-demo-note { margin: 0; max-width: 40ch; }
 .inquiry-section .form-error { margin: 0 0 16px; border-radius: 4px; }
 
-/* Contact card beside the form: photo on top, no pattern. */
+/* Contact card beside the form: plain navy, no pattern. */
 .inquiry-section .inquiry-aside { padding: 0; border-radius: 8px; overflow: hidden; }
 .inquiry-section .inquiry-aside::after { content: none; }
-.inquiry-aside-photo { display: block; width: 100%; height: auto; aspect-ratio: 16 / 9; object-fit: cover; }
 .inquiry-aside-body { padding: 24px; }
 .inquiry-section .inquiry-aside h2 { margin: 0 0 16px; font-size: 1.4rem; }
 .inquiry-contact { display: grid; gap: 14px; margin: 0; }
@@ -1853,6 +1852,30 @@
 .inquiry-contact dd { margin: 3px 0 0; color: #e7edf3; font-size: .92rem; line-height: 1.55; }
 .inquiry-section .inquiry-aside a { color: #fff; }
 @media (max-width: 899px) { .inquiry-section .inquiry-aside { order: 2; } }
+
+/* Inquiry form, narrower and tighter: the title, form and contact card sit
+   in one 1040px column, the form fields are closer together, and the
+   contact card is plain navy with no photo. */
+.inquiry-section .inquiry-title, .inquiry-section .inquiry-layout { max-width: 1040px; }
+.inquiry-section .inquiry-title { margin-bottom: clamp(20px, 3vw, 32px); }
+@media (min-width: 900px) {
+  .inquiry-section .inquiry-layout { grid-template-columns: minmax(0, 1fr) 280px; gap: 28px; }
+}
+.inquiry-section .form-group { gap: 14px; padding: clamp(18px, 2.6vw, 26px) clamp(18px, 2.8vw, 28px); }
+.inquiry-section .form-group-title { margin: 0; font-size: clamp(1.2rem, 1.8vw, 1.35rem); }
+.inquiry-section .form-group-num { width: 26px; height: 26px; font-size: .8rem; }
+.inquiry-section .form-sublabel { margin-bottom: 8px; }
+.inquiry-section .choice-tiles { grid-template-columns: repeat(auto-fill, minmax(min(100%, 170px), 1fr)); gap: 8px; }
+.inquiry-section .choice-tile span { min-height: 46px; padding: 10px 14px 10px 40px; font-size: .92rem; }
+.inquiry-section .choice-tile span::before { left: 14px; }
+.inquiry-section .choice-chip span { padding: 7px 12px; font-size: .88rem; }
+.inquiry-section .form-two-col { gap: 14px; }
+.inquiry-section .form-field textarea { min-height: 120px; }
+.inquiry-section .form-submit { padding: 18px clamp(18px, 2.8vw, 28px); }
+.inquiry-section .inquiry-aside-body { padding: 22px; }
+.inquiry-section .inquiry-aside h2 { margin-bottom: 14px; font-size: 1.25rem; }
+.inquiry-section.section-pad { padding-bottom: clamp(40px, 5vw, 64px); }
+.inquiry-section .inquiry-contact a[href^="mailto:"] { font-size: .86rem; overflow-wrap: normal; word-break: normal; }
 
 /* Received */
 .inquiry-done { display: grid; min-height: calc(100vh - 72px); margin-top: 72px; background: #fff; }

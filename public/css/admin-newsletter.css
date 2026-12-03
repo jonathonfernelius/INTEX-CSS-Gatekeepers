@@ -334,3 +334,10 @@ a.studio-source:hover { border-color: var(--navy); }
   .nl-browse-place, .nl-browse-date { grid-column: 2; text-align: left; }
   .nl-browse-item .nl-report-open { top: 14px; transform: none; }
 }
+
+/* Editor column: the form and the studio's nested grids must shrink to their
+   column. Without this, the headline input and photo grid kept their natural
+   width and the cards slid under the email preview. */
+.nl-form, .nl-form > *, .studio, .studio-editor, .studio-block, .studio-stories, .studio-story { min-width: 0; }
+.nl-form, .studio, .studio-editor, .studio-block, .studio-stories, .studio-story, .nl-field { grid-template-columns: minmax(0, 1fr); }
+.nl-field input, .studio-input { width: 100%; min-width: 0; box-sizing: border-box; }
