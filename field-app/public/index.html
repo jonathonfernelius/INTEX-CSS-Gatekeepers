@@ -20,18 +20,17 @@
     <div class="login-top">
       <img class="login-mark" src="icons/field-lockup-white.svg" alt="SR&amp;C Field" width="150" height="55">
       <h1 class="login-title">Welcome</h1>
-      <p class="login-sub">Log in with the email and password the SR&amp;C office gave you.</p>
+      <p class="login-sub">Sign in with your staff email.</p>
     </div>
     <div class="login-card">
       <h2 class="visually-hidden">Log in</h2>
       <p class="notice" id="login-offline" hidden>You have no signal. You need signal to log in the first time. After that, the app works without signal.</p>
-      <p id="email-code-sign-in" hidden><a class="btn primary huge" href="/staff-auth/start/field">Sign in with email code</a></p>
       <p class="error" id="email-code-error" role="alert" hidden></p>
       <form id="profile-form" class="stack" novalidate>
         <label class="field">Email
           <input name="email" type="email" autocomplete="username" inputmode="email" autocapitalize="none" spellcheck="false" maxlength="200">
         </label>
-        <label class="field">Password
+        <label class="field" id="login-password-field" hidden>Password
           <span class="password-wrap">
             <input name="password" type="password" autocomplete="current-password" maxlength="200">
             <button type="button" class="eye" id="login-eye" aria-label="Show password" aria-pressed="false">
@@ -40,7 +39,7 @@
           </span>
         </label>
         <p class="error" data-error role="alert" hidden></p>
-        <button class="btn primary huge" type="submit" id="login-btn">Log in</button>
+        <button class="btn primary huge" type="submit" id="login-btn">Sign in</button>
       </form>
       <p class="hint center login-help">Forgot your password? Need an account? Ask the SR&amp;C office.</p>
     </div>

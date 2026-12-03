@@ -102,37 +102,42 @@ function createStaffMfa(env = process.env) {
     return '';
   }
 
+  async function start(req, res, portal, email) {
+    if (!Object.hasOwn(routes, portal)) return res.sendStatus(404);
+    if (email !== undefined && !isStaffEmail(email)) return res.redirect(303, routes[portal].error);
+    res.set({ 'Cache-Control': 'no-store', 'Referrer-Policy': 'no-referrer' });
+    try {
+      const [{ oidc, config }] = await Promise.all([getClient(), checkPool()]);
+      const started = Date.now();
+      const flow = {
+        portal, email, state: oidc.randomState(), nonce: oidc.randomNonce(),
+        verifier: oidc.randomPKCECodeVerifier(), started, expiresAt: started + flowLifetime * 1000,
+      };
+      const url = oidc.buildAuthorizationUrl(config, {
+        redirect_uri: redirectUri, scope: 'openid email', state: flow.state, nonce: flow.nonce,
+        code_challenge: await oidc.calculatePKCECodeChallenge(flow.verifier), code_challenge_method: 'S256',
+        prompt: 'login',
+        ...(email ? { login_hint: email } : { identity_provider: 'COGNITO' }),
+      });
+      const encoded = Buffer.from(JSON.stringify(flow)).toString('base64url');
+      res.cookie(flowCookie, encoded + '.' + flowSignature(clientSecret, encoded).toString('base64url'),
+        { ...cookieOptions, maxAge: flowLifetime * 1000 });
+      return res.redirect(req.method === 'POST' ? 303 : 302, url.href);
+    } catch (error) {
+      console.error('Staff MFA start failed:', error.name);
+      return res.redirect(routes[portal].error);
+    }
+  }
+
   function router(signIn) {
     const app = Router();
     app.use((req, res, next) => {
       res.set({ 'Cache-Control': 'no-store', 'Referrer-Policy': 'no-referrer' });
       next();
     });
-
-    app.get('/start/:portal', async (req, res) => {
-      const { portal } = req.params;
-      if (!Object.hasOwn(routes, portal)) return res.sendStatus(404);
-      try {
-        const [{ oidc, config }] = await Promise.all([getClient(), checkPool()]);
-        const started = Date.now();
-        const flow = {
-          portal, state: oidc.randomState(), nonce: oidc.randomNonce(),
-          verifier: oidc.randomPKCECodeVerifier(), started, expiresAt: started + flowLifetime * 1000,
-        };
-        const url = oidc.buildAuthorizationUrl(config, {
-          redirect_uri: redirectUri, scope: 'openid email', state: flow.state, nonce: flow.nonce,
-          code_challenge: await oidc.calculatePKCECodeChallenge(flow.verifier), code_challenge_method: 'S256',
-          prompt: 'login', identity_provider: 'COGNITO',
-        });
-        const encoded = Buffer.from(JSON.stringify(flow)).toString('base64url');
-        res.cookie(flowCookie, encoded + '.' + flowSignature(clientSecret, encoded).toString('base64url'),
-          { ...cookieOptions, maxAge: flowLifetime * 1000 });
-        return res.redirect(url.href);
-      } catch (error) {
-        console.error('Staff MFA start failed:', error.name);
-        return res.redirect(routes[portal].error);
-      }
-    });
+    app.get('/start/:portal', (req, res) => start(req, res, req.params.portal));
+    app.post('/start/:portal', (req, res) => start(req, res, req.params.portal,
+      String(req.body?.email || '').trim().toLowerCase()));
 
     app.get('/callback', async (req, res) => {
       res.clearCookie(flowCookie, cookieOptions);
@@ -149,7 +154,8 @@ function createStaffMfa(env = process.env) {
         });
         const claims = verified.claims();
         const email = claims?.['cognito:username'];
-        if (!isStaffEmail(email) || claims.email !== email || claims.email_verified !== true || claims.identities
+        if (!isStaffEmail(email) || (flow.email && flow.email !== email)
+          || claims.email !== email || claims.email_verified !== true || claims.identities
           || typeof claims.auth_time !== 'number' || claims.auth_time < Math.floor(flow.started / 1000) - 5) {
           return res.redirect(routes[flow.portal].error);
         }
@@ -176,7 +182,7 @@ function createStaffMfa(env = process.env) {
     return app;
   }
 
-  return { router, enrollmentError };
+  return { router, enrollmentError, start };
 }
 
 module.exports = { createStaffMfa };

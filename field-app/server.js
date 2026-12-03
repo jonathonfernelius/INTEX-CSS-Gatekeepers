@@ -365,7 +365,17 @@ function verify(res, email, password) {
 async function login(req, res, db, staffMfaEnabled) {
   const body = await readJson(req, res);
   if (!body) return;
-  if (staffMfaEnabled && !pilotEmail) return send(res, 403, { error: 'Use Sign in with email code.' });
+  if (staffMfaEnabled && !body.password) {
+    const email = String(body.email || '').trim().toLowerCase();
+    if (email.length > 254 || !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) {
+      return send(res, 400, { error: 'Enter a valid email address.' });
+    }
+    if (email !== pilotEmail) return send(res, 200, { mfaRequired: true });
+    if (!db) return send(res, 503, { error: 'Staff access cannot be checked right now.' });
+    const access = await db('Staff').where({ StaffEmail: email }).first('StaffMFA');
+    return send(res, 200, access?.StaffMFA ? { mfaRequired: true } : { passwordRequired: true });
+  }
+  if (staffMfaEnabled && !pilotEmail) return send(res, 403, { error: 'Start again by entering your email address.' });
   const person = verify(res, body.email, body.password);
   if (!person) return;
   const headers = {};
@@ -378,7 +388,7 @@ async function login(req, res, db, staffMfaEnabled) {
     if (!access || access.Clearance === 'None') {
       return send(res, 403, { error: 'This staff account does not have access to the field app' });
     }
-    if (access.StaffMFA) return send(res, 403, { error: 'Use Sign in with email code for this account.' });
+    if (access.StaffMFA) return send(res, 403, { error: 'Start again by entering your email address.' });
     headers['Set-Cookie'] = issueSession(req, person, false);
   }
   send(res, 200, { name: person.name, email: person.email, role: person.role }, headers);
