@@ -49,14 +49,25 @@
       <label>Public context (optional)
         <textarea name="publicContext" rows="3" maxlength="1500" placeholder="Add any facts or stories cleared for sharing with supporters."><%= publicContext %></textarea>
       </label>
-      <label>Cover photo
-        <select name="cover">
-          <option value="">No photos</option>
+      <fieldset class="newsletter-cover-picker">
+        <legend>Cover photo</legend>
+        <div class="newsletter-cover-options">
           <% for (const [key, photo] of Object.entries(photos)) { %>
-            <option value="<%= key %>" <%= key === cover || (!selected.length && key === 'islands') ? 'selected' : '' %>><%= photo.alt %></option>
+            <label class="newsletter-cover-option">
+              <img src="<%= asset('/img/newsletters/' + key + '-thumb.jpg') %>"
+                   width="320" height="230" alt="" loading="lazy" decoding="async">
+              <span>
+                <input type="radio" name="cover" value="<%= key %>" <%= key === cover ? 'checked' : '' %>>
+                <%= photo.alt %>
+              </span>
+            </label>
           <% } %>
-        </select>
-      </label>
+        </div>
+        <label class="newsletter-cover-none">
+          <input type="radio" name="cover" value="" <%= !Object.hasOwn(photos, cover) ? 'checked' : '' %>>
+          No photos
+        </label>
+      </fieldset>
       <label><input required type="checkbox" name="confirm" value="yes">
         These report details and public context are cleared to share with supporters.
       </label>

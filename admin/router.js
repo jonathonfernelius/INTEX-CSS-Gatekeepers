@@ -862,7 +862,7 @@ function createAdminRouter(db, staffMfa, passwordSetup, newsletters, draftNewsle
     const reports = await db('Entry').where('Status', 'Approved')
       .select('EntryID', 'Date', 'Pillar', 'Province', 'ProjOrBus')
       .orderBy('Date', 'desc').orderBy('EntryID', 'desc').limit(40);
-    const { reportIds = [], publicContext = '', cover = '' } = req.body || {};
+    const { reportIds = [], publicContext = '', cover = req.method === 'GET' ? 'islands' : '' } = req.body || {};
     return res.set('Cache-Control', 'no-store').status(status).render('admin/newsletter-draft', {
       title: 'Draft a newsletter', csrf: csrfFor(req), reports, photos, draft, error, maxReports,
       previewHtml: draft ? previewNewsletterPage({ Title: draft.title, NewsletterEmailBody: draft.emailContent }) : '',
