@@ -1,5 +1,6 @@
 <%- include('partials/head', { title, active: 'entries' }) %>
 <% if (notice) { %><div class="notice notice-success" role="status"><%= notice %></div><% } %>
+<% if (canEdit) { %><p><a class="button button-secondary" href="/admin/entries/overview">Field reports overview</a></p><% } %>
 <div class="toolbar entry-toolbar">
   <form class="filter-form entry-filter-form" method="get" action="/admin/entries">
     <label>Search<input type="search" name="q" value="<%= filters.search %>" placeholder="Project, place, staff, note"></label>

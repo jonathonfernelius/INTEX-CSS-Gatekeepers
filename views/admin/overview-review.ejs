@@ -1,0 +1,80 @@
+<%- include('partials/head', { title, active }) %>
+<p><a class="button button-secondary" href="/admin/<%= active %>">Back to <%= active === 'entries' ? 'field records' : 'inquiries' %></a></p>
+<div class="toolbar">
+  <form class="filter-form" method="get" action="/admin/<%= active %>/overview">
+    <label>From<input type="date" name="from" value="<%= from %>" required></label>
+    <label>Through<input type="date" name="to" value="<%= to %>" required></label>
+    <button type="submit" class="button button-primary">Apply dates</button>
+  </form>
+</div>
+<% if (error) { %>
+  <p class="notice notice-error" role="alert"><%= error %></p>
+<% } else { %>
+  <div class="detail-grid">
+    <section class="panel">
+      <h2><%= total %> <%= active === 'entries' ? 'field reports' : 'inquiries' %></h2>
+      <p class="muted"><%= from %> through <%= to %> · <%= active === 'entries' ? 'activity dates' : 'received dates (UTC)' %></p>
+      <% if (groups.length) { %>
+        <h3 class="subheading">By <%= groupLabel.toLowerCase() %></h3>
+        <div class="metric-list">
+          <% groups.forEach(({ label, count }) => { %><div><span><%= label %></span><strong><%= count %></strong></div><% }) %>
+        </div>
+      <% } else { %>
+        <p>No records in this date range.</p>
+      <% } %>
+    </section>
+    <section class="panel">
+      <h2>Needs attention</h2>
+      <% if (total > reviewLimit) { %>
+        <p class="muted">Counts cover the whole date range. This review checks the <%= reviewed %> most recent records.</p>
+      <% } %>
+      <% if (active === 'entries' && reviewed) { %>
+        <h3 class="subheading">Report checks</h3>
+        <% if (missing.length) { %>
+          <p><strong><%= missing.length %> without metrics</strong></p>
+          <ul><% missing.forEach((id) => { %><li><a href="/admin/entries/<%= id %>">Field report #<%= id %></a></li><% }) %></ul>
+        <% } %>
+        <% if (duplicates.length) { %>
+          <p><strong><%= duplicates.length %> possible duplicate <%= duplicates.length === 1 ? 'group' : 'groups' %></strong></p>
+          <ul>
+            <% duplicates.forEach((ids) => { %><li><% ids.forEach((id, i) => { %><%= i ? ', ' : '' %><a href="/admin/entries/<%= id %>">Field report #<%= id %></a><% }) %></li><% }) %>
+          </ul>
+        <% } %>
+        <% if (!duplicates.length && !missing.length) { %><p class="muted">No matching reports or missing metrics found.</p><% } %>
+      <% } %>
+      <% if (reviewed && aiEnabled) { %>
+        <h3 class="subheading">AI flags</h3>
+        <% if (aiState === 'unavailable') { %>
+          <p class="notice notice-error" role="status">AI review is temporarily unavailable. You can retry or review the records directly.</p>
+        <% } else if (aiState === 'empty') { %>
+          <p>No reports with metrics to review.</p>
+        <% } else if (aiState === 'complete') { %>
+          <p class="muted"><%= sentToAi %> reviewed by AI. Staff decide how to handle each flag.</p>
+          <% if (flags.length) { %>
+            <ul>
+              <% flags.forEach(({ id, kind, reason }) => { %>
+                <li>
+                  <a href="/admin/<%= active %>/<%= id %>"><%= active === 'entries' ? 'Field report' : 'Inquiry' %> #<%= id %></a>
+                  <strong> · <%= kind %></strong>
+                  <p><%= reason %></p>
+                </li>
+              <% }) %>
+            </ul>
+          <% } else { %><p>No specific issues flagged by AI.</p><% } %>
+        <% } %>
+        <form class="stack-form" method="post" action="/admin/<%= active %>/overview">
+          <input type="hidden" name="csrf" value="<%= csrf %>">
+          <input type="hidden" name="from" value="<%= from %>">
+          <input type="hidden" name="to" value="<%= to %>">
+          <% if (active === 'inquiries') { %>
+            <p class="muted">AI reviews a short excerpt of each message. Email addresses, recognizable phone numbers, and web links are masked.</p>
+          <% } %>
+          <button class="button button-secondary" type="submit"><%= aiState === 'idle' ? 'Run AI review' : 'Run AI review again' %></button>
+        </form>
+      <% } else if (reviewed) { %>
+        <p class="muted">AI review is unavailable in this environment.</p>
+      <% } %>
+    </section>
+  </div>
+<% } %>
+<%- include('partials/foot') %>
