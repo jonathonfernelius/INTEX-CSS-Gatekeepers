@@ -23,7 +23,8 @@ jobs:
       - name: Package the application bundle
         run: |
           git archive --format=zip HEAD --output="$RUNNER_TEMP/app.zip" -- \
-            package.json package-lock.json server.js admin config data public services views field-app .platform          release_path="public/deployment/$GITHUB_SHA.txt"
+            package.json package-lock.json server.js admin config data public services views field-app .platform
+          release_path="public/deployment/$GITHUB_SHA.txt"
           mkdir -p "$RUNNER_TEMP/release/public/deployment"
           printf '%s\n' "$GITHUB_SHA" > "$RUNNER_TEMP/release/$release_path"
           (cd "$RUNNER_TEMP/release" && zip -q "$RUNNER_TEMP/app.zip" "$release_path")
