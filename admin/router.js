@@ -562,6 +562,7 @@ function createAdminRouter(db, staffMfa, passwordSetup, newsletters, draftNewsle
         db('Staff').select('StaffEmail', 'StaffFirst', 'StaffLast').orderBy('StaffLast'),
         res.locals.canEdit && overviewCache ? overviewCache.read('inquiries') : null,
       ]);
+      if (req.method === 'GET' && res.locals.canEdit) overviewCache?.refreshAfterResponse('inquiries', res);
       const agedInquiries = inquiries.map((item) => addInquiryAging(item));
       return res.render('admin/inquiries', {
         title: 'Inquiry manager', inquiries: agedInquiries, filters, staff, savedOverview,
@@ -642,6 +643,7 @@ function createAdminRouter(db, staffMfa, passwordSetup, newsletters, draftNewsle
 
       try {
         if (req.method === 'GET' && from === range.from && to === range.to && overviewCache) {
+          overviewCache.refreshAfterResponse(type, res);
           const saved = await overviewCache.read(type);
           if (saved) return res.render('admin/overview-review', { ...view, ...saved });
         }
@@ -774,6 +776,7 @@ function createAdminRouter(db, staffMfa, passwordSetup, newsletters, draftNewsle
         ...raw,
         status: entryStatuses.includes(raw.status) ? raw.status : '',
       };
+      if (req.method === 'GET' && res.locals.canEdit) overviewCache?.refreshAfterResponse('entries', res);
       return res.render('admin/entries', {
         title: 'Record review', entries, filters, statuses: entryStatuses, types, pillars, provinces, staff: staffRows, savedOverview,
         notice: ({

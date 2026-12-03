@@ -2,7 +2,7 @@ const { createHash } = require('node:crypto');
 const { fieldReviewData, inquiryReviewData, reviewLimit } = require('./adminOverview');
 
 const kinds = ['entries', 'inquiries'];
-const minute = 60_000;
+const refreshCooldown = 15 * 60_000;
 const day = 86_400_000;
 const table = 'AdminOverviewSnapshot';
 
@@ -50,8 +50,7 @@ async function applyOverviewAi(review, type, items, summary) {
 }
 
 function createOverviewCache(db, review) {
-  let refreshing = false;
-  let lastWorkerError;
+  const pending = new Set();
 
   async function read(type) {
     try {
@@ -70,48 +69,41 @@ function createOverviewCache(db, review) {
       const lock = await trx.raw('SELECT pg_try_advisory_xact_lock(?, ?) AS acquired', [71384, kinds.indexOf(type)]);
       if (!lock.rows[0].acquired) return;
       const current = await trx(table).where({ Kind: type }).first();
-      if (current?.FailedAt && now.getTime() - new Date(current.FailedAt).getTime() < 5 * minute) return;
+      if (current?.CheckedAt && now.getTime() - new Date(current.CheckedAt).getTime() < refreshCooldown) return;
 
       const { items, summary } = await loadOverview(trx, type, from, to);
       const fingerprint = createHash('sha256').update(JSON.stringify([summary, items, Boolean(review)])).digest('hex');
-      if (fingerprint === current?.Fingerprint && !current.FailedAt) return;
+      if (fingerprint === current?.Fingerprint) {
+        await trx(table).where({ Kind: type }).update({ CheckedAt: now, FailedAt: null });
+        return;
+      }
       let snapshot;
       try {
         snapshot = await applyOverviewAi(review, type, items, summary);
       } catch (error) {
         if (!current?.FailedAt) console.warn('Automatic admin overview model request failed:', type, error.name);
-        await trx(table).insert({ Kind: type, FailedAt: now })
-          .onConflict('Kind').merge(['FailedAt']);
+        await trx(table).insert({ Kind: type, CheckedAt: now, FailedAt: now })
+          .onConflict('Kind').merge(['CheckedAt', 'FailedAt']);
         return;
       }
       await trx(table).insert({
         Kind: type, Fingerprint: fingerprint, Snapshot: JSON.stringify(snapshot),
-        GeneratedAt: new Date(), FailedAt: null,
+        GeneratedAt: new Date(), CheckedAt: now, FailedAt: null,
       }).onConflict('Kind').merge();
     });
   }
 
-  async function tick() {
-    if (refreshing) return;
-    refreshing = true;
-    try {
-      for (const type of kinds) await refresh(type);
-      lastWorkerError = undefined;
-    } catch (error) {
-      const code = error.code || error.name;
-      if (lastWorkerError !== code) console.warn('Automatic admin overview refresh failed:', code);
-      lastWorkerError = code;
-    } finally {
-      refreshing = false;
-    }
+  function refreshAfterResponse(type, res) {
+    res.once('finish', () => {
+      if (res.statusCode !== 200 || pending.has(type)) return;
+      pending.add(type);
+      void refresh(type)
+        .catch((error) => console.warn('Admin overview refresh failed:', type, error.code || error.name))
+        .finally(() => pending.delete(type));
+    });
   }
 
-  function start() {
-    void tick();
-    return setInterval(() => void tick(), minute).unref();
-  }
-
-  return { read, refresh, start };
+  return { read, refresh, refreshAfterResponse };
 }
 
 module.exports = { currentOverviewRange, loadOverview, applyOverviewAi, createOverviewCache };

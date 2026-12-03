@@ -361,12 +361,15 @@ details masked. Running an overview performs no database writes or sends.
 
 ##### Automatic overview snapshots
 
-Apply `migrations/004_admin_overview_snapshot.sql` as the database owner and
-grant the app's connection role `SELECT`, `INSERT`, and `UPDATE` on
-`public."AdminOverviewSnapshot"`. The server refreshes the past seven days
-once per minute, reuses unchanged snapshots, and keeps the last good response
-if the model is unavailable. Counts cover the entire window and issue review
-covers up to 40 records per queue.
+Apply `migrations/004_admin_overview_snapshot.sql` and
+`migrations/005_admin_overview_checked_at.sql` as the database owner and grant the app's connection role `SELECT`, `INSERT`, and `UPDATE` on
+`public."AdminOverviewSnapshot"`. Opening a queue or its default overview
+as an Admin or Editor renders the last saved result first, then checks the
+past seven days in the background. Each queue has a shared 15-minute
+cooldown. Unchanged inputs skip the model call, and the last good result
+remains available if the model is unavailable. Counts cover the entire
+window and issue review covers up to 40 records per queue. JSON reads and
+custom date views do not trigger automatic refreshes.
 
 The signed-in list templates receive `savedOverview`. Admins and editors can
 also read `GET /admin/entries/overview.json` and

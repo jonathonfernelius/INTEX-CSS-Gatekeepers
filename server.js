@@ -489,5 +489,4 @@ app.use((err, req, res, next) => {
 app.listen(port, '0.0.0.0', () => {
   console.log(`SR&C site running on http://localhost:${port}`);
   newsletters.start();
-  overviewCache?.start();
 });
