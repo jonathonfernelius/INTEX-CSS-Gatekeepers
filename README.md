@@ -268,3 +268,29 @@ flag is off. Demo report APIs require an authorized staff session when the
 integration is enabled. Offline draft storage stays on the device.
 Run `npm run test:staff-mfa` to verify the flow locally with a simulated
 Cognito provider and staff records.
+
+### Emailing published newsletters
+
+Apply `migrations/002_newsletter_delivery.sql` first. The Beanstalk database
+user needs access to create issue and delivery rows, update delivery status,
+and read and update newsletter preferences on `User`. The Beanstalk instance
+role needs `ses:SendEmail` scoped to the verified sender identity and must
+already be able to read the newsletter files from S3.
+
+Sending defaults to off. For a test, set `NEWSLETTER_MODE=test`,
+`NEWSLETTER_ORIGIN` to the site's HTTPS origin, `NEWSLETTER_FROM` to a verified
+sender address, and `NEWSLETTER_TEST_RECIPIENTS` to one or two comma-separated
+test inboxes. `NEWSLETTER_REGION` defaults to `us-east-2`. Use test inboxes that
+have explicitly opted in on the inquiry form. Confirm the newsletter use
+case with AWS before setting `NEWSLETTER_MODE=live`.
+
+Publish a new test newsletter from Admin → Documents and check for the
+attachment and the Unsubscribe button. Unsubscribe one inbox and publish a
+second issue. Saving a draft, re-publishing the same issue, and publishing a
+governance document do not queue newsletter mail.
+
+Use `NewsletterDelivery` to review queued, sent, skipped, and failed messages.
+A delivery left in `sending` by an interrupted process requires checking SES
+activity before retrying, since SES may already have accepted the message.
+With `NEWSLETTER_TEST_DATABASE_URL` pointing to a disposable local PostgreSQL
+database, run `npm run test:newsletters` to test without sending real mail.

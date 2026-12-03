@@ -38,6 +38,7 @@ const publicPages = require('./data/public-pages');
 const { createAdminRouter, signInAdminWithMfa, signInAdminWithPassword } = require('./admin/router');
 const { createStaffMfa } = require('./services/staffMfa');
 const { createPasswordSetup } = require('./services/staffPasswords');
+const { createNewsletters } = require('./services/newsletters');
 const universityProjects = require('./data/university-projects');
 const { getDocumentUrl } = require('./services/documentService');
 
@@ -133,7 +134,9 @@ app.locals.asset = (file) => {
 
 app.get('/health', (req, res) => res.json({ status: 'ok' }));
 
-app.use('/admin', createAdminRouter(knex, staffMfa, passwordSetup));
+const newsletters = createNewsletters(knex);
+app.use('/newsletters/unsubscribe', newsletters.unsubscribe);
+app.use('/admin', createAdminRouter(knex, staffMfa, passwordSetup, newsletters));
 
 app.get('/', (req, res) => res.render('pages/home', {
   ...content, ...publicPages, title: 'Home', isHome: true, currentPage: 'home',
@@ -403,4 +406,7 @@ app.use((err, req, res, next) => {
   res.status(500).type('text').send('Something went wrong. Please try again.');
 });
 
-app.listen(port, '0.0.0.0', () => console.log(`SR&C site running on http://localhost:${port}`));
+app.listen(port, '0.0.0.0', () => {
+  console.log(`SR&C site running on http://localhost:${port}`);
+  newsletters.start();
+});

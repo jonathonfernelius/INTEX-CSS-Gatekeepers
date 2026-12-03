@@ -36,6 +36,12 @@
         </span>
       </div>
 
+      <% if (section.key === 'newsletters' && canEdit && newsletterDeliveryMode !== 'off') { %>
+        <p class="form-hint"><%= newsletterDeliveryMode === 'test'
+          ? 'First publication queues a newsletter email for opted-in test addresses only.'
+          : 'First publication queues a newsletter email for opted-in subscribers.' %></p>
+      <% } %>
+
       <div class="document-search" role="search">
         <label>
           Search documents

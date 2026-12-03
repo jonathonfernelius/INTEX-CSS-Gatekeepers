@@ -227,7 +227,7 @@ function staffNotice(code) {
   return ({ created: 'Staff account created.', invited: 'Staff account saved. Cognito sign-in is ready.', updated: 'Staff account updated.', deleted: 'Staff account deleted.' })[code] || '';
 }
 
-function createAdminRouter(db, staffMfa, passwordSetup) {
+function createAdminRouter(db, staffMfa, passwordSetup, newsletters) {
   const router = express.Router();
   router.use((req, res, next) => {
     res.set('Cache-Control', 'no-store');
@@ -784,6 +784,7 @@ function createAdminRouter(db, staffMfa, passwordSetup) {
       newsletters: rows.filter(
         row => row.Category === 'newsletters'
       ),
+      newsletterDeliveryMode: newsletters?.mode || 'off',
       governance: rows.filter(
         row => row.Category === 'governance'
       ),
@@ -894,6 +895,7 @@ function createAdminRouter(db, staffMfa, passwordSetup) {
             })
             .returning('DocumentID');
 
+          await newsletters?.queuePublication(trx, row.DocumentID, category, published);
           await addAudit(
             trx,
             req.admin.email,
@@ -1061,6 +1063,7 @@ function createAdminRouter(db, staffMfa, passwordSetup) {
                   : null
               });
 
+            await newsletters?.queuePublication(trx, id, row.Category, published);
             await addAudit(
               trx,
               req.admin.email,

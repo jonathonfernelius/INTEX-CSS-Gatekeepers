@@ -1,0 +1,98 @@
+const assert = require('node:assert/strict');
+const { randomBytes } = require('node:crypto');
+const { readFileSync } = require('node:fs');
+const { once } = require('node:events');
+const { join } = require('node:path');
+const test = require('node:test');
+const express = require('express');
+const knex = require('knex');
+const { createNewsletters } = require('../services/newsletters');
+
+const url = process.env.NEWSLETTER_TEST_DATABASE_URL;
+
+test('publishing emails only opted-in test recipients and honors unsubscribe', { skip: !url }, async () => {
+  assert.ok(['127.0.0.1', 'localhost', '[::1]'].includes(new URL(url).hostname));
+  const schema = 'newsletter_test_' + randomBytes(6).toString('hex');
+  const db = knex({ client: 'pg', connection: url, searchPath: [schema], pool: { min: 0, max: 1 } });
+  const first = 'first@example.test';
+  const second = 'second@example.test';
+  const sent = [];
+  const newsletters = createNewsletters(db, {
+    NEWSLETTER_MODE: 'test', NEWSLETTER_ORIGIN: 'https://newsletter.example.test',
+    NEWSLETTER_FROM: 'newsletter@example.test', NEWSLETTER_TEST_RECIPIENTS: first + ',' + second,
+  }, {
+    getAttachment: async () => ({ FileName: 'newsletter.pdf', RawContent: Buffer.from('%PDF-demo') }),
+    sendEmail: async (message) => {
+      sent.push(message);
+      return { MessageId: String(sent.length) };
+    },
+  });
+  let server;
+  try {
+    await db.raw('CREATE SCHEMA ??', [schema]);
+    await db.raw(`CREATE TABLE "User" ("UserEmail" VARCHAR(254) PRIMARY KEY, "Newsletter" BOOLEAN NOT NULL DEFAULT FALSE);
+      CREATE TABLE "Document" ("DocumentID" INTEGER PRIMARY KEY, "Category" TEXT NOT NULL, "IsPublished" BOOL NOT NULL,
+      "Title" TEXT NOT NULL, "Description" TEXT, "StorageKey" TEXT, "OriginalFilename" TEXT);
+      CREATE TABLE "AdminAuditLog" ("EntityType" TEXT, "EntityID" TEXT, "Action" TEXT, "Details" JSONB);`);
+    await db('Document').insert({ DocumentID: 99, Category: 'newsletters', IsPublished: false, Title: 'Archived issue' });
+    await db('AdminAuditLog').insert({ EntityType: 'Document', EntityID: '99', Action: 'published' });
+    await db.raw(readFileSync(join(__dirname, '../migrations/002_newsletter_delivery.sql'), 'utf8'));
+    await db('User').insert([first, second, 'outside@example.test'].map((UserEmail) => ({ UserEmail, Newsletter: true })));
+    await db('Document').insert([1, 2, 3, 4].map((DocumentID) => ({
+      DocumentID, Category: 'newsletters', IsPublished: true, Title: 'Field stories <2026>',
+      Description: 'Our latest project updates.', StorageKey: 'newsletter.pdf', OriginalFilename: 'newsletter.pdf',
+    })));
+    const queue = (id, category = 'newsletters', published = true) =>
+      db.transaction((trx) => newsletters.queuePublication(trx, id, category, published));
+    await db('Document').where('DocumentID', 99).update({ IsPublished: true });
+    await queue(99);
+    await assert.rejects(db.transaction(async (trx) => {
+      await newsletters.queuePublication(trx, 4, 'newsletters', true);
+      throw new Error('publish reverted');
+    }), /publish reverted/);
+    await queue(1, 'newsletters', false);
+    await queue(1, 'governance');
+    assert.equal(await newsletters.runOnce(), false);
+    await queue(1);
+    await queue(1);
+    while (await newsletters.runOnce()) {}
+    assert.deepEqual(sent.map((message) => message.Destination.ToAddresses[0]).sort(), [first, second]);
+    assert.match(sent[0].Content.Simple.Subject.Data, /^\[TEST\]/);
+    assert.match(sent[0].Content.Simple.Body.Html.Data, /Field stories &lt;2026&gt;/);
+    assert.equal(sent[0].Content.Simple.Attachments[0].FileName, 'newsletter.pdf');
+
+    const app = express();
+    app.set('view engine', 'ejs');
+    app.set('views', join(__dirname, '../views'));
+    app.locals.asset = (path) => path;
+    app.use(express.urlencoded({ extended: false }));
+    app.use('/newsletters/unsubscribe', newsletters.unsubscribe);
+    server = app.listen(0, '127.0.0.1');
+    await once(server, 'listening');
+    const { NewsletterUnsubscribeToken } = await db('User').where('UserEmail', first).first();
+    const endpoint = 'http://127.0.0.1:' + server.address().port + '/newsletters/unsubscribe/' + NewsletterUnsubscribeToken;
+    const preview = await fetch(endpoint);
+    assert.equal(preview.headers.get('cache-control'), 'no-store');
+    assert.match(await preview.text(), /Unsubscribe from the newsletter/);
+    assert.equal((await db('User').where('UserEmail', first).first()).Newsletter, true);
+    await queue(2);
+    const form = await fetch(endpoint, { method: 'POST', body: new URLSearchParams({ confirm: 'yes' }) });
+    assert.match(await form.text(), /You’re unsubscribed/);
+    while (await newsletters.runOnce()) {}
+    assert.equal(sent.length, 3);
+    assert.deepEqual(sent[2].Destination.ToAddresses, [second]);
+    assert.equal((await db('NewsletterDelivery').where({ DocumentID: 2, RecipientEmail: first }).first()).Status, 'skipped');
+    const secondToken = (await db('User').where('UserEmail', second).first()).NewsletterUnsubscribeToken;
+    const payload = new FormData();
+    payload.set('List-Unsubscribe', 'One-Click');
+    assert.equal((await fetch(endpoint.replace(NewsletterUnsubscribeToken, secondToken), {
+      method: 'POST', body: payload,
+    })).status, 200);
+    await queue(3);
+    assert.equal(await newsletters.runOnce(), false);
+  } finally {
+    if (server) await new Promise((resolve) => server.close(resolve));
+    await db.raw('DROP SCHEMA IF EXISTS ?? CASCADE', [schema]);
+    await db.destroy();
+  }
+});

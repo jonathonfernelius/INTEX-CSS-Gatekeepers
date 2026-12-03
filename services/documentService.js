@@ -206,6 +206,25 @@ async function deleteDocument(category, key) {
     }));
 }
 
+async function getDocumentAttachment(category, key, filename) {
+    const extension = documentType(key);
+    if (!extension) throw new Error("Unsupported stored document type");
+    const result = await s3.send(new GetObjectCommand({ Bucket: getBucket(category), Key: key }));
+    if (!result.ContentLength || result.ContentLength > MAX_FILE_SIZE) {
+        result.Body?.destroy();
+        throw new Error("Invalid stored document size");
+    }
+    const base = String(filename || "").replace(/\.[^.]*$/, "")
+        .replace(/[^a-zA-Z0-9._ -]/g, "_").slice(0, 150) || "newsletter";
+    return {
+        ContentType: TYPES[extension],
+        ContentDisposition: "ATTACHMENT",
+        ContentTransferEncoding: "BASE64",
+        FileName: base + "." + extension,
+        RawContent: await result.Body.transformToByteArray(),
+    };
+}
+
 // List stored documents.
 async function listDocuments(category) {
     const documents = [];
@@ -229,6 +248,7 @@ async function listDocuments(category) {
 module.exports = {
     uploadDocument,
     getDocumentUrl,
+    getDocumentAttachment,
     deleteDocument,
     listDocuments,
     documentType,
