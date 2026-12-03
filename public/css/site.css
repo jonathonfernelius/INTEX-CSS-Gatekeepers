@@ -379,8 +379,7 @@ figcaption {
 .work-action { margin-top: clamp(28px, 5vw, 48px); text-align: center; }
 
 /* ---------- Pillar drawings: small animations, like the logo intro ----------
-   Moving shapes are marked by scripts/build-illustrations.py. Each motion
-   loops all the time (still for reduced motion). */
+   Moving shapes are marked by scripts/build-illustrations.py. */
 
 .ill-pop { transform-box: fill-box; transform-origin: 0% 100%; }
 .ill-drip { transform-box: fill-box; transform-origin: 50% 0%; }
@@ -388,33 +387,32 @@ figcaption {
 .ill-jolt { transform-box: fill-box; }
 .ill-swing, .ill-nod, .ill-lean { transform-box: view-box; } /* turn around a point set on each shape */
 
-@media (prefers-reduced-motion: no-preference) {
-  .pillar .ill-pop { animation: ill-pop 1.6s var(--ease) infinite; animation-delay: calc(var(--i) * 90ms + 0.35s); }
-  .pillar .ill-swing { animation: ill-swing 1.6s cubic-bezier(0.5, 0, 0.3, 1) infinite; }
-  .pillar .ill-nod { animation: ill-nod 1.6s var(--ease) infinite; }
-  .pillar .ill-drip { animation: ill-drip 0.9s linear infinite; }
-  .pillar .ill-lean { animation: ill-lean 1.8s ease-in-out infinite; }
-  .pillar .ill-page { animation: ill-page 1.8s ease-in-out infinite; animation-delay: 0.3s; }
-  .pillar .ill-jolt { animation: ill-jolt 1.6s linear infinite; }
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  .pillar-art-link:is(:hover, :focus-visible) .ill-pop { animation: ill-pop 1.6s var(--ease) infinite; animation-delay: calc(var(--i) * 90ms + 0.35s); }
+  .pillar-art-link:is(:hover, :focus-visible) .ill-swing { animation: ill-swing 1.6s cubic-bezier(0.5, 0, 0.3, 1) infinite; }
+  .pillar-art-link:is(:hover, :focus-visible) .ill-nod { animation: ill-nod 1.6s var(--ease) infinite; }
+  .pillar-art-link:is(:hover, :focus-visible) .ill-drip { animation: ill-drip 0.9s linear infinite; }
+  .pillar-art-link:is(:hover, :focus-visible) .ill-lean { animation: ill-lean 1.8s ease-in-out infinite; }
+  .pillar-art-link:is(:hover, :focus-visible) .ill-page { animation: ill-page 1.8s ease-in-out infinite; animation-delay: 0.3s; }
+  .pillar-art-link:is(:hover, :focus-visible) .ill-jolt { animation: ill-jolt 1.6s linear infinite; }
 }
 
-/* Pilot drawings loop on their own while on screen (site.js adds
-   .is-playing), each with a rest between plays and the three columns
-   offset so they take turns. Still for reduced motion. */
+/* Pilot drawings loop while hovered, with a rest between plays. */
 .ill-flutter { transform-box: fill-box; transform-origin: 50% 0%; }
 .ill-wag { transform-box: fill-box; transform-origin: 100% 100%; }
 .ill-drift { transform-box: fill-box; }
 .ill-wave { transform-box: fill-box; transform-origin: 50% 50%; }
 .ill-bob { transform-box: fill-box; transform-origin: 50% 100%; }
-.pilot-list li:nth-child(2) { --col: 1.1s; }
-.pilot-list li:nth-child(3) { --col: 2.2s; }
-.pilot-list .is-playing .ill-pop { animation: pilot-pop 3.3s var(--ease) infinite both; animation-delay: calc(var(--col, 0s) + var(--i) * 90ms); }
-.pilot-list .is-playing .ill-nod { animation: pilot-nod 3.3s var(--ease) infinite; animation-delay: var(--col, 0s); }
-.pilot-list .is-playing .ill-flutter { animation: pilot-flutter 3.3s ease-in-out infinite; animation-delay: calc(var(--col, 0s) + var(--i) * 120ms); }
-.pilot-list .is-playing .ill-drift { animation: pilot-drift 3.3s ease-in-out infinite; animation-delay: calc(var(--col, 0s) + var(--i) * 160ms); }
-.pilot-list .is-playing .ill-wave { animation: pilot-wave 3.3s ease-in-out infinite; animation-delay: calc(var(--col, 0s) + var(--i) * 200ms); }
-.pilot-list .is-playing .ill-bob { animation: pilot-bob 3.3s ease-in-out infinite; animation-delay: calc(var(--col, 0s) + 0.1s); }
-.pilot-list .is-playing .ill-wag { animation: pilot-wag 3.3s ease-in-out infinite; animation-delay: calc(var(--col, 0s) + 0.15s); }
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  .pilot-list li:is(:hover, :focus-within) .pilot-art { transform: translateY(-3px); }
+  .pilot-list li:is(:hover, :focus-within) .ill-pop { animation: pilot-pop 3.3s var(--ease) infinite both; }
+  .pilot-list li:is(:hover, :focus-within) .ill-nod { animation: pilot-nod 3.3s var(--ease) infinite; }
+  .pilot-list li:is(:hover, :focus-within) .ill-flutter { animation: pilot-flutter 3.3s ease-in-out infinite; }
+  .pilot-list li:is(:hover, :focus-within) .ill-drift { animation: pilot-drift 3.3s ease-in-out infinite; }
+  .pilot-list li:is(:hover, :focus-within) .ill-wave { animation: pilot-wave 3.3s ease-in-out infinite; }
+  .pilot-list li:is(:hover, :focus-within) .ill-bob { animation: pilot-bob 3.3s ease-in-out infinite; }
+  .pilot-list li:is(:hover, :focus-within) .ill-wag { animation: pilot-wag 3.3s ease-in-out infinite; }
+}
 @media (prefers-reduced-motion: reduce) {
   .pilot-list .ill-pop, .pilot-list .ill-nod, .pilot-list .ill-flutter, .pilot-list .ill-wag, .pilot-list .ill-drift, .pilot-list .ill-wave, .pilot-list .ill-bob { animation: none !important; }
 }
@@ -577,8 +575,10 @@ figcaption {
    one with a status line) sits in the middle so the outer two stay even. */
 .story-pilots > h3 { text-align: center; margin-bottom: 18px; }
 .pilot-list li { display: grid; justify-items: center; align-content: start; padding: 28px 8px 0; text-align: center; }
-.pilot-art-wrap { grid-row: 1; display: flex; align-items: flex-end; justify-content: center; height: 140px; margin-bottom: 16px; color: var(--navy); }
-.pilot-art { display: block; width: auto; max-width: 100%; height: 100%; overflow: visible; }
+.pilot-art-link { grid-row: 1; display: block; margin-bottom: 16px; color: inherit; text-decoration: none; }
+.pilot-art-link:focus-visible { outline: 2px solid var(--sun); outline-offset: 4px; border-radius: 4px; }
+.pilot-art-wrap { display: flex; align-items: flex-end; justify-content: center; height: 140px; color: var(--navy); }
+.pilot-art { display: block; width: auto; max-width: 100%; height: 100%; overflow: visible; transition: transform 240ms var(--ease); }
 .pilot-list strong { grid-row: 2; display: block; font: 500 1.35rem/1.25 var(--serif); }
 .pilot-list .pilot-status { grid-row: 3; margin-top: 4px; font: italic 400 0.98rem/1.4 var(--serif); }
 .pilot-list p { grid-row: 4; max-width: 30ch; margin: 10px 0 0; font-size: 0.95rem; line-height: 1.6; }

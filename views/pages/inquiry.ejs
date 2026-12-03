@@ -1,153 +1,132 @@
 <%- include('../partials/head') %>
+<%
+  // Contact / inquiry page. Two states:
+  //  - the form: grouped into three short sections, choices as tiles;
+  //  - received (submitted): the field officers photo with the thank-you,
+  //    and what happens next beside it.
+  const typeChoices = [
+    ['donor', 'Donating'], ['funder', 'Funding a program'], ['university', 'University project'],
+    ['business', 'Business partnership'], ['volunteer', 'Volunteering or mentoring'], ['other', 'Something else'],
+  ];
+  const countries = ['Solomon Islands', 'United States', 'Australia', 'Other'];
+%>
 
+<% if (submitted) { %>
+<section class="inquiry-done" aria-labelledby="page-heading">
+  <div class="inquiry-done-photo">
+    <picture>
+      <source type="image/webp" srcset="/img/photos/involved-officers-wide-720.webp 720w, /img/photos/involved-officers-wide-full.webp 1672w" sizes="(min-width: 900px) 50vw, 100vw">
+      <img src="/img/photos/involved-officers-wide-720.webp" alt="Two SR&amp;C field officers in Honiara" width="1672" height="941">
+    </picture>
+    <div class="inquiry-done-words">
+      <span class="inquiry-done-check" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="m6 12.5 4 4 8-9"/></svg></span>
+      <h1 id="page-heading">Thanks for reaching out.</h1>
+      <p role="status">Your inquiry is with the SR&amp;C team in Honiara.</p>
+    </div>
+  </div>
+  <div class="inquiry-done-next">
+    <h2>What happens next</h2>
+    <ol class="inquiry-steps">
+      <li><strong>We read it</strong><span>Someone on the team reviews every inquiry.</span></li>
+      <li><strong>We reply by email</strong><span>With next steps, or a few questions if we need them.</span></li>
+      <li><strong>We find the right fit</strong><span>Giving, volunteering, a student project or a partnership.</span></li>
+    </ol>
+    <div class="inquiry-done-actions">
+      <a class="btn btn-navy" href="/our-work">See our work</a>
+      <a class="btn btn-outline" href="/get-involved">Back to ways to help</a>
+    </div>
+    <p class="inquiry-done-small">Need us sooner? Email <a href="mailto:<%= contact.email %>"><%= contact.email %></a><% if (contact.phones[0]) { %> or call <a href="tel:<%= contact.phones[0].href %>"><%= contact.phones[0].label %></a><% } %>.</p>
+  </div>
+</section>
+<% } else { %>
 <section class="inquiry-section section-pad" aria-labelledby="page-heading">
   <div class="wrap inquiry-title">
-    <h1 id="page-heading"><%= submitted ? 'Thanks for your interest.' : 'How would you like to help?' %></h1>
-    <p>Get in touch about giving, volunteering, or partnering with Solomon Rise &amp; Care.</p>
+    <h1 id="page-heading">How would you like to help?</h1>
+    <p>Get in touch about giving, volunteering, or partnering with Solomon Rise &amp; Care. We reply to every inquiry by email.</p>
   </div>
   <div class="wrap inquiry-layout">
-    <aside class="inquiry-aside">
-      <h2>Contact details</h2>
-
-      <dl class="inquiry-contact">
-        <div>
-          <dt>Email</dt>
-          <dd>
-            <a href="mailto:<%= contact.email %>">
-              <%= contact.email %>
-            </a>
-          </dd>
-        </div>
-
-        <div>
-          <dt>Phone</dt>
-          <dd>
-            <% contact.phones.forEach((phone, i) => { %>
-              <% if (i) { %><br><% } %>
-              <a href="tel:<%= phone.href %>">
-                <%= phone.label %>
-              </a>
-            <% }); %>
-          </dd>
-        </div>
-
-        <div>
-          <dt>Office address</dt>
-          <dd>
-            <% contact.officeAddress.forEach((line, i) => { %>
-              <% if (i) { %><br><% } %>
-              <%= line %>
-            <% }); %>
-          </dd>
-        </div>
-
-        <div>
-          <dt>Mailing address</dt>
-          <dd>
-            <% contact.mailingAddress.forEach((line, i) => { %>
-              <% if (i) { %><br><% } %>
-              <%= line %>
-            <% }); %>
-          </dd>
-        </div>
-      </dl>
-    </aside>
-
-    <div class="inquiry-form-wrap" id="inquiry-form" tabindex="-1">
-      <% if (submitted) { %>
-        <div class="form-success" role="status">
-          <span class="success-mark" aria-hidden="true">✓</span>
-          <h2>Inquiry received</h2>
-          <p>Your inquiry has been saved for the SR&amp;C team to review.</p>
-          <a class="btn btn-outline" href="/get-involved">Back to ways to help</a>
-        </div>
-      <% } else { %>
+    <div class="inquiry-form-wrap" id="inquiry-form">
         <% if (formError) { %><p class="form-error" role="alert"><%= formError %></p><% } %>
-        <form class="inquiry-form" method="post" action="/inquiry" aria-labelledby="inquiry-form-heading" aria-describedby="inquiry-storage-note">
-          <div class="inquiry-form-intro">
-            <h2 id="inquiry-form-heading">Inquiry form</h2>
-            <p class="form-demo-note" id="inquiry-storage-note">Your inquiry details are stored so SR&amp;C can respond. Newsletter signup is optional.</p>
-          </div>
+        <form class="inquiry-form" method="post" action="/inquiry" aria-label="Inquiry form" aria-describedby="inquiry-storage-note">
           <input type="hidden" name="sourcePage" value="get-involved">
-          <label class="form-field">
-            <span>I’m interested in <span aria-hidden="true">*</span></span>
-            <select name="inquiryType" required>
-              <option value="">Choose one</option>
-              <option value="donor"<%= selectedType === 'donor' ? ' selected' : '' %>>Donating</option>
-              <option value="funder"<%= selectedType === 'funder' ? ' selected' : '' %>>Funding a program</option>
-              <option value="university"<%= selectedType === 'university' ? ' selected' : '' %>>University project</option>
-              <option value="business"<%= selectedType === 'business' ? ' selected' : '' %>>Business partnership</option>
-              <option value="volunteer"<%= selectedType === 'volunteer' ? ' selected' : '' %>>Volunteering or mentoring</option>
-              <option value="other"<%= selectedType === 'other' ? ' selected' : '' %>>Something else</option>
-            </select>
-          </label>
 
-          <div class="form-two-col">
-            <label class="form-field"><span>First name <span aria-hidden="true">*</span></span><input name="firstName" maxlength="100" autocomplete="given-name" required></label>
-            <label class="form-field"><span>Last name (optional)</span><input name="lastName" maxlength="100" autocomplete="family-name"></label>
-          </div>
-          <div class="form-two-col">
-            <label class="form-field"><span>Email <span aria-hidden="true">*</span></span><input type="email" name="email" autocomplete="email" required></label>
-            <label class="form-field"><span>Phone (optional)</span><input type="tel" name="phone" autocomplete="tel"></label>
-          </div>
-          <div class="form-two-col">
-            <label class="form-field"><span>Country or state <span aria-hidden="true">*</span></span>
-              <select name="country" autocomplete="country-name" required><option value="">Choose one</option><option>Solomon Islands</option><option>United States</option><option>Australia</option><option>Other</option></select>
-            </label>
-          </div>
-          <div class="form-two-col">
-            <label class="form-field"><span>Organization (optional)</span><input name="organization" autocomplete="organization"></label>
-            <label class="form-field"><span>Your role (optional)</span><input name="role" autocomplete="organization-title"></label>
-          </div>
-
-          <fieldset class="form-fieldset">
-            <legend>Areas you’re interested in <span aria-hidden="true">*</span></legend>
-            <div class="checkbox-grid">
-              <label><input type="checkbox" name="pillars" value="education"> Education</label>
-              <label><input type="checkbox" name="pillars" value="water-shelter"> Clean water and safer homes</label>
-              <label><input type="checkbox" name="pillars" value="jobs"> Job creation</label>
-              <label><input type="checkbox" name="pillars" value="humanitarian"> Humanitarian assistance</label>
+          <fieldset class="form-group">
+            <legend class="form-group-title"><span class="form-group-num" aria-hidden="true">1</span>What you’re interested in</legend>
+            <div class="choice-tiles" role="radiogroup" aria-label="I’m interested in">
+              <% typeChoices.forEach(([value, label], i) => { %>
+                <label class="choice-tile"><input type="radio" name="inquiryType" value="<%= value %>"<%= selectedType === value ? ' checked' : '' %><%= i === 0 ? ' required' : '' %>><span><%= label %></span></label>
+              <% }) %>
             </div>
-          </fieldset>
-
-          <fieldset class="form-fieldset">
-            <legend>Ways you may be able to help <span aria-hidden="true">*</span></legend>
-            <div class="checkbox-grid">
-              <label><input type="checkbox" name="supportType" value="funding"> Funding</label>
-              <label><input type="checkbox" name="supportType" value="student-project"> Student project</label>
-              <label><input type="checkbox" name="supportType" value="mentoring"> Mentoring</label>
-              <label><input type="checkbox" name="supportType" value="expertise"> Professional expertise</label>
-              <label><input type="checkbox" name="supportType" value="in-kind"> In-kind support</label>
-            </div>
-          </fieldset>
-
-          <div class="form-two-col">
             <label class="form-field giving-range-field" data-giving-range-field <%= ['donor', 'funder'].includes(selectedType) ? '' : 'hidden' %>><span>Approximate giving range (optional, USD equivalent)</span>
               <select name="givingRange"><option value="">Choose a range</option><% givingRanges.forEach((range) => { %><option value="<%= range %>"<%= selectedGivingRange === range ? ' selected' : '' %>><%= range %></option><% }) %></select>
               <small>For another currency or grant amount, add details in your message.</small>
             </label>
+            <div class="form-fieldset">
+              <p class="form-sublabel" id="pillars-label">Areas <span aria-hidden="true">*</span></p>
+              <div class="choice-chips" role="group" aria-labelledby="pillars-label">
+                <label class="choice-chip"><input type="checkbox" name="pillars" value="education"><span>Education</span></label>
+                <label class="choice-chip"><input type="checkbox" name="pillars" value="water-shelter"><span>Clean water and safer homes</span></label>
+                <label class="choice-chip"><input type="checkbox" name="pillars" value="jobs"><span>Job creation</span></label>
+                <label class="choice-chip"><input type="checkbox" name="pillars" value="humanitarian"><span>Humanitarian assistance</span></label>
+              </div>
+            </div>
+            <div class="form-fieldset">
+              <p class="form-sublabel" id="support-label">Ways you may be able to help <span aria-hidden="true">*</span></p>
+              <div class="choice-chips" role="group" aria-labelledby="support-label">
+                <label class="choice-chip"><input type="checkbox" name="supportType" value="funding"><span>Funding</span></label>
+                <label class="choice-chip"><input type="checkbox" name="supportType" value="student-project"><span>Student project</span></label>
+                <label class="choice-chip"><input type="checkbox" name="supportType" value="mentoring"><span>Mentoring</span></label>
+                <label class="choice-chip"><input type="checkbox" name="supportType" value="expertise"><span>Professional expertise</span></label>
+                <label class="choice-chip"><input type="checkbox" name="supportType" value="in-kind"><span>In-kind support</span></label>
+              </div>
+            </div>
+          </fieldset>
+
+          <fieldset class="form-group">
+            <legend class="form-group-title"><span class="form-group-num" aria-hidden="true">2</span>About you</legend>
+            <div class="form-two-col">
+              <label class="form-field"><span>First name <span aria-hidden="true">*</span></span><input name="firstName" maxlength="100" autocomplete="given-name" required></label>
+              <label class="form-field"><span>Last name (optional)</span><input name="lastName" maxlength="100" autocomplete="family-name"></label>
+            </div>
+            <div class="form-two-col">
+              <label class="form-field"><span>Email <span aria-hidden="true">*</span></span><input type="email" name="email" autocomplete="email" required></label>
+              <label class="form-field"><span>Phone (optional)</span><input type="tel" name="phone" autocomplete="tel"></label>
+            </div>
+            <div class="form-fieldset">
+              <p class="form-sublabel" id="country-label">Where you are <span aria-hidden="true">*</span></p>
+              <div class="choice-chips" role="radiogroup" aria-labelledby="country-label">
+                <% countries.forEach((country, i) => { %>
+                  <label class="choice-chip"><input type="radio" name="country" value="<%= country %>"<%= i === 0 ? ' required' : '' %>><span><%= country %></span></label>
+                <% }) %>
+              </div>
+            </div>
+            <div class="form-two-col">
+              <label class="form-field"><span>Organization (optional)</span><input name="organization" autocomplete="organization"></label>
+              <label class="form-field"><span>Your role (optional)</span><input name="role" autocomplete="organization-title"></label>
+            </div>
             <label class="form-field"><span>University or program (optional)</span><input name="program"></label>
+          </fieldset>
+
+          <fieldset class="form-group">
+            <legend class="form-group-title"><span class="form-group-num" aria-hidden="true">3</span>Your message</legend>
+            <label class="form-field"><span class="visually-hidden">Message</span><textarea name="message" rows="6" required placeholder="Tell us a little about what you have in mind."></textarea></label>
+            <div class="form-consents">
+              <label class="consent-check"><input type="checkbox" name="newsletter" value="yes"><span>Sign me up for the SR&amp;C email newsletter with occasional updates.</span></label>
+              <label class="consent-check">
+                <input type="checkbox" name="contactConsent" value="yes" required>
+                <span>I consent to being contacted regarding my inquiry. <span aria-hidden="true">*</span></span>
+              </label>
+              <label class="consent-check">
+                <input type="checkbox" name="privacyAcknowledged" value="yes" required>
+                <span>I’ve read the <a href="/privacy" target="_blank" rel="noopener noreferrer">Privacy Policy</a>. <span aria-hidden="true">*</span></span>
+              </label>
+            </div>
+          </fieldset>
+
+          <div class="form-submit">
+            <button class="btn btn-sun" type="submit">Send inquiry</button>
+            <p class="form-demo-note" id="inquiry-storage-note">Your details are stored so SR&amp;C can reply. Newsletter signup is optional.</p>
           </div>
-          <label class="form-field"><span>Message <span aria-hidden="true">*</span></span><textarea name="message" rows="5" required></textarea></label>
-          <label class="consent-check newsletter-check"><input type="checkbox" name="newsletter" value="yes"><span>Sign me up for the SR&amp;C email newsletter with occasional updates.</span></label>
-          <label class="consent-check">
-            <input type="checkbox" name="contactConsent" value="yes" required>
-            <span>
-              I consent to being contacted regarding my inquiry.
-              <span aria-hidden="true">*</span>
-            </span>
-          </label>
-
-          <label class="consent-check">
-            <input type="checkbox" name="privacyAcknowledged" value="yes" required>
-            <span>
-              I acknowledge that I have read the
-              <a href="/privacy" target="_blank" rel="noopener noreferrer">Privacy Policy</a>.
-              <span aria-hidden="true">*</span>
-            </span>
-          </label>
-
-          <button class="btn btn-sun" type="submit">Send inquiry</button>
         </form>
         <dialog class="contact-review-dialog" data-contact-review-dialog aria-labelledby="contact-review-heading" aria-describedby="contact-review-description">
           <div class="contact-review-dialog-inner">
@@ -213,22 +192,45 @@
               form.requestSubmit();
             });
 
-            const type = document.querySelector('[name="inquiryType"]');
             const field = document.querySelector('[data-giving-range-field]');
             const range = field?.querySelector('[name="givingRange"]');
-            if (!type || !field || !range) return;
+            if (!form || !field || !range) return;
             const updateGivingRange = () => {
-              const visible = ['donor', 'funder'].includes(type.value);
+              const visible = ['donor', 'funder'].includes(form.elements.inquiryType.value);
               field.hidden = !visible;
               if (!visible) range.value = '';
             };
-            type.addEventListener('change', updateGivingRange);
+            form.addEventListener('change', (event) => { if (event.target.name === 'inquiryType') updateGivingRange(); });
             updateGivingRange();
           })();
         </script>
-      <% } %>
     </div>
+
+    <aside class="inquiry-aside" aria-labelledby="contact-heading">
+      <div class="inquiry-aside-body">
+        <h2 id="contact-heading">Other ways to reach us</h2>
+        <dl class="inquiry-contact">
+          <div>
+            <dt>Email</dt>
+            <dd><a href="mailto:<%= contact.email %>"><%= contact.email %></a></dd>
+          </div>
+          <div>
+            <dt>Phone</dt>
+            <dd><% contact.phones.forEach((phone, i) => { %><% if (i) { %><br><% } %><a href="tel:<%= phone.href %>"><%= phone.label %></a><% }); %></dd>
+          </div>
+          <div>
+            <dt>Office</dt>
+            <dd><% contact.officeAddress.forEach((line, i) => { %><% if (i) { %><br><% } %><%= line %><% }); %></dd>
+          </div>
+          <div>
+            <dt>Mail</dt>
+            <dd><% contact.mailingAddress.forEach((line, i) => { %><% if (i) { %><br><% } %><%= line %><% }); %></dd>
+          </div>
+        </dl>
+      </div>
+    </aside>
   </div>
 </section>
+<% } %>
 
 <%- include('../partials/footer') %>

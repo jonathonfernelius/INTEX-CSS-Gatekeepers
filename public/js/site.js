@@ -588,17 +588,6 @@
     revealables.forEach(function (el) { el.classList.add('is-visible'); });
   }
 
-  // ----- Our model: pilot drawings loop while they're on screen -----
-  var pilotList = document.querySelector('[data-pilots]');
-  if (pilotList && !reduceMotion && 'IntersectionObserver' in window) {
-    var pilotObserver = new IntersectionObserver(function (entries) {
-      entries.forEach(function (entry) {
-        entry.target.classList.toggle('is-playing', entry.isIntersecting);
-      });
-    }, { threshold: 0.4 });
-    Array.prototype.forEach.call(pilotList.children, function (item) { pilotObserver.observe(item); });
-  }
-
   // ----- Homepage island graphic -----
   document.querySelectorAll('[data-islands]').forEach(function (wrap) {
     var tip = wrap.querySelector('[data-islands-tip]');

@@ -65,7 +65,6 @@ CREATE TABLE "Inquiry" (
     "Organization"  VARCHAR(200),
     "Role"          VARCHAR(150),
     "Country"       VARCHAR(100),
-    "SupportType"   VARCHAR(150) NOT NULL,
     "GivingRange"   VARCHAR(100),
     "Program"       VARCHAR(150),
     "Message"       TEXT,
@@ -275,6 +274,15 @@ CREATE TABLE "NewsletterTestRecipient" (
     "UserEmail" VARCHAR(254) PRIMARY KEY,
     "NewsletterUnsubscribeToken" UUID NOT NULL UNIQUE DEFAULT gen_random_uuid(),
     "Newsletter" BOOLEAN NOT NULL DEFAULT TRUE
+);
+
+CREATE TABLE "AdminOverviewSnapshot" (
+    "Kind"         VARCHAR(20) PRIMARY KEY CHECK ("Kind" IN ('entries', 'inquiries')),
+    "Fingerprint" CHAR(64),
+    "Snapshot"     JSONB,
+    "GeneratedAt"  TIMESTAMPTZ,
+    "CheckedAt"    TIMESTAMPTZ,
+    "FailedAt"     TIMESTAMPTZ
 );
 
 COMMIT;

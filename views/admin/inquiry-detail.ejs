@@ -9,7 +9,7 @@
       <div><dt>Organization / role</dt><dd><%= [inquiry.Organization, inquiry.Role].filter(Boolean).join(' · ') || 'Not provided' %></dd></div>
       <div><dt>Country or state</dt><dd><%= inquiry.Country || 'Not provided' %></dd></div>
       <div><dt>Areas of interest</dt><dd><%= pillars.join(', ') || 'Not specified' %></dd></div>
-      <div><dt>Potential support</dt><dd><%= supportTypes.join(', ') || inquiry.SupportType || 'Not specified' %></dd></div>
+      <div><dt>Potential support</dt><dd><%= supportTypes.join(', ') || 'Not specified' %></dd></div>
       <div><dt>Giving range</dt><dd><%= inquiry.GivingRange || 'Not provided' %></dd></div>
       <div><dt>University / program</dt><dd><%= inquiry.Program || 'Not provided' %></dd></div>
       <div><dt>Message</dt><dd class="message-text"><%= inquiry.Message || 'No message' %></dd></div>

@@ -44,10 +44,12 @@ const {
 } = require('./services/newsletterLayout');
 const { photoReference, publicPhotoPath, renderReportPhoto } = require('./services/newsletterReportPhotos');
 const { createNewsletterDrafts } = require('./services/newsletterDraft');
-const { createReportReview } = require('./services/reportReview');
+const { createAdminOverview } = require('./services/adminOverview');
+const { createOverviewCache } = require('./services/adminOverviewCache');
 const { createInquiryEmails } = require('./services/inquiryEmail');
 const universityProjects = require('./data/university-projects');
 const { getDocumentUrl, documentType } = require('./services/documentService');
+const { getFieldImpact } = require('./services/fieldImpact');
 const { createNewsletterPdf } = require('./services/newsletterPdf');
 
 const app = express();
@@ -145,10 +147,12 @@ app.get('/health', (req, res) => res.json({ status: 'ok' }));
 
 const newsletters = createNewsletters(knex);
 const inquiryEmails = createInquiryEmails();
+const reviewOverview = createAdminOverview();
+const overviewCache = fieldDb ? createOverviewCache(knex, reviewOverview) : null;
 app.use('/newsletters/unsubscribe', newsletters.unsubscribe);
 app.use('/admin', createAdminRouter(
   knex, staffMfa, passwordSetup, newsletters, createNewsletterDrafts(),
-  inquiryEmails?.notifyAssignment, createReportReview(),
+  inquiryEmails?.notifyAssignment, reviewOverview, overviewCache,
 ));
 
 app.get('/', (req, res) => res.render('pages/home', {
@@ -167,9 +171,21 @@ app.get('/solomon-islands', (req, res) => res.render('pages/solomon-islands', {
   currentPage: 'solomon-islands',
 }));
 
-app.get('/our-work', (req, res) => res.render('pages/work', {
-  ...content, ...publicPages, title: 'Our work', isHome: false, currentPage: 'work',
-}));
+app.get('/our-work', async (req, res) => {
+  res.set('Cache-Control', 'no-store');
+  let fieldImpact = null;
+  if (fieldDb) {
+    try {
+      fieldImpact = await getFieldImpact(fieldDb);
+    } catch (error) {
+      console.error('Public field results unavailable:', error.code || error.name);
+    }
+  }
+  return res.render('pages/work', {
+    ...content, ...publicPages, title: 'Our work', isHome: false, currentPage: 'work',
+    fieldImpact,
+  });
+});
 
 app.get('/get-involved', (req, res) => res.render('pages/get-involved', {
   ...content, ...publicPages, title: 'Get involved', isHome: false, currentPage: 'get-involved',
@@ -445,7 +461,6 @@ app.post('/inquiry', async (req, res) => {
         Organization: organization,
         Role: role,
         Country: country,
-        SupportType: supportTypes.join(', ').slice(0, 150),
         GivingRange: givingRange,
         Program: program,
         Message: message,

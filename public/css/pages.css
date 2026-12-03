@@ -55,7 +55,7 @@
   background: var(--navy-deep);
   text-align: center;
 }
-.about-hero-image { position: absolute; inset: 0; z-index: -2; width: 100%; height: 100%; object-fit: cover; object-position: center 60%; opacity: 0.22; }
+.about-hero-image { position: absolute; inset: 0; z-index: -2; width: 100%; height: 100%; object-fit: cover; object-position: center 32%; opacity: 0.22; }
 .about-hero-inner { display: grid; justify-items: center; }
 .about-hero-sky { overflow: hidden; padding-top: 8px; } /* the logo rises from behind its bottom edge */
 .about-hero-logo { display: block; width: clamp(130px, 12vw, 170px); height: auto; }
@@ -171,9 +171,16 @@
 .home-cta .btn, .page-cta .btn { justify-self: start; }
 
 .mission-section { background: #fff; }
-.mission-quote { margin: 0; padding: 26px 24px; border-left: 3px solid var(--sun); background: var(--mist); color: var(--navy); font: 400 clamp(1.4rem, 3vw, 2rem)/1.45 var(--serif); }
-.mission-quote p { margin-bottom: 18px; }
-.mission-quote footer { color: var(--text); font: 600 0.82rem var(--sans); }
+/* Mission quote: plain type, no box. Big rounded quote marks in orange,
+   inked onto paper with the #paper filter (partials/texture-filters.ejs).
+   The marks are SVG shapes, not text, so the texture also shows in Safari. */
+.mission-quote { margin: 0; padding: 0; color: var(--navy); font: 400 clamp(1.45rem, 2.6vw, 2.05rem)/1.4 var(--serif); letter-spacing: -0.005em; }
+.mission-quote p { margin: 0 0 22px; }
+.quote-mark { display: block; fill: var(--sun); filter: url(#paper); }
+.quote-mark-open { width: clamp(64px, 7vw, 88px); margin: 0 0 18px -4px; }
+.quote-mark-close { width: clamp(48px, 5vw, 64px); margin: -8px 0 0 auto; transform: rotate(180deg); }
+.mission-quote footer { display: flex; align-items: center; gap: 12px; color: #5d6877; font: 500 0.9rem var(--sans); }
+.mission-quote footer::before { content: ""; width: 28px; height: 1px; background: currentColor; }
 .mission-pillars { display: grid; gap: 18px; margin-top: 44px; }
 .mission-pillars > div { padding-top: 18px; border-top: 1px solid var(--line); }
 .number-label { display: block; margin-bottom: 12px; color: var(--sun-text); font-size: 0.78rem; font-weight: 700; letter-spacing: 0.1em; }
@@ -231,7 +238,7 @@
 .work-detail-card .work-stat + .work-stat { margin-top: 8px; border-top: 0; padding-top: 0; }
 .work-stat strong { flex-shrink: 0; color: var(--sun-text); font: 500 1.65rem/1 var(--serif); }
 .work-pillars .demo-note { margin: 20px 0 0; max-width: 78ch; }
-.before-after-section { padding-block: clamp(24px, 4vw, 48px); background: #f6f4ef; }
+.before-after-section { padding-block: clamp(24px, 4vw, 48px); background: #fff; }
 .before-after-layout { display: grid; gap: 20px; justify-items: center; }
 .before-after-copy { width: 100%; max-width: 640px; }
 .before-after-layout .section-title { max-width: 15ch; margin: 0; text-wrap: balance; }
@@ -1352,9 +1359,15 @@
    a closing inquiry button. */
 /* The header is fixed and solid on inner pages, so the hero starts below it. */
 .gi-hero { position: relative; isolation: isolate; display: grid; align-items: center; min-height: clamp(420px, 58vh, 520px); margin-top: 72px; overflow: hidden; background: var(--navy-deep); color: #fff; }
-.gi-hero-photo { position: absolute; inset: 0 auto 0 0; z-index: -1; width: 58%; }
-.gi-hero-photo img { display: block; width: 100%; height: 100%; object-fit: cover; object-position: 50% 22%; }
-.gi-hero-photo::after { position: absolute; inset: 0; background: linear-gradient(90deg, rgba(14, 36, 64, 0) 50%, var(--navy-deep) 99%); content: ''; }
+.gi-hero-photo { position: absolute; inset: 0; z-index: -1; width: 100%; }
+.gi-hero-photo img { display: block; width: 100%; height: 100%; object-fit: cover; object-position: 0% 30%; }
+.gi-hero-photo::after {
+  position: absolute; inset: 0; content: '';
+  background:
+    linear-gradient(270deg, rgba(10, 26, 46, 0.9) 0%, rgba(10, 26, 46, 0.6) 38%, rgba(10, 26, 46, 0) 62%),
+    linear-gradient(0deg, rgba(10, 26, 46, 0.55) 0%, rgba(10, 26, 46, 0) 35%),
+    linear-gradient(180deg, rgba(10, 26, 46, 0.45) 0%, rgba(10, 26, 46, 0) 20%);
+}
 .gi-hero-inner { display: flex; justify-content: flex-end; padding-block: 64px; }
 .gi-lockup { width: min(100%, 420px); }
 .gi-kicker { margin: 0 0 18px; color: #cdd7e3; font: 600 0.78rem/1 var(--sans); letter-spacing: 0.18em; text-transform: uppercase; }
@@ -1405,8 +1418,8 @@
 @media (max-width: 860px) {
   .gi-hero { min-height: 0; align-items: end; }
   .gi-hero-photo { position: relative; inset: auto; width: 100%; height: 300px; }
-  .gi-hero-photo img { object-position: 50% 20%; }
-  .gi-hero-photo::after { background: linear-gradient(180deg, rgba(14, 36, 64, 0) 55%, var(--navy-deep) 100%); }
+  .gi-hero-photo img { object-position: 12% 40%; }
+  .gi-hero-photo::after { background: linear-gradient(0deg, var(--navy-deep) 0%, rgba(10, 26, 46, 0.55) 22%, rgba(10, 26, 46, 0) 50%), linear-gradient(180deg, rgba(10, 26, 46, 0.35) 0%, rgba(10, 26, 46, 0) 22%); }
   .gi-hero-inner { justify-content: flex-start; padding-block: 4px 44px; }
   .gi-share .share-banner { align-items: center; text-align: center; }
   .gi-ways-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); row-gap: 44px; }
@@ -1705,11 +1718,9 @@
   :is(.gi-kind-section, .faq-section)::before { animation: involved-drift 90s linear infinite; }
 }
 
-/* Donate panel and the About mission quote: a faint navy vertical band of
-   the Solomon pattern down the right edge, fading in at top and bottom,
-   drifting slowly downward. */
-.mission-quote { position: relative; isolation: isolate; overflow: hidden; }
-.donate-panel::before, .mission-quote::before {
+/* Donate panel: a faint navy vertical band of the Solomon pattern down the
+   right edge, fading in at top and bottom, drifting slowly downward. */
+.donate-panel::before {
   --band: 110px;
   content: "";
   position: absolute;
@@ -1725,30 +1736,12 @@
   pointer-events: none;
 }
 @media (prefers-reduced-motion: no-preference) {
-  :is(.donate-panel, .mission-quote)::before { animation: band-drift 40s linear infinite; }
+  .donate-panel::before { animation: band-drift 40s linear infinite; }
 }
 .donate-panel::before { --band: 170px; opacity: 0.03; }
 @media (prefers-reduced-motion: no-preference) {
   .donate-panel::before { animation-duration: 90s; }
 }
-
-/* About mission quote: horizontal instead, a very faint navy band along the
-   bottom of the box, fading upward and drifting slowly sideways. */
-.mission-quote::before {
-  --h: 220px;
-  top: auto;
-  left: 0;
-  width: auto;
-  height: var(--h);
-  background: url("/img/tribal-mid-navy-v2.svg") left bottom / auto 100% repeat-x;
-  opacity: 0.04;
-  -webkit-mask-image: linear-gradient(to top, #000 20%, transparent);
-  mask-image: linear-gradient(to top, #000 20%, transparent);
-}
-@media (prefers-reduced-motion: no-preference) {
-  .mission-quote::before { animation: quote-drift 90s linear infinite; }
-}
-@keyframes quote-drift { to { background-position: calc(var(--h) * -3.646) bottom; } }
 
 /* Solomon Islands "The barriers to opportunity" (navy): a faint white block
    of the Solomon pattern in the top-right corner, fading toward the middle
@@ -2001,3 +1994,125 @@
     height: 240px;
   }
 }
+
+/* ============================================================================
+   Inquiry page, tidied: the form in three numbered sections with choice
+   tiles, the contact details in a compact card beside it, and a received
+   page with the field officers photo (views/pages/inquiry.ejs).
+   ============================================================================ */
+.inquiry-section .inquiry-layout { display: grid; gap: 28px; align-items: start; }
+@media (min-width: 900px) {
+  .inquiry-section .inquiry-layout { grid-template-columns: minmax(0, 1.65fr) minmax(260px, 0.75fr); gap: 36px; }
+  .inquiry-section .inquiry-aside { position: sticky; top: 96px; }
+}
+.inquiry-section .inquiry-form { gap: 0; padding: 0; border-radius: 8px; overflow: hidden; }
+.form-group { display: grid; gap: 18px; margin: 0; padding: clamp(20px, 3.5vw, 32px); border: 0; border-bottom: 1px solid var(--line); min-width: 0; }
+.form-group-title { display: flex; align-items: center; gap: 12px; padding: 0; margin: 0 0 4px; color: var(--navy); font: 400 clamp(1.35rem, 2.2vw, 1.6rem)/1.2 var(--serif); }
+.form-group-num { display: grid; place-items: center; flex: none; width: 30px; height: 30px; border-radius: 50%; background: var(--navy); color: #fff; font: 600 .85rem var(--sans); }
+.form-sublabel { margin: 0 0 10px; color: var(--navy); font-size: .9rem; font-weight: 600; }
+.inquiry-section .form-two-col { grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr)); gap: 16px; }
+
+/* Choice tiles (one choice) and chips (several). The input stays for
+   keyboards and screen readers; the label is what you see. */
+.choice-tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 190px), 1fr)); gap: 10px; }
+.choice-chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.choice-tile, .choice-chip { position: relative; cursor: pointer; }
+.choice-tile input, .choice-chip input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+.choice-tile span {
+  display: flex; align-items: center; min-height: 54px; height: 100%; padding: 12px 16px 12px 44px;
+  border: 1.5px solid #cfd6df; border-radius: 6px; background: #fff; color: var(--navy); font-size: .95rem; font-weight: 600; line-height: 1.3;
+  transition: border-color var(--interaction-duration), background-color var(--interaction-duration);
+}
+.choice-tile span::before {
+  content: ""; position: absolute; left: 16px; top: 50%; width: 16px; height: 16px; margin-top: -8px;
+  border: 1.5px solid #9aa6b4; border-radius: 50%; background: #fff; transition: border-color var(--interaction-duration), box-shadow var(--interaction-duration);
+}
+.choice-chip span {
+  display: inline-flex; align-items: center; gap: 8px; padding: 9px 14px; border: 1.5px solid #cfd6df; border-radius: 99px;
+  background: #fff; color: var(--navy); font-size: .9rem; font-weight: 500;
+  transition: border-color var(--interaction-duration), background-color var(--interaction-duration), color var(--interaction-duration);
+}
+@media (hover: hover) {
+  .choice-tile:hover span, .choice-chip:hover span { border-color: var(--navy); }
+}
+.choice-tile input:checked + span { border-color: var(--navy); background: #f1f5f9; }
+.choice-tile input:checked + span::before { border-color: var(--navy); box-shadow: inset 0 0 0 4px #fff; background: var(--navy); }
+.choice-chip input:checked + span { border-color: var(--navy); background: var(--navy); color: #fff; }
+.choice-chip input:checked + span::before { content: "✓"; font-size: .8rem; }
+.choice-tile input:focus-visible + span, .choice-chip input:focus-visible + span { outline: 2px solid var(--navy); outline-offset: 2px; }
+
+.inquiry-section .form-field textarea { min-height: 140px; }
+.form-consents { display: grid; gap: 12px; }
+.inquiry-section .newsletter-check { margin-top: 0; }
+.form-submit { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 20px; padding: clamp(20px, 3.5vw, 32px); background: #fafaf8; }
+.inquiry-section .form-demo-note { margin: 0; max-width: 40ch; }
+.inquiry-section .form-error { margin: 0 0 16px; border-radius: 4px; }
+
+/* Contact card beside the form: plain navy, no pattern. */
+.inquiry-section .inquiry-aside { padding: 0; border-radius: 8px; overflow: hidden; }
+.inquiry-section .inquiry-aside::after { content: none; }
+.inquiry-aside-body { padding: 24px; }
+.inquiry-section .inquiry-aside h2 { margin: 0 0 16px; font-size: 1.4rem; }
+.inquiry-contact { display: grid; gap: 14px; margin: 0; }
+.inquiry-contact dt { color: #9fb0c3; font-size: .74rem; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; }
+.inquiry-contact dd { margin: 3px 0 0; color: #e7edf3; font-size: .92rem; line-height: 1.55; }
+.inquiry-section .inquiry-aside a { color: #fff; }
+@media (max-width: 899px) { .inquiry-section .inquiry-aside { order: 2; } }
+
+/* Inquiry form, narrower and tighter: the title, form and contact card sit
+   in one 1040px column, the form fields are closer together, and the
+   contact card is plain navy with no photo. */
+.inquiry-section .inquiry-title, .inquiry-section .inquiry-layout { max-width: 1040px; }
+.inquiry-section .inquiry-title { margin-bottom: clamp(20px, 3vw, 32px); }
+@media (min-width: 900px) {
+  .inquiry-section .inquiry-layout { grid-template-columns: minmax(0, 1fr) 280px; gap: 28px; }
+}
+.inquiry-section .form-group { gap: 14px; padding: clamp(18px, 2.6vw, 26px) clamp(18px, 2.8vw, 28px); }
+.inquiry-section .form-group-title { margin: 0; font-size: clamp(1.2rem, 1.8vw, 1.35rem); }
+.inquiry-section .form-group-num { width: 26px; height: 26px; font-size: .8rem; }
+.inquiry-section .form-sublabel { margin-bottom: 8px; }
+.inquiry-section .choice-tiles { grid-template-columns: repeat(auto-fill, minmax(min(100%, 170px), 1fr)); gap: 8px; }
+.inquiry-section .choice-tile span { min-height: 46px; padding: 10px 14px 10px 40px; font-size: .92rem; }
+.inquiry-section .choice-tile span::before { left: 14px; }
+.inquiry-section .choice-chip span { padding: 7px 12px; font-size: .88rem; }
+.inquiry-section .form-two-col { gap: 14px; }
+.inquiry-section .form-field textarea { min-height: 120px; }
+.inquiry-section .form-submit { padding: 18px clamp(18px, 2.8vw, 28px); }
+.inquiry-section .inquiry-aside-body { padding: 22px; }
+.inquiry-section .inquiry-aside h2 { margin-bottom: 14px; font-size: 1.25rem; }
+.inquiry-section.section-pad { padding-bottom: clamp(40px, 5vw, 64px); }
+.inquiry-section .inquiry-contact a[href^="mailto:"] { font-size: .86rem; overflow-wrap: normal; word-break: normal; }
+
+/* Received */
+.inquiry-done { display: grid; min-height: calc(100vh - 72px); margin-top: 72px; background: #fff; }
+@media (min-width: 900px) { .inquiry-done { grid-template-columns: 1fr 1fr; } }
+.inquiry-done-photo { position: relative; display: flex; align-items: flex-end; min-height: 360px; overflow: hidden; color: #fff; background: var(--navy); }
+.inquiry-done-photo picture, .inquiry-done-photo img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 32% 35%; }
+.inquiry-done-photo::after { content: ""; position: absolute; inset: 0; background: linear-gradient(to bottom, rgba(14, 36, 64, 0) 30%, rgba(14, 36, 64, .92)); }
+.inquiry-done-words { position: relative; z-index: 1; display: grid; gap: 12px; padding: clamp(28px, 5vw, 56px); }
+.inquiry-done-check { display: grid; place-items: center; width: 44px; height: 44px; border-radius: 50%; background: rgba(255, 255, 255, .16); }
+.inquiry-done-check svg { width: 22px; height: 22px; fill: none; stroke: #fff; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
+.inquiry-done-words h1 { margin: 0; color: #fff; font: 400 clamp(2.3rem, 4.4vw, 3.4rem)/1.05 var(--serif); }
+.inquiry-done-words p { margin: 0; max-width: 38ch; color: #dbe3ec; font-size: 1.05rem; line-height: 1.55; }
+.inquiry-done-next { display: grid; align-content: center; gap: 28px; padding: clamp(32px, 6vw, 72px); }
+.inquiry-done-next h2 { margin: 0; color: var(--navy); font: 400 clamp(1.6rem, 2.6vw, 2rem) var(--serif); }
+.inquiry-steps { display: grid; gap: 20px; margin: 0; padding: 0; list-style: none; counter-reset: step; }
+.inquiry-steps li { position: relative; display: grid; gap: 2px; padding-left: 50px; counter-increment: step; }
+.inquiry-steps li::before {
+  content: counter(step); position: absolute; left: 0; top: 0; display: grid; place-items: center; width: 34px; height: 34px;
+  border: 1.5px solid var(--navy); border-radius: 50%; color: var(--navy); font: 600 .9rem var(--sans);
+}
+.inquiry-steps strong { color: var(--navy); font-size: 1.02rem; }
+.inquiry-steps span { color: var(--text); font-size: .95rem; line-height: 1.5; }
+.inquiry-done-actions { display: flex; flex-wrap: wrap; gap: 12px; }
+.btn-navy { background: var(--navy); color: #fff; }
+.inquiry-done-small { margin: 0; padding-top: 22px; border-top: 1px solid var(--line); color: var(--text); font-size: .92rem; line-height: 1.6; }
+.inquiry-done-small a { color: var(--navy); font-weight: 600; }
+@media (max-width: 599px) {
+  .choice-tiles { grid-template-columns: 1fr 1fr; gap: 8px; }
+  .choice-tile span { min-height: 50px; padding: 10px 10px 10px 36px; font-size: .88rem; }
+  .choice-tile span::before { left: 12px; width: 14px; height: 14px; margin-top: -7px; }
+  .inquiry-done-photo { min-height: 460px; }
+  .inquiry-done-photo picture, .inquiry-done-photo img { object-position: 30% 20%; }
+}
+

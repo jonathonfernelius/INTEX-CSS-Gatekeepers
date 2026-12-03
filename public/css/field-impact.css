@@ -1,0 +1,80 @@
+/* "Impact in the field" on Our work (views/partials/field-impact.ejs).
+   The totals from approved field reports, written as one big sentence with
+   the numbers in bold. Each number counts up as it scrolls into view. */
+
+.field-impact {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  padding: clamp(56px, 8vw, 104px) 0;
+  background: #f5f1ea;
+  color: var(--navy);
+}
+
+/* The site's Solomon pattern as a vertical band down the right side, in
+   the space beside the sentence, fading in at top and bottom and drifting
+   slowly (same band as the donate panel and About quote). */
+.field-impact::before {
+  --band: clamp(120px, 16vw, 230px);
+  content: "";
+  position: absolute;
+  z-index: -1;
+  top: 0;
+  bottom: 0;
+  right: clamp(16px, 6vw, 110px);
+  width: var(--band);
+  background: url("/img/tribal-band-vertical-navy-v3.svg") 50% 0 / 100% auto repeat-y;
+  opacity: 0.045;
+  -webkit-mask-image: linear-gradient(to bottom, transparent, #000 18%, #000 82%, transparent);
+  mask-image: linear-gradient(to bottom, transparent, #000 18%, #000 82%, transparent);
+  pointer-events: none;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .field-impact::before { animation: band-drift 60s linear infinite; }
+}
+@media (max-width: 759px) {
+  .field-impact::before { --band: 70px; right: -14px; opacity: 0.04; }
+}
+
+.field-impact-sentence {
+  margin: 0;
+  max-width: 26ch;
+  color: var(--navy);
+  font: 400 clamp(1.7rem, 3.3vw, 2.9rem) / 1.22 var(--serif);
+  letter-spacing: -0.015em;
+}
+
+/* Numbers in Bricolage Grotesque (loaded in head.ejs on this page only),
+   heavy, against the serif sentence. */
+.field-impact-number {
+  font-family: 'Bricolage Grotesque', var(--sans);
+  font-size: 0.95em;
+  font-weight: 800;
+  letter-spacing: -0.03em;
+  white-space: nowrap;
+}
+
+/* Hold each number's final width while it counts, so the sentence
+   doesn't shift around. */
+.field-impact-number [data-count] {
+  display: inline-block;
+  min-width: calc(var(--digits, 1) * 0.58em);
+  text-align: right;
+  font-variant-numeric: tabular-nums lining-nums;
+}
+
+.field-impact-source {
+  margin: clamp(22px, 3vw, 32px) 0 0;
+  color: var(--text);
+  line-height: 1.55;
+}
+
+.field-impact-source strong {
+  color: var(--navy);
+  font-weight: 600;
+}
+
+.field-impact-empty {
+  margin: 0;
+  color: var(--text);
+}
