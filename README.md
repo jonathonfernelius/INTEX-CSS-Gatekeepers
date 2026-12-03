@@ -215,12 +215,12 @@ collect real beneficiary data.
 ### Staff email code sign-in
 
 The optional Cognito integration uses the existing `StaffEmail`, `Clearance`,
-and `StaffMFA` columns. The staff checkbox requires Cognito sign-in for that
-row. Cognito checks the employee's password and emails a one-time code. The
-app rechecks the Aurora staff row when it grants a session and when staff use
-it. Existing schema, migrations, staff keys, and field report storage need no
-changes. With all Cognito settings absent, the existing demo sign-ins remain
-available for accounts that have MFA off.
+and `StaffMFA` columns. Admins choose the sign-in method when creating an
+account: MFA accounts use Cognito and local accounts use a salted password
+hash. That choice cannot be changed from the edit screen. The app rechecks
+the Aurora staff row when it grants a session and when staff use it. Existing
+schema, migrations, staff keys, and field report storage need no changes. With
+all Cognito settings absent, local-password accounts remain available.
 
 1. Create a dedicated Cognito Essentials user pool for staff. Disable
    self-sign-up and use ordinary usernames with no email or phone aliases.
@@ -239,20 +239,23 @@ available for accounts that have MFA off.
    Set `STAFF_MFA_CLIENT_SECRET` through the environment's secret store.
    Allow the application identity `cognito-idp:DescribeUserPool`,
    `cognito-idp:GetUserPoolMfaConfig`, `cognito-idp:AdminGetUser`,
-   `cognito-idp:AdminCreateUser`, and `cognito-idp:AdminSetUserMFAPreference`
-   on that pool. Through CloudFront, forward the Origin header, query strings,
+   `cognito-idp:AdminCreateUser`, `cognito-idp:AdminSetUserMFAPreference`,
+   `cognito-idp:AdminSetUserPassword`, and `cognito-idp:AdminDeleteUser` on
+   that pool. Through CloudFront, forward the Origin header, query strings,
    and cookies and disable caching for `/staff-auth/*`, `/staff-password/*`,
    `/admin/*`, and `/field/api/*`.
 4. Verify that the staff email belongs to the employee before saving the
-   account. When an admin enables MFA in the staff form, the site sends a
-   temporary password through Cognito. The employee changes it on their
-   first sign-in and enters the email code. If email MFA is off, give the
-   employee the starter password privately. The site requires them to
-   choose a different password before opening either portal.
-   Turning MFA on later uses the same invitation flow and retires the local
-   password after Cognito accepts the invitation and the staff record saves.
-   Disabling MFA requires a new starter password.
-   Complete account recovery in Cognito through the office.
+   account. Choosing MFA creates a Cognito user and sends its temporary
+   password through Cognito. The employee changes it on first sign-in and
+   enters the email code. Local-password accounts receive a starter password
+   privately and must choose a different password before opening either
+   portal. The edit screen cannot change an account's sign-in method. For an
+   MFA account, an admin can set a temporary Cognito password; the employee
+   must change it at next sign-in. The admin must deliver that temporary
+   password through an approved private channel because this reset action
+   does not send email. Deleting an MFA staff record also deletes its Cognito
+   user, if the staff record can be safely deleted without breaking history
+   references. Complete account recovery in Cognito through the office.
 5. Pilot with one test admin and one FieldStaff account. Keep a separately
    provisioned admin available during rollout. Verify the old password form
    cannot open an MFA-required account. Verify that SES delivers a code to

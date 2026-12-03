@@ -4,6 +4,8 @@ const { createBrowserCookie, rememberBrowser, verifyBrowser } = require('./staff
 const {
   AdminGetUserCommand,
   AdminCreateUserCommand,
+  AdminDeleteUserCommand,
+  AdminSetUserPasswordCommand,
   AdminSetUserMFAPreferenceCommand,
   CognitoIdentityProviderClient,
   DescribeUserPoolCommand,
@@ -129,6 +131,29 @@ function createStaffMfa(env = process.env) {
     await cognito.send(new AdminCreateUserCommand({
       ...user, MessageAction: 'RESEND', DesiredDeliveryMediums: ['EMAIL'],
     }));
+  }
+
+  async function resetPassword(email, password) {
+    await checkPool();
+    if (!isStaffEmail(email) || typeof password !== 'string' || password.length < 12 || password.length > 256) {
+      throw new Error('Invalid Cognito password reset request.');
+    }
+    const account = await findAccount(email);
+    if (!account || !account.enrolled || !['CONFIRMED', 'FORCE_CHANGE_PASSWORD', 'RESET_REQUIRED'].includes(account.status)) {
+      throw new Error('Cognito account is not ready for an administrator password reset.');
+    }
+    await cognito.send(new AdminSetUserPasswordCommand({
+      UserPoolId: poolId, Username: email, Password: password, Permanent: false,
+    }));
+  }
+
+  async function deleteAccount(email) {
+    if (!isStaffEmail(email)) throw new Error('Invalid Cognito account deletion request.');
+    try {
+      await cognito.send(new AdminDeleteUserCommand({ UserPoolId: poolId, Username: email }));
+    } catch (error) {
+      if (error.name !== 'UserNotFoundException') throw error;
+    }
   }
 
   function challengeParameters(email) {
@@ -375,7 +400,7 @@ function createStaffMfa(env = process.env) {
     return app;
   }
 
-  return { router, invite, beginPassword };
+  return { router, invite, resetPassword, deleteAccount, beginPassword };
 }
 
 module.exports = { createStaffMfa };
