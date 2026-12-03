@@ -58,12 +58,16 @@ async function signInFieldWithMfa(db, req, res, email) {
   return true;
 }
 
-async function authorizedFieldSession(req, res, db, staffMfaEnabled) {
+async function authorizedFieldSession(req, res, db, staffMfaEnabled, requireMfa = false) {
   const token = sessionToken(req);
   const session = sessions.get(token);
   if (!session || session.expires <= Date.now()) {
     if (token) sessions.delete(token);
     send(res, 401, { error: 'Log in again to sync field reports' });
+    return null;
+  }
+  if (requireMfa && !session.mfa) {
+    send(res, 401, { error: 'Sign in with an email code to finish logging in' });
     return null;
   }
   if (!db) {
@@ -456,18 +460,18 @@ async function handler(req, res, db, staffMfaEnabled = false) {
   res.setHeader('Referrer-Policy', 'same-origin');
   res.setHeader('X-Frame-Options', 'DENY');
   try {
-    const { pathname } = new URL(req.url, 'http://localhost');
+    const { pathname, searchParams } = new URL(req.url, 'http://localhost');
     const photo = pathname.match(/^\/api\/entries\/([^/]+)\/photos\/([^/]+)(?:\/(upload|complete))?$/);
     const one = pathname.match(/^\/api\/entries\/([^/]+)$/);
     const sessionRequired = Boolean(pilotEmail) || staffMfaEnabled;
 
     if (pathname === '/health') return send(res, 200, { status: 'ok' });
     if (pathname === '/api/sign-in-options' && req.method === 'GET') {
-      return send(res, 200, { emailCode: staffMfaEnabled, password: !staffMfaEnabled || Boolean(pilotEmail) }, { 'Cache-Control': 'no-store' });
+      return send(res, 200, { emailCode: staffMfaEnabled, password: !staffMfaEnabled || Boolean(pilotEmail), sessionRequired }, { 'Cache-Control': 'no-store' });
     }
     if (pathname === '/api/session' && req.method === 'GET') {
-      const person = await authorizedFieldSession(req, res, db, staffMfaEnabled);
-      if (person) return send(res, 200, person, { 'Cache-Control': 'no-store' });
+      const person = await authorizedFieldSession(req, res, db, staffMfaEnabled, searchParams.get('mfa') === 'required');
+      if (person) return send(res, 200, person);
       return;
     }
     if (pathname === '/api/login' && req.method === 'POST') return await login(req, res, db, staffMfaEnabled);
