@@ -24,6 +24,10 @@ jobs:
         run: |
           git archive --format=zip HEAD --output="$RUNNER_TEMP/app.zip" -- \
             package.json package-lock.json server.js admin config data public services views field-app
+          release_path="public/deployment/$GITHUB_SHA.txt"
+          mkdir -p "$RUNNER_TEMP/release/public/deployment"
+          printf '%s\n' "$GITHUB_SHA" > "$RUNNER_TEMP/release/$release_path"
+          (cd "$RUNNER_TEMP/release" && zip -q "$RUNNER_TEMP/app.zip" "$release_path")
       - name: Smoke-test the packaged application
         run: |
           mkdir "$RUNNER_TEMP/app"
@@ -37,6 +41,7 @@ jobs:
           curl --fail --silent --show-error http://localhost:3100/ | grep -F 'id="hero-heading"' > /dev/null
           curl --fail --silent --show-error http://localhost:3100/field/ | grep -F 'id="view-home"' > /dev/null
           curl --fail --silent --show-error http://localhost:3100/field/install | grep -F 'id="install-btn"' > /dev/null
+          test "$(curl --fail --silent --show-error "http://localhost:3100/deployment/$GITHUB_SHA.txt")" = "$GITHUB_SHA"
       - uses: actions/upload-artifact@v7
         if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
         with:
@@ -65,6 +70,7 @@ jobs:
       EB_APPLICATION: ${{ vars.EB_APPLICATION }}
       EB_ENVIRONMENT: ${{ vars.EB_ENVIRONMENT }}
       EB_ARTIFACT_BUCKET: ${{ vars.EB_ARTIFACT_BUCKET }}
+      EB_PUBLIC_URL: ${{ vars.EB_PUBLIC_URL }}
     steps:
       - uses: actions/download-artifact@v8
         with:
@@ -77,6 +83,10 @@ jobs:
           mask-aws-account-id: true
       - name: Deploy the application bundle
         run: |
+          if [[ "$EB_PUBLIC_URL" != https://* ]]; then
+            echo "::error::Set EB_PUBLIC_URL to the public HTTPS site URL before deploying."
+            exit 1
+          fi
           version="intex-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
           key="intex/${version}.zip"
           aws s3 cp "$RUNNER_TEMP/app.zip" "s3://$EB_ARTIFACT_BUCKET/$key" --only-show-errors
@@ -88,8 +98,8 @@ jobs:
           aws elasticbeanstalk wait environment-updated --environment-names "$EB_ENVIRONMENT"
           for attempt in {1..24}; do
             environment=$(aws elasticbeanstalk describe-environments --environment-names "$EB_ENVIRONMENT" \
-              --query 'Environments[0].[VersionLabel,Health,CNAME]' --output text)
-            read -r deployed_version health hostname <<< "$environment"
+              --query 'Environments[0].[VersionLabel,Health]' --output text)
+            read -r deployed_version health <<< "$environment"
             if [[ "$deployed_version" == "$version" && "$health" == Green ]]; then
               break
             fi
@@ -99,4 +109,13 @@ jobs:
             fi
             sleep 5
           done
-          curl --fail --silent --show-error --retry 5 --retry-connrefused "http://$hostname/health"
+      - name: Verify the public deployment
+        run: |
+          public_url="${EB_PUBLIC_URL%/}"
+          curl --fail --silent --show-error --retry 5 --max-time 15 "$public_url/health"
+          deployed_sha=$(curl --fail --silent --show-error --retry 5 --retry-all-errors \
+            --retry-max-time 90 --max-time 15 "$public_url/deployment/$GITHUB_SHA.txt")
+          if [[ "$deployed_sha" != "$GITHUB_SHA" ]]; then
+            echo "::error::The public site is not serving the expected revision $GITHUB_SHA."
+            exit 1
+          fi

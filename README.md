@@ -102,6 +102,7 @@ GitHub OIDC. Then set these GitHub Actions repository variables.
 | `EB_APPLICATION` | Elastic Beanstalk application name |
 | `EB_ENVIRONMENT` | Elastic Beanstalk environment name |
 | `EB_ARTIFACT_BUCKET` | S3 bucket in the same region for application bundles |
+| `EB_PUBLIC_URL` | Public HTTPS base URL used to verify the deployed revision |
 
 Until these are set, the workflow runs validation only. Once deployed, open the
 environment URL in Elastic Beanstalk and check its `/health` endpoint. If a
