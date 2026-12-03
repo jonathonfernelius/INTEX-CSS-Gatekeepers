@@ -13,7 +13,9 @@
       try {
         var calm = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
         var home = <%= isHome ? 'true' : 'false' %>;
-        if (home && !calm && window.scrollY === 0 && !location.hash && !sessionStorage.getItem('srca-intro-seen')) {
+        // On a local preview (localhost) the intro replays on every refresh.
+        var local = /^(localhost|127\.0\.0\.1)$/.test(location.hostname);
+        if (home && !calm && window.scrollY === 0 && !location.hash && (local || !sessionStorage.getItem('srca-intro-seen'))) {
           root.classList.add('has-intro');
           sessionStorage.setItem('srca-intro-seen', '1');
         }
@@ -22,7 +24,7 @@
   </script>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;1,6..72,400&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Mynerve&family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;1,6..72,400&display=swap" rel="stylesheet">
   <style>
     @font-face {
       font-family: 'Montserrat';
