@@ -24,6 +24,7 @@
     "maplibre-gl": "^6.20.0",
     "multer": "^2.5.0",
     "openid-client": "6.9.1",
+    "pdfkit": "0.21.0",
     "pg": "^8.23.1",
     "yauzl": "^3.4.0"
   },

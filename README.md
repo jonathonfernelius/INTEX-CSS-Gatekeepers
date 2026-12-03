@@ -288,8 +288,9 @@ case with AWS before setting `NEWSLETTER_MODE=live`.
 Write the complete issue in the **Email content** field in Admin → Documents
 → Newsletters. Separate paragraphs with blank lines and start section headings
 with `##`. The app renders the content as branded HTML and plain text. Staff
-can save a draft without a file. A PDF can still be uploaded for the public
-newsletter page, and an existing PDF-only issue still sends as an attachment.
+can save a draft without a file. The published web issue offers a PDF generated
+from the same editor content. The email links to the website. Archived
+PDF-only issues still use the uploaded file on the website.
 
 Save a draft, reopen **Edit details**, and choose **Send test email** to send the
 current editor content to the configured test inboxes. Test unsubscribe applies

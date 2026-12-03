@@ -2,6 +2,7 @@
 <article class="section-pad">
   <div class="wrap">
     <h1 class="section-title"><%= title %></h1>
+    <p><a class="document-link" href="/newsletters/<%= documentId %>/pdf">Download PDF</a></p>
     <% for (const section of sections) { %>
       <% if (section.heading) { %>
         <h2><%= section.text %></h2>

@@ -3,7 +3,6 @@ const { readFileSync } = require('node:fs');
 const { join } = require('node:path');
 const multer = require('multer');
 const { SESv2Client, SendEmailCommand } = require('@aws-sdk/client-sesv2');
-const { getDocumentAttachment } = require('./documentService');
 
 const tokenPattern = /^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i;
 const emailPattern = /^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+$/;
@@ -41,12 +40,13 @@ function newsletterSections(source = '') {
   });
 }
 
-function newsletterEmail(settings, document, recipient, attachment, preview = false) {
-  const issueUrl = document.IsPublished && document.DocumentID ? settings.origin + '/documents/' + document.DocumentID + '/view' : '';
+function newsletterEmail(settings, document, recipient, preview = false) {
+  const issueUrl = !preview && document.IsPublished
+    ? settings.origin + (document.NewsletterEmailBody ? '/documents/' + document.DocumentID + '/view' : '/newsletters') : '';
   const optOut = settings.origin + '/newsletters/unsubscribe/' + (preview ? 'test/' : '') + recipient.NewsletterUnsubscribeToken;
   const title = String(document.Title).replace(/[\r\n]+/g, ' ').trim();
   const heading = (preview || settings.mode === 'test' ? '[TEST] ' : '') + title;
-  const sections = newsletterSections(document.NewsletterEmailBody || document.Description || 'The latest Solomon Rise & Care newsletter is attached.');
+  const sections = newsletterSections(document.NewsletterEmailBody || document.Description || 'Read the latest Solomon Rise & Care newsletter on our website.');
   const html = sections.map((section) => {
     const tag = section.heading ? 'h2' : 'p';
     return `<${tag} style="margin:0 0 16px">${escapeHtml(section.text).replace(/\r?\n/g, '<br>')}</${tag}>`;
@@ -69,7 +69,7 @@ function newsletterEmail(settings, document, recipient, attachment, preview = fa
             <tr><td style="padding:28px 24px;font-size:16px;line-height:1.6">
               <h1 style="font-size:28px;line-height:1.2;margin:0 0 24px">${escapeHtml(heading)}</h1>
               ${html}
-              ${issueUrl ? `<p><a href="${issueUrl}" style="color:#14304f">Read this issue online</a></p>` : ''}
+              ${issueUrl ? `<p><a href="${issueUrl}" style="color:#14304f">View newsletter on the website</a></p>` : ''}
             </td></tr>
             <tr><td style="background:#f6f7f9;padding:20px 24px;font-size:14px">
               <a href="${optOut}" style="display:inline-block;padding:10px 14px;background:#14304f;color:#fff;text-decoration:none">Unsubscribe</a>
@@ -84,7 +84,6 @@ function newsletterEmail(settings, document, recipient, attachment, preview = fa
       Attachments: [
         { FileName: 'srca-logo.png', RawContent: logo, ContentType: 'image/png',
           ContentDisposition: 'INLINE', ContentTransferEncoding: 'BASE64', ContentId: 'srca-newsletter-logo' },
-        ...(attachment ? [attachment] : []),
       ],
     } },
   };
@@ -94,14 +93,13 @@ function createNewsletters(db, env = process.env, dependencies = {}) {
   const settings = loadSettings(env);
   const ses = settings && !dependencies.sendEmail && new SESv2Client({ region: env.NEWSLETTER_REGION || 'us-east-2', maxAttempts: 1 });
   const sendEmail = dependencies.sendEmail || ((message) => ses.send(new SendEmailCommand(message)));
-  const getAttachment = dependencies.getAttachment || getDocumentAttachment;
 
   async function sendTest(document) {
     if (!settings?.allowed.length || !document.NewsletterEmailBody) return 0;
     await db('NewsletterTestRecipient').insert(settings.allowed.map((UserEmail) => ({ UserEmail })))
       .onConflict('UserEmail').ignore();
     const recipients = await db('NewsletterTestRecipient').where('Newsletter', true).whereIn('UserEmail', settings.allowed);
-    for (const recipient of recipients) await sendEmail(newsletterEmail(settings, document, recipient, null, true));
+    for (const recipient of recipients) await sendEmail(newsletterEmail(settings, document, recipient, true));
     return recipients.length;
   }
 
@@ -138,12 +136,10 @@ function createNewsletters(db, env = process.env, dependencies = {}) {
       const optedIn = () => db('User').where({ UserEmail: job.RecipientEmail, Newsletter: true }).first(
         'UserEmail', 'NewsletterUnsubscribeToken',
       );
-      if (document && await optedIn()) {
-        const attachment = document.StorageKey && !document.NewsletterEmailBody
-          ? await getAttachment('newsletters', document.StorageKey, document.OriginalFilename) : null;
+      if (document) {
         const recipient = await optedIn();
         if (recipient && await db('Document').where({ DocumentID: job.DocumentID, IsPublished: true }).first('DocumentID')) {
-          const result = await sendEmail(newsletterEmail(settings, document, recipient, attachment));
+          const result = await sendEmail(newsletterEmail(settings, document, recipient));
           outcome = { Status: 'sent', MessageID: result.MessageId, LastError: null };
         }
       }

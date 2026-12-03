@@ -31,7 +31,6 @@ test('publishing emails only opted-in test recipients and honors unsubscribe', {
     NEWSLETTER_MODE: 'test', NEWSLETTER_ORIGIN: 'https://newsletter.example.test',
     NEWSLETTER_FROM: 'newsletter@example.test', NEWSLETTER_TEST_RECIPIENTS: first + ',' + second,
   }, {
-    getAttachment: async () => ({ FileName: 'newsletter.pdf', RawContent: Buffer.from('%PDF-demo') }),
     sendEmail: async (message) => {
       sent.push(message);
       return { MessageId: String(sent.length) };
@@ -71,7 +70,9 @@ test('publishing emails only opted-in test recipients and honors unsubscribe', {
     assert.deepEqual(sent.map((message) => message.Destination.ToAddresses[0]).sort(), [first, second]);
     assert.match(sent[0].Content.Simple.Subject.Data, /^\[TEST\]/);
     assert.match(sent[0].Content.Simple.Body.Html.Data, /Field stories &lt;2026&gt;/);
-    assert.ok(sent[0].Content.Simple.Attachments.some((attachment) => attachment.FileName === 'newsletter.pdf'));
+    assert.equal(sent[0].Content.Simple.Attachments.length, 1);
+    assert.equal(sent[0].Content.Simple.Attachments[0].ContentId, 'srca-newsletter-logo');
+    assert.match(sent[0].Content.Simple.Body.Html.Data, /View newsletter on the website/);
 
     const app = express();
     app.set('view engine', 'ejs');
@@ -112,7 +113,8 @@ test('publishing emails only opted-in test recipients and honors unsubscribe', {
     assert.match(previewMessage.Body.Text.Data, /From the field\n\nA story/);
     assert.equal(previewMessage.Attachments.length, 1);
     assert.equal(previewMessage.Attachments[0].ContentId, 'srca-newsletter-logo');
-    assert.doesNotMatch(previewMessage.Body.Html.Data, /Read this issue online/);
+    assert.doesNotMatch(previewMessage.Body.Html.Data, /View newsletter on the website|Download PDF/);
+    assert.doesNotMatch(sent[0].Content.Simple.Body.Html.Data, /Download PDF/);
     const previewAddress = sent[3].Destination.ToAddresses[0];
     await db('User').where('UserEmail', previewAddress).update({ Newsletter: true });
     const previewToken = (await db('NewsletterTestRecipient').where('UserEmail', previewAddress).first()).NewsletterUnsubscribeToken;
