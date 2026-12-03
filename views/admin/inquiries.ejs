@@ -6,7 +6,7 @@
     <label>Status<select name="status"><option value="">All</option><% statuses.forEach((item) => { %><option value="<%= item %>" <%= filters.status === item ? 'selected' : '' %>><%= item %></option><% }) %></select></label>
     <label>Type<select name="type"><option value="">All</option><% types.forEach((item) => { %><option value="<%= item %>" <%= filters.type === item ? 'selected' : '' %>><%= item %></option><% }) %></select></label>
     <label>Pillar<select name="pillar"><option value="">All</option><% pillars.forEach((item) => { %><option value="<%= item %>" <%= filters.pillar === item ? 'selected' : '' %>><%= item %></option><% }) %></select></label>
-    <label>Owner<select name="owner"><option value="">All</option><% staff.forEach((person) => { %><option value="<%= person.StaffEmail %>" <%= filters.owner === person.StaffEmail ? 'selected' : '' %>><%= [person.StaffFirst, person.StaffLast].join(' ') %></option><% }) %></select></label>
+    <label>Owner<select name="owner"><option value="">Anyone</option><% staff.forEach((person) => { %><option value="<%= person.StaffEmail %>" <%= filters.owner === person.StaffEmail ? 'selected' : '' %>><%= [person.StaffFirst, person.StaffLast].join(' ') %></option><% }) %></select></label>
     <button class="button button-primary" type="submit">Apply Filter</button>
   </form>
   <div class="toolbar-actions">

@@ -8,7 +8,7 @@ const {
     deleteDocument,
     MAX_FILE_SIZE
 } = require('../services/documentService');
-const { S3Client, GetObjectCommand } = require('@aws-sdk/client-s3');
+const { S3Client, GetObjectCommand, DeleteObjectsCommand } = require('@aws-sdk/client-s3');
 const { getSignedUrl } = require('@aws-sdk/s3-request-presigner');
 const photoBucket = process.env.FIELD_PHOTO_BUCKET;
 const s3 = photoBucket ? new S3Client({ region: process.env.FIELD_PHOTO_REGION || 'us-east-2' }) : null;
@@ -18,6 +18,7 @@ const lockouts = new Map();
 const sessionDuration = 8 * 60 * 60 * 1000;
 const inquiryStatuses = ['New', 'Contacted', 'In conversation', 'Partner/Donor', 'Closed', 'Do not contact'];
 const adminRoles = ['Admin', 'Editor', 'Viewer'];
+const entryStatuses = ['Pending', 'Approved', 'Rejected'];
 
 function localCalendarDate(value) {
   const date = new Date(value);
@@ -73,6 +74,24 @@ function addAudit(trx, staffEmail, type, id, action, details) {
   });
 }
 
+function csrfFor(req) {
+  return crypto.createHmac('sha256', readToken(req))
+    .update('document-management')
+    .digest('hex');
+}
+
+function verifyAdminCsrf(req, res, next) {
+  const supplied = req.body?.csrf;
+  if (
+    typeof supplied !== 'string' ||
+    !/^[a-f0-9]{64}$/.test(supplied) ||
+    !crypto.timingSafeEqual(Buffer.from(supplied, 'hex'), Buffer.from(csrfFor(req), 'hex'))
+  ) {
+    return res.status(403).send('Invalid form token. Reload the page and try again.');
+  }
+  return next();
+}
+
 function inquiryQuery(db, filters) {
   const query = db('Inquiry as i')
     .join('User as u', 'i.UserEmail', 'u.UserEmail')
@@ -96,6 +115,46 @@ function inquiryQuery(db, filters) {
         .orWhereILike('u.UserEmail', term)
         .orWhereILike('i.Organization', term)
         .orWhereILike('i.Message', term);
+    });
+  }
+  return query;
+}
+
+function validIsoDate(value) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return '';
+  const parsed = new Date(value + 'T00:00:00.000Z');
+  return Number.isNaN(parsed.getTime()) || parsed.toISOString().slice(0, 10) !== value ? '' : value;
+}
+
+function entryQuery(db, filters) {
+  const query = db('Entry as e').join('Staff as s', 'e.StaffEmail', 's.StaffEmail')
+    .select(
+      'e.EntryID', 'e.StaffEmail', 'e.ProjOrBus', 'e.Pillar', 'e.EntryType',
+      'e.Date', 'e.City', 'e.Province', 'e.Note', 'e.Status', 'e.CreatedAt',
+      's.StaffFirst', 's.StaffLast',
+    )
+    .orderBy('e.Date', 'desc')
+    .orderBy('e.EntryID', 'desc');
+
+  if (entryStatuses.includes(filters.status)) query.where('e.Status', filters.status);
+  if (filters.type) query.where('e.EntryType', filters.type);
+  if (filters.pillar) query.where('e.Pillar', filters.pillar);
+  if (filters.owner) query.where('e.StaffEmail', filters.owner);
+  if (filters.province) query.where('e.Province', filters.province);
+  if (filters.dateFrom) query.where('e.Date', '>=', filters.dateFrom);
+  if (filters.dateTo) query.where('e.Date', '<=', filters.dateTo);
+  if (filters.search) {
+    const term = '%' + filters.search + '%';
+    query.where(function () {
+      this.whereILike('e.ProjOrBus', term)
+        .orWhereILike('e.Note', term)
+        .orWhereILike('e.City', term)
+        .orWhereILike('e.Province', term)
+        .orWhereILike('e.EntryType', term)
+        .orWhereILike('e.Pillar', term)
+        .orWhereILike('s.StaffFirst', term)
+        .orWhereILike('s.StaffLast', term)
+        .orWhereILike('s.StaffEmail', term);
     });
   }
   return query;
@@ -386,7 +445,10 @@ function createAdminRouter(db) {
         statuses: inquiryStatuses,
         types: ['donor', 'funder', 'university', 'business', 'volunteer', 'other'],
         pillars: ['education', 'water-shelter', 'jobs', 'humanitarian'],
-        notice: req.query.notice === 'updated' ? 'Inquiry updated.' : '',
+        notice: ({
+          updated: 'Inquiry updated.',
+          deleted: 'Inquiry permanently deleted. The shared contact profile was retained.',
+        })[req.query.notice] || '',
       });
     } catch (err) { return next(err); }
   });
@@ -445,7 +507,10 @@ function createAdminRouter(db) {
           ? db('Staff').select('StaffEmail', 'StaffFirst', 'StaffLast').orderBy('StaffLast')
           : Promise.resolve([]),
       ]);
-      return res.render('admin/inquiry-detail', { title: 'Inquiry details', inquiry, pillars, supportTypes, staff, statuses: inquiryStatuses, saved: req.query.saved === '1' });
+      return res.render('admin/inquiry-detail', {
+        title: 'Inquiry details', inquiry, pillars, supportTypes, staff,
+        statuses: inquiryStatuses, saved: req.query.saved === '1', csrf: csrfFor(req),
+      });
     } catch (err) { return next(err); }
   });
 
@@ -467,16 +532,60 @@ function createAdminRouter(db) {
     } catch (err) { return next(err); }
   });
 
+  router.post('/inquiries/:id/delete', requireRole('Admin'), verifyAdminCsrf, async (req, res, next) => {
+    try {
+      const id = Number(req.params.id);
+      if (!Number.isInteger(id) || id <= 0) return res.sendStatus(404);
+
+      const deleted = await db.transaction(async (trx) => {
+        const inquiry = await trx('Inquiry').where('InquiryID', id).forUpdate().first('InquiryID', 'InquiryType');
+        if (!inquiry) return false;
+        await trx('Inquiry').where('InquiryID', id).del();
+        await addAudit(trx, req.admin.email, 'Inquiry', id, 'deleted', { inquiryType: inquiry.InquiryType });
+        return true;
+      });
+
+      if (!deleted) return res.status(404).render('admin/not-found', { title: 'Inquiry not found' });
+      return res.redirect(303, '/admin/inquiries?notice=deleted');
+    } catch (err) { return next(err); }
+  });
+
   router.get('/entries', async (req, res, next) => {
     try {
-      const status = String(req.query.status || '');
-      const query = db('Entry as e').join('Staff as s', 'e.StaffEmail', 's.StaffEmail')
-        .select('e.EntryID', 'e.StaffEmail', 'e.ProjOrBus', 'e.Pillar', 'e.EntryType', 'e.Date', 'e.City', 'e.Province', 'e.Note', 'e.Status', 'e.CreatedAt', 's.StaffFirst', 's.StaffLast')
-        .orderBy('e.Date', 'desc');
-      if (['Pending', 'Approved', 'Rejected'].includes(status)) query.where('e.Status', status);
+      const raw = {
+        status: String(req.query.status || ''),
+        type: String(req.query.type || '').trim().slice(0, 100),
+        pillar: String(req.query.pillar || '').trim().slice(0, 150),
+        owner: String(req.query.owner || '').trim().toLowerCase().slice(0, 254),
+        province: String(req.query.province || '').trim().slice(0, 150),
+        search: String(req.query.q || '').trim().slice(0, 100),
+        dateFrom: validIsoDate(String(req.query.from || '')),
+        dateTo: validIsoDate(String(req.query.to || '')),
+      };
+      const [entries, staffRows, typeRows, pillarRows, provinceRows] = await Promise.all([
+        entryQuery(db, raw),
+        db('Staff').select('StaffEmail', 'StaffFirst', 'StaffLast').orderBy('StaffLast').orderBy('StaffFirst'),
+        db('Entry').distinct('EntryType').orderBy('EntryType'),
+        db('Entry').distinct('Pillar').orderBy('Pillar'),
+        db('Entry').distinct('Province').orderBy('Province'),
+      ]);
+      const types = typeRows.map((row) => row.EntryType).filter(Boolean);
+      const pillars = pillarRows.map((row) => row.Pillar).filter(Boolean);
+      const provinces = provinceRows.map((row) => row.Province).filter(Boolean);
+      if (raw.type && !types.includes(raw.type)) types.unshift(raw.type);
+      if (raw.pillar && !pillars.includes(raw.pillar)) pillars.unshift(raw.pillar);
+      if (raw.province && !provinces.includes(raw.province)) provinces.unshift(raw.province);
+      const filters = {
+        ...raw,
+        status: entryStatuses.includes(raw.status) ? raw.status : '',
+      };
       return res.render('admin/entries', {
-        title: 'Record review', entries: await query, status, statuses: ['Pending', 'Approved', 'Rejected'],
-        notice: req.query.notice === 'updated' ? 'Record status updated.' : '',
+        title: 'Record review', entries, filters, statuses: entryStatuses, types, pillars, provinces, staff: staffRows,
+        notice: ({
+          updated: 'Record status updated.',
+          deleted: 'Field record and its linked data were permanently deleted.',
+          cleanup: 'Field record deleted, but one or more stored photos could not be removed. Check the server log.',
+        })[req.query.notice] || '',
       });
     } catch (err) { return next(err); }
   });
@@ -506,7 +615,7 @@ function createAdminRouter(db) {
         db('EntryMetricPhoto as ep').join('Photo as p', 'ep.PhotoID', 'p.PhotoID').where('ep.EntryID', entry.EntryID).select('p.PhotoID', 'p.Description'),
       ]);
       const photoItems = photos.map((photo) => ({ ...photo, url: '/admin/entries/' + entry.EntryID + '/photos/' + photo.PhotoID }));
-      return res.render('admin/entry-detail', { title: 'Record review', entry, metrics, photos: photoItems });
+      return res.render('admin/entry-detail', { title: 'Record review', entry, metrics, photos: photoItems, csrf: csrfFor(req) });
     } catch (err) { return next(err); }
   });
 
@@ -525,6 +634,55 @@ function createAdminRouter(db) {
     } catch (err) { return next(err); }
   });
 
+  router.post('/entries/:id/delete', requireRole('Admin'), verifyAdminCsrf, async (req, res, next) => {
+    try {
+      const id = Number(req.params.id);
+      if (!Number.isInteger(id) || id <= 0) return res.sendStatus(404);
+
+      const deleted = await db.transaction(async (trx) => {
+        const entry = await trx('Entry').where('EntryID', id).forUpdate().first('EntryID');
+        if (!entry) return null;
+
+        const photos = await trx('EntryMetricPhoto as ep')
+          .join('Photo as p', 'ep.PhotoID', 'p.PhotoID')
+          .where('ep.EntryID', id)
+          .distinct('p.PhotoID', 'p.StorageKey');
+
+        await trx('Entry').where('EntryID', id).del();
+
+        const photoIds = photos.map((photo) => photo.PhotoID);
+        const stillLinkedIds = photoIds.length
+          ? new Set((await trx('EntryMetricPhoto').whereIn('PhotoID', photoIds).distinct('PhotoID').pluck('PhotoID')).map(Number))
+          : new Set();
+        const orphanedPhotos = photos.filter((photo) => !stillLinkedIds.has(Number(photo.PhotoID)));
+        if (orphanedPhotos.length) {
+          await trx('Photo').whereIn('PhotoID', orphanedPhotos.map((photo) => photo.PhotoID)).del();
+        }
+
+        await addAudit(trx, req.admin.email, 'Entry', id, 'deleted', { orphanedPhotos: orphanedPhotos.length });
+        return { storageKeys: orphanedPhotos.map((photo) => photo.StorageKey) };
+      });
+
+      if (!deleted) return res.status(404).render('admin/not-found', { title: 'Record not found' });
+
+      if (deleted.storageKeys.length) {
+        try {
+          if (!s3) throw new Error('Private photo storage is not configured.');
+          const result = await s3.send(new DeleteObjectsCommand({
+            Bucket: photoBucket,
+            Delete: { Objects: deleted.storageKeys.map((Key) => ({ Key })), Quiet: true },
+          }));
+          if (result.Errors?.length) throw new Error(JSON.stringify(result.Errors));
+        } catch (cleanupError) {
+          console.error('Field photo cleanup after entry deletion failed:', deleted.storageKeys, cleanupError);
+          return res.redirect(303, '/admin/entries?notice=cleanup');
+        }
+      }
+
+      return res.redirect(303, '/admin/entries?notice=deleted');
+    } catch (err) { return next(err); }
+  });
+
     const documentCategories = ['newsletters', 'governance'];
 
   const documentUpload = multer({
@@ -539,30 +697,6 @@ function createAdminRouter(db) {
   }).single('file');
 
   const documentWriter = requireRole('Admin', 'Editor');
-
-  const csrfFor = (req) => crypto
-    .createHmac('sha256', readToken(req))
-    .update('document-management')
-    .digest('hex');
-
-  function verifyDocumentCsrf(req, res, next) {
-    const supplied = req.body?.csrf;
-
-    if (
-      typeof supplied !== 'string' ||
-      !/^[a-f0-9]{64}$/.test(supplied) ||
-      !crypto.timingSafeEqual(
-        Buffer.from(supplied, 'hex'),
-        Buffer.from(csrfFor(req), 'hex')
-      )
-    ) {
-      return res.status(403).send(
-        'Invalid form token. Reload the document library and try again.'
-      );
-    }
-
-    return next();
-  }
 
   function documentId(req) {
     const value = Number(req.params.id);
@@ -667,7 +801,7 @@ function createAdminRouter(db) {
       return next();
     },
     uploadMiddleware,
-    verifyDocumentCsrf,
+    verifyAdminCsrf,
     async (req, res, next) => {
       const category = req.params.category;
       const values = documentValues(req.body);
@@ -798,7 +932,7 @@ function createAdminRouter(db) {
   router.post(
     '/documents/:id/edit',
     documentWriter,
-    verifyDocumentCsrf,
+    verifyAdminCsrf,
     async (req, res, next) => {
       try {
         const id = documentId(req);
@@ -845,7 +979,7 @@ function createAdminRouter(db) {
   router.post(
     '/documents/:id/publication',
     documentWriter,
-    verifyDocumentCsrf,
+    verifyAdminCsrf,
     async (req, res, next) => {
       try {
         const id = documentId(req);
@@ -907,7 +1041,7 @@ function createAdminRouter(db) {
   router.post(
     '/documents/:id/delete',
     documentWriter,
-    verifyDocumentCsrf,
+    verifyAdminCsrf,
     async (req, res, next) => {
       try {
         const id = documentId(req);

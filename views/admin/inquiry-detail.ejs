@@ -35,6 +35,16 @@
       <a class="button button-secondary" href="/admin/inquiries">Cancel</a>
     </form>
     <p class="form-hint">Internal notes are visible to signed-in Admins and Editors.</p>
+    <% if (isAdmin) { %>
+      <section class="delete-account" aria-labelledby="delete-inquiry-heading">
+        <h3 id="delete-inquiry-heading">Delete inquiry</h3>
+        <p>This permanently removes this inquiry and its related answers. The shared contact profile remains in case it is linked to other inquiries.</p>
+        <form method="post" action="/admin/inquiries/<%= inquiry.InquiryID %>/delete" onsubmit="return confirm('Permanently delete this inquiry? This cannot be undone.');">
+          <input type="hidden" name="csrf" value="<%= csrf %>">
+          <button class="button button-danger" type="submit">Delete inquiry</button>
+        </form>
+      </section>
+    <% } %>
   </section><% } else { %><section class="panel"><h2>Read-only access</h2><p>You can review this inquiry. An Editor or Admin can change its status, assignment, or internal notes.</p></section><% } %>
 </div>
 <%- include('partials/foot') %>

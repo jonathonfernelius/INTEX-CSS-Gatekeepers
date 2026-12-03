@@ -22,6 +22,16 @@
       <button class="button button-primary" type="submit">Save review decision</button>
       <a class="button button-secondary" href="/admin/entries">Cancel</a>
     </form>
+    <% if (isAdmin) { %>
+      <section class="delete-account" aria-labelledby="delete-entry-heading">
+        <h3 id="delete-entry-heading">Delete field record</h3>
+        <p>This permanently removes the record, its metrics, linked photo records, and any unshared photo files.</p>
+        <form method="post" action="/admin/entries/<%= entry.EntryID %>/delete" onsubmit="return confirm('Permanently delete this field record and its associated data? This cannot be undone.');">
+          <input type="hidden" name="csrf" value="<%= csrf %>">
+          <button class="button button-danger" type="submit">Delete field record</button>
+        </form>
+      </section>
+    <% } %>
   </section><% } else { %><section class="panel"><h2>Read-only access</h2><p>You can review this field record. An Editor or Admin can save its review decision.</p></section><% } %>
 </div>
 <%- include('partials/foot') %>

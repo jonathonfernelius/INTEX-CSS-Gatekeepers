@@ -1,9 +1,17 @@
 <%- include('partials/head', { title, active: 'entries' }) %>
 <% if (notice) { %><div class="notice notice-success" role="status"><%= notice %></div><% } %>
-<div class="toolbar">
-  <form class="filter-form" method="get" action="/admin/entries">
-    <label>Status<select name="status"><option value="">All statuses</option><% statuses.forEach((item) => { %><option value="<%= item %>" <%= status === item ? 'selected' : '' %>><%= item %></option><% }) %></select></label>
-    <button class="button button-secondary" type="submit">Filter</button>
+<div class="toolbar entry-toolbar">
+  <form class="filter-form entry-filter-form" method="get" action="/admin/entries">
+    <label>Search<input type="search" name="q" value="<%= filters.search %>" placeholder="Project, place, staff, note"></label>
+    <label>Status<select name="status"><option value="">All</option><% statuses.forEach((item) => { %><option value="<%= item %>" <%= filters.status === item ? 'selected' : '' %>><%= item %></option><% }) %></select></label>
+    <label>Record type<select name="type"><option value="">All</option><% types.forEach((item) => { %><option value="<%= item %>" <%= filters.type === item ? 'selected' : '' %>><%= item %></option><% }) %></select></label>
+    <label>Pillar<select name="pillar"><option value="">All</option><% pillars.forEach((item) => { %><option value="<%= item %>" <%= filters.pillar === item ? 'selected' : '' %>><%= item %></option><% }) %></select></label>
+    <label>Province<select name="province"><option value="">All</option><% provinces.forEach((item) => { %><option value="<%= item %>" <%= filters.province === item ? 'selected' : '' %>><%= item %></option><% }) %></select></label>
+    <label>Recorded by<select name="owner"><option value="">Anyone</option><% staff.forEach((person) => { %><option value="<%= person.StaffEmail %>" <%= filters.owner === person.StaffEmail ? 'selected' : '' %>><%= [person.StaffFirst, person.StaffLast].join(' ') %> · <%= person.StaffEmail %></option><% }) %></select></label>
+    <label>Date from<input type="date" name="from" value="<%= filters.dateFrom %>"></label>
+    <label>Date to<input type="date" name="to" value="<%= filters.dateTo %>"></label>
+    <button class="button button-primary" type="submit">Apply filters</button>
+    <% if (filters.search || filters.status || filters.type || filters.pillar || filters.province || filters.owner || filters.dateFrom || filters.dateTo) { %><a class="button button-secondary" href="/admin/entries">Clear</a><% } %>
   </form>
   <span class="result-count"><%= entries.length %> shown</span>
 </div>

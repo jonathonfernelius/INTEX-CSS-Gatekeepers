@@ -173,9 +173,15 @@ The administrator area is isolated under /admin and does not change the
 field app under /field. It includes inquiry management, field-record review,
 and a frontend-only preview of the content editor.
 
-For an existing database, apply migrations/001_admin_workflow.sql once after
-schema.sql. Set the normal DB_HOST, DB_PORT, DB_NAME, DB_USER, and DB_PASSWORD
-environment values. Use DB_SSL=false for local PostgreSQL without SSL, and DB_SSL=true for Aurora/RDS. For Aurora/RDS, also set DB_CA_CERT to the trusted RDS CA certificate so the connection verifies the server. The field-app pilot setting does not control database SSL.
+For a fresh database, schema.sql includes the inquiry workflow, privacy-policy
+version, support-type, and admin-audit structures. Existing databases should
+apply only the migrations they have not already received; do not rerun the
+full schema on an initialized database. Set the normal DB_HOST, DB_PORT,
+DB_NAME, DB_USER, and DB_PASSWORD environment values. Use DB_SSL=false for
+local PostgreSQL without SSL, and
+DB_SSL=true for Aurora/RDS. For Aurora/RDS, also set DB_CA_CERT to the trusted
+RDS CA certificate so the connection verifies the server. The field-app pilot
+setting does not control database SSL.
 
 Then create the first administrator from an interactive terminal:
 
