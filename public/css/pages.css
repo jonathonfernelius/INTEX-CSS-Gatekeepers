@@ -2303,14 +2303,6 @@
   .gov-hero { grid-template-columns: minmax(0, 1fr) 400px; gap: 56px; }
 }
 
-<<<<<<< HEAD
-/* Inquiry form: a fieldset legend sits on the fieldset's top border by
-   default. Floating it keeps each section title inside its card. */
-.inquiry-section .form-group { display: block; }
-.inquiry-section .form-group > * + * { margin-top: 14px; }
-.inquiry-section .form-group-title { float: left; width: 100%; margin: 0 0 4px; padding: 0; }
-.inquiry-section .form-group-title + * { clear: both; }
-=======
 
 /* ---------- Our Work: Newsletter connection ---------- */
 
@@ -2364,4 +2356,10 @@
     gap: 24px;
   }
 }
->>>>>>> origin/main
+
+/* Inquiry form: a fieldset legend sits on the fieldset's top border by
+   default. Floating it keeps each section title inside its card. */
+.inquiry-section .form-group { display: block; }
+.inquiry-section .form-group > * + * { margin-top: 14px; }
+.inquiry-section .form-group-title { float: left; width: 100%; margin: 0 0 4px; padding: 0; }
+.inquiry-section .form-group-title + * { clear: both; }
