@@ -238,17 +238,21 @@ available for accounts that have MFA off.
    `STAFF_MFA_ORIGIN` (the HTTPS site origin without a trailing slash).
    Set `STAFF_MFA_CLIENT_SECRET` through the environment's secret store.
    Allow the application identity `cognito-idp:DescribeUserPool`,
-   `cognito-idp:GetUserPoolMfaConfig`, and `cognito-idp:AdminGetUser`
-   on that pool. Through CloudFront, forward the Origin header, query strings, and cookies and
-   disable caching for `/staff-auth/*`, `/admin/*`, and `/field/api/*`.
-4. Invite each test employee in Cognito with their exact lowercase Aurora
-   staff email as both the immutable username and the email attribute.
-   Mark the address verified only after checking it belongs to that employee.
-   Set the employee's Cognito MFA preference to email with
-   `AdminSetUserMFAPreference` before enabling the MFA checkbox. The employee
-   sets their Cognito password and enters the code sent to their staff email.
-   Disable or remove the old Cognito identity before reassigning any staff
-   email address. Complete account recovery in Cognito through the office.
+   `cognito-idp:GetUserPoolMfaConfig`, `cognito-idp:AdminGetUser`,
+   `cognito-idp:AdminCreateUser`, and `cognito-idp:AdminSetUserMFAPreference`
+   on that pool. Through CloudFront, forward the Origin header, query strings,
+   and cookies and disable caching for `/staff-auth/*`, `/staff-password/*`,
+   `/admin/*`, and `/field/api/*`.
+4. Verify that the staff email belongs to the employee before saving the
+   account. When an admin enables MFA in the staff form, the site sends a
+   temporary password through Cognito. The employee changes it on their
+   first sign-in and enters the email code. If email MFA is off, give the
+   employee the starter password privately. The site requires them to
+   choose a different password before opening either portal.
+   Turning MFA on later uses the same invitation flow and retires the local
+   password after Cognito accepts the invitation and the staff record saves.
+   Disabling MFA requires a new starter password.
+   Complete account recovery in Cognito through the office.
 5. Pilot with one test admin and one FieldStaff account. Keep a separately
    provisioned admin available during rollout. Verify the old password form
    cannot open an MFA-required account. Verify that SES delivers a code to

@@ -1,6 +1,7 @@
 const crypto = require('node:crypto');
 const express = require('express');
 const multer = require('multer');
+const { hashPassword, managedPassword, requiresPasswordChange, verifyPassword } = require('../services/staffPasswords');
 
 const {
     uploadDocument,
@@ -72,12 +73,12 @@ async function signInAdminWithMfa(db, req, res, email) {
   return true;
 }
 
-function verifyHash(password, stored) {
-  const [saltHex, hashHex] = String(stored || '').split(':');
-  if (!saltHex || !hashHex || !/^[a-f0-9]+$/i.test(saltHex + hashHex)) return false;
-  const expected = Buffer.from(hashHex, 'hex');
-  const actual = crypto.scryptSync(password, Buffer.from(saltHex, 'hex'), expected.length);
-  return actual.length === expected.length && crypto.timingSafeEqual(actual, expected);
+async function signInAdminWithPassword(db, req, res, email) {
+  const staff = await db('Staff').where({ StaffEmail: email, StaffMFA: false })
+    .whereIn('Clearance', adminRoles).first('StaffPasswordHash');
+  if (!staff || requiresPasswordChange(staff.StaffPasswordHash)) return false;
+  issueSession(req, res, email, false);
+  return true;
 }
 
 function addAudit(trx, staffEmail, type, id, action, details) {
@@ -183,11 +184,6 @@ function csvCell(value) {
 
 const defaultClearances = ['Admin', 'Editor', 'Viewer', 'FieldStaff', 'None'];
 const staffListColumns = ['StaffEmail', 'StaffFirst', 'StaffLast', 'Clearance', 'StaffMFA'];
-function hashPassword(password) {
-  const salt = crypto.randomBytes(16);
-  const hash = crypto.scryptSync(password, salt, 64);
-  return salt.toString('hex') + ':' + hash.toString('hex');
-}
 function normalizeStaffInput(body) {
   return {
     StaffEmail: String(body.StaffEmail || '').trim().toLowerCase(),
@@ -195,7 +191,7 @@ function normalizeStaffInput(body) {
     StaffLast: String(body.StaffLast || '').trim(),
     Clearance: String(body.Clearance || '').trim(),
     StaffMFA: body.StaffMFA === 'true',
-    password: String(body.password || ''),
+    password: body.StaffMFA === 'true' ? '' : String(body.password || ''),
   };
 }
 function validateStaffInput(values, clearances, passwordRequired) {
@@ -228,10 +224,10 @@ async function renderStaffEditPage(res, db, email, options = {}) {
   });
 }
 function staffNotice(code) {
-  return ({ created: 'Staff account created.', updated: 'Staff account updated.', deleted: 'Staff account deleted.' })[code] || '';
+  return ({ created: 'Staff account created.', invited: 'Staff account saved. Cognito sign-in is ready.', updated: 'Staff account updated.', deleted: 'Staff account deleted.' })[code] || '';
 }
 
-function createAdminRouter(db, staffMfa) {
+function createAdminRouter(db, staffMfa, passwordSetup) {
   const router = express.Router();
   router.use((req, res, next) => {
     res.set('Cache-Control', 'no-store');
@@ -239,15 +235,12 @@ function createAdminRouter(db, staffMfa) {
     next();
   });
 
-  async function mfaEnrollmentError(values, before) {
-    if (!values.StaffMFA) return '';
-    if (before?.StaffMFA) return '';
-    if (!staffMfa) return 'Configure Cognito before enabling MFA for an employee.';
+  async function sendInvitation(email) {
     try {
-      return await staffMfa.enrollmentError(values.StaffEmail);
+      await staffMfa.invite(email);
     } catch (err) {
-      console.error('Staff MFA enrollment check failed:', err.name);
-      return 'The Cognito staff account could not be checked. Try again after checking the Cognito configuration.';
+      console.error('Staff MFA invitation failed:', err.name);
+      throw Object.assign(new Error('The invitation could not be sent. No staff changes were saved. Please try again.'), { code: 'STAFF_INVITE' });
     }
   }
 
@@ -267,7 +260,7 @@ function createAdminRouter(db, staffMfa) {
         return loginPage(res, { status: 400, error: 'Enter a valid email address.' });
       }
       const staff = await db('Staff').where({ StaffEmail: email }).whereIn('Clearance', adminRoles)
-        .select('StaffEmail', 'StaffPasswordHash', 'StaffMFA').first();
+        .select('StaffEmail', 'StaffPasswordHash', 'StaffMFA', 'Clearance').first();
       if (staff?.StaffMFA) {
         if (!staffMfa) return loginPage(res, { status: 503, email, error: 'Sign-in is temporarily unavailable for this account.' });
         if (await staffMfa.beginPassword(req, res, 'admin', email, password)) return res.redirect(303, '/staff-auth/verify');
@@ -278,11 +271,15 @@ function createAdminRouter(db, staffMfa) {
       if (tries.length >= 5) {
         return loginPage(res, { status: 429, email, error: 'Too many attempts. Wait 15 minutes and try again.' });
       }
-      if (!staff || !verifyHash(password, staff.StaffPasswordHash)) {
+      if (!staff || !verifyPassword(password, staff.StaffPasswordHash)) {
         lockouts.set(email, [...tries, Date.now()]);
         return loginPage(res, { status: 401, email, error: 'Email or password was not recognized.' });
       }
       lockouts.delete(email);
+      if (requiresPasswordChange(staff.StaffPasswordHash)) {
+        if (passwordSetup?.start(res, 'admin', staff)) return res.redirect(303, '/staff-password/setup');
+        return loginPage(res, { status: 503, email, error: 'Password setup is temporarily unavailable.' });
+      }
       issueSession(req, res, email, false);
       return res.redirect('/admin');
     } catch (err) {
@@ -306,8 +303,9 @@ function createAdminRouter(db, staffMfa) {
     }
     try {
       const staff = await db('Staff').where({ StaffEmail: session.email }).whereIn('Clearance', adminRoles)
-        .select('StaffEmail', 'StaffFirst', 'StaffLast', 'Clearance', 'StaffMFA').first();
-      if (!staff || Boolean(staff.StaffMFA) !== session.mfa || (session.mfa && !staffMfa)) {
+        .select('StaffEmail', 'StaffFirst', 'StaffLast', 'Clearance', 'StaffMFA', 'StaffPasswordHash').first();
+      if (!staff || Boolean(staff.StaffMFA) !== session.mfa || (session.mfa && !staffMfa)
+        || (!session.mfa && requiresPasswordChange(staff.StaffPasswordHash))) {
         sessions.delete(token);
         setCookie(res, '', 0);
         return res.redirect('/admin/login');
@@ -316,6 +314,7 @@ function createAdminRouter(db, staffMfa) {
       res.locals.adminUser = req.admin;
       res.locals.canEdit = ['Admin', 'Editor'].includes(staff.Clearance);
       res.locals.isAdmin = staff.Clearance === 'Admin';
+      res.locals.staffCsrf = csrfFor(req);
       return next();
     } catch (err) { return next(err); }
   });
@@ -355,22 +354,25 @@ function createAdminRouter(db, staffMfa) {
     try { return await renderStaffPage(res, db, { notice: staffNotice(String(req.query.notice || '')) }); }
     catch (err) { return next(err); }
   });
-  router.post('/staff', requireRole('Admin'), async (req, res, next) => {
+  router.post('/staff', requireRole('Admin'), verifyAdminCsrf, async (req, res, next) => {
+    const values = normalizeStaffInput(req.body);
     try {
-      const data = await loadStaffPageData(db);
-      const values = normalizeStaffInput(req.body);
-      const error = validateStaffInput(values, data.clearances, true) || await mfaEnrollmentError(values);
+      const error = validateStaffInput(values, defaultClearances, !values.StaffMFA)
+        || (values.StaffMFA && !staffMfa ? 'Cognito staff sign-in is unavailable.' : '');
       if (error) return await renderStaffPage(res, db, { error, form: values, status: 400 });
       await db.transaction(async (trx) => {
         await trx('Staff').insert({
           StaffEmail: values.StaffEmail, StaffFirst: values.StaffFirst, StaffLast: values.StaffLast,
-          Clearance: values.Clearance, StaffPasswordHash: hashPassword(values.password), StaffMFA: values.StaffMFA,
+          Clearance: values.Clearance, StaffPasswordHash: values.StaffMFA ? managedPassword : hashPassword(values.password, true),
+          StaffMFA: values.StaffMFA,
         });
+        if (values.StaffMFA) await sendInvitation(values.StaffEmail);
         await addAudit(trx, req.admin.email, 'Staff', values.StaffEmail, 'created', { clearance: values.Clearance, mfaEnabled: values.StaffMFA });
       });
-      return res.redirect('/admin/staff?notice=created');
+      return res.redirect('/admin/staff?notice=' + (values.StaffMFA ? 'invited' : 'created'));
     } catch (err) {
       if (err.code === '23505') return await renderStaffPage(res, db, { error: 'A staff account already uses that email address.', form: normalizeStaffInput(req.body), status: 409 });
+      if (err.code === 'STAFF_INVITE') return await renderStaffPage(res, db, { error: err.message, form: values, status: 502 });
       return next(err);
     }
   });
@@ -383,30 +385,35 @@ function createAdminRouter(db, staffMfa) {
       return res.render('admin/staff-form', { title: 'Edit staff account', active: 'staff', staff, staffRecordEmail: email, clearances: data.clearances, error: '' });
     } catch (err) { return next(err); }
   });
-  router.post('/staff/:staffEmail', requireRole('Admin'), async (req, res, next) => {
+  router.post('/staff/:staffEmail', requireRole('Admin'), verifyAdminCsrf, async (req, res, next) => {
+    const oldEmail = String(req.params.staffEmail || '').trim().toLowerCase();
+    const values = normalizeStaffInput(req.body);
     try {
-      const oldEmail = String(req.params.staffEmail || '').trim().toLowerCase();
       const before = await db('Staff').where({ StaffEmail: oldEmail }).first();
       if (!before) return res.status(404).render('admin/not-found', { title: 'Staff account not found' });
       const data = await loadStaffPageData(db);
-      const values = normalizeStaffInput(req.body);
       const changedEmail = values.StaffEmail !== oldEmail;
-      const failure = validateStaffInput(values, data.clearances, false)
+      const enablingMfa = values.StaffMFA && !before.StaffMFA;
+      const failure = validateStaffInput(values, data.clearances, before.StaffMFA && !values.StaffMFA)
         || (before.StaffMFA && changedEmail ? 'Resolve the existing Cognito identity before changing an MFA-enabled staff email.' : '')
-        || await mfaEnrollmentError(values, before);
+        || (enablingMfa && !staffMfa ? 'Cognito staff sign-in is unavailable.' : '');
       if (failure) return res.status(400).render('admin/staff-form', {
         title: 'Edit staff account', active: 'staff', staff: { ...values, StaffEmail: values.StaffEmail || oldEmail }, staffRecordEmail: oldEmail,
-        clearances: data.clearances, error: failure,
+        clearances: data.clearances, error: failure, originalMfa: Boolean(before.StaffMFA),
       });
       if (before.Clearance === 'Admin' && values.Clearance !== 'Admin') {
         const admins = await db('Staff').where('Clearance', 'Admin').count({ count: '*' }).first();
         if (Number(admins.count) <= 1) return res.status(400).render('admin/staff-form', {
           title: 'Edit staff account', active: 'staff', staff: { ...values, StaffEmail: values.StaffEmail || oldEmail }, staffRecordEmail: oldEmail,
-          clearances: data.clearances, error: 'You cannot remove Admin clearance from the last administrator.',
+          clearances: data.clearances, error: 'You cannot remove Admin clearance from the last administrator.', originalMfa: Boolean(before.StaffMFA),
         });
       }
-      const newHash = values.password ? hashPassword(values.password) : before.StaffPasswordHash;
+      const newHash = values.StaffMFA ? managedPassword : values.password ? hashPassword(values.password, true) : before.StaffPasswordHash;
       await db.transaction(async (trx) => {
+        const current = await trx('Staff').where({ StaffEmail: oldEmail }).forUpdate().first();
+        if (!current || ['StaffFirst', 'StaffLast', 'Clearance', 'StaffPasswordHash', 'StaffMFA'].some((key) => current[key] !== before[key])) {
+          throw Object.assign(new Error('This staff account changed. Reopen it and try again.'), { code: 'STAFF_CONFLICT' });
+        }
         const updated = {
           StaffEmail: values.StaffEmail, StaffFirst: values.StaffFirst, StaffLast: values.StaffLast,
           Clearance: values.Clearance, StaffPasswordHash: newHash, StaffMFA: values.StaffMFA,
@@ -420,6 +427,7 @@ function createAdminRouter(db, staffMfa) {
         } else {
           await trx('Staff').where('StaffEmail', oldEmail).update(updated);
         }
+        if (enablingMfa) await sendInvitation(values.StaffEmail);
         const actorEmail = req.admin.email === oldEmail && changedEmail ? values.StaffEmail : req.admin.email;
         await addAudit(trx, actorEmail, 'Staff', values.StaffEmail, 'updated', {
           clearance: values.Clearance, emailChanged: changedEmail, passwordChanged: Boolean(values.password), mfaEnabled: values.StaffMFA,
@@ -430,8 +438,11 @@ function createAdminRouter(db, staffMfa) {
           session.email = values.StaffEmail;
         }
       }
-      return res.redirect('/admin/staff?notice=updated');
+      return res.redirect('/admin/staff?notice=' + (enablingMfa ? 'invited' : 'updated'));
     } catch (err) {
+      if (err.code === 'STAFF_INVITE' || err.code === 'STAFF_CONFLICT') {
+        return await renderStaffEditPage(res, db, oldEmail, { error: err.message, status: err.code === 'STAFF_INVITE' ? 502 : 409 });
+      }
       if (err.code === '23505') {
         const data = await loadStaffPageData(db);
         return res.status(409).render('admin/staff-form', {
@@ -443,7 +454,7 @@ function createAdminRouter(db, staffMfa) {
       return next(err);
     }
   });
-  router.post('/staff/:staffEmail/delete', requireRole('Admin'), async (req, res, next) => {
+  router.post('/staff/:staffEmail/delete', requireRole('Admin'), verifyAdminCsrf, async (req, res, next) => {
     try {
       const email = String(req.params.staffEmail || '').trim().toLowerCase();
       const target = await db('Staff').where({ StaffEmail: email }).first('StaffEmail', 'Clearance');
@@ -1158,7 +1169,7 @@ function createAdminRouter(db, staffMfa) {
   return router;
 }
 
-module.exports = { createAdminRouter, signInAdminWithMfa };
+module.exports = { createAdminRouter, signInAdminWithMfa, signInAdminWithPassword };
 
 
 

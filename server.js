@@ -35,8 +35,9 @@ const knex = require('knex')({
 
 const content = require('./data/site-content');
 const publicPages = require('./data/public-pages');
-const { createAdminRouter, signInAdminWithMfa } = require('./admin/router');
+const { createAdminRouter, signInAdminWithMfa, signInAdminWithPassword } = require('./admin/router');
 const { createStaffMfa } = require('./services/staffMfa');
+const { createPasswordSetup } = require('./services/staffPasswords');
 const universityProjects = require('./data/university-projects');
 const { getDocumentUrl } = require('./services/documentService');
 
@@ -109,13 +110,18 @@ app.use('/vendor/maplibre', express.static(path.join(__dirname, 'node_modules', 
 const field = require('./field-app/server');
 const fieldDb = ['DB_HOST', 'DB_USER', 'DB_PASSWORD', 'DB_NAME'].every((key) => process.env[key]) ? knex : null;
 const staffMfa = createStaffMfa();
+const passwordSetup = createPasswordSetup(knex, {
+  admin: (req, res, email) => signInAdminWithPassword(knex, req, res, email),
+  field: (req, res, email) => field.signInFieldWithPassword(fieldDb, req, res, email),
+});
+app.use('/staff-password', passwordSetup.router);
 if (staffMfa) {
   app.use('/staff-auth', staffMfa.router({
     admin: (req, res, email) => signInAdminWithMfa(knex, req, res, email),
     field: (req, res, email) => field.signInFieldWithMfa(fieldDb, req, res, email),
   }));
 }
-app.use('/field', (req, res) => field.handler(req, res, fieldDb, staffMfa));
+app.use('/field', (req, res) => field.handler(req, res, fieldDb, staffMfa, passwordSetup));
 
 app.locals.asset = (file) => {
   try {
@@ -127,7 +133,7 @@ app.locals.asset = (file) => {
 
 app.get('/health', (req, res) => res.json({ status: 'ok' }));
 
-app.use('/admin', createAdminRouter(knex, staffMfa));
+app.use('/admin', createAdminRouter(knex, staffMfa, passwordSetup));
 
 app.get('/', (req, res) => res.render('pages/home', {
   ...content, ...publicPages, title: 'Home', isHome: true, currentPage: 'home',

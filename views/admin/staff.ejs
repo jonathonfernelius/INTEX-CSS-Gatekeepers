@@ -4,7 +4,8 @@
 <div class="staff-layout">
   <section class="panel">
     <div class="panel-heading"><div><h2>Create staff login</h2></div></div>
-    <form method="post" action="/admin/staff" class="stack-form staff-form" data-staff-form>
+    <form method="post" action="/admin/staff" class="stack-form staff-form" data-staff-form data-password-required="true">
+      <input type="hidden" name="csrf" value="<%= staffCsrf %>">
       <label>Email address<input name="StaffEmail" type="email" maxlength="254" autocomplete="off" required value="<%= form.StaffEmail || '' %>"></label>
       <div class="staff-form-grid">
         <label>First name<input name="StaffFirst" maxlength="100" required value="<%= form.StaffFirst || '' %>"></label>
@@ -12,10 +13,12 @@
       </div>
       <label>Clearance<select name="Clearance" required><% clearances.forEach((clearance) => { %><option value="<%= clearance %>" <%= (form.Clearance || 'FieldStaff') === clearance ? 'selected' : '' %>><%= clearance %></option><% }) %></select></label>
       <p class="form-hint clearance-help">Admin manages staff and exports. Editor updates inquiries and field reviews. Viewer has read-only access. FieldStaff is intended for field-app access. None blocks online sign-in and sync while keeping this record for history.</p>
-      <label>Password<input name="password" type="password" minlength="12" maxlength="256" autocomplete="new-password" required></label>
-      <p class="form-hint">The password is salted and hashed before it is stored. It cannot be viewed later.</p>
       <label class="checkbox-row"><input type="checkbox" name="StaffMFA" value="true" <%= form.StaffMFA ? 'checked' : '' %> <%= staffMfaAvailable ? '' : 'disabled' %>><span>Require email code at sign-in</span></label>
-      <p class="form-hint"><%= staffMfaAvailable ? 'Verify the employee’s email and enable email MFA in Cognito first.' : 'Cognito staff sign-in is unavailable.' %></p>
+      <p class="form-hint"><%= staffMfaAvailable ? 'When checked, we’ll email the employee a temporary password.' : 'Email code sign-in is unavailable.' %></p>
+      <label data-starter-password <%= form.StaffMFA ? 'hidden' : '' %>>Starter password
+        <input name="password" type="password" minlength="12" maxlength="256" autocomplete="new-password">
+        <span class="form-hint">The employee will choose a new password at first sign-in.</span>
+      </label>
       <button class="button button-primary" type="submit">Create staff account</button>
     </form>
   </section>
