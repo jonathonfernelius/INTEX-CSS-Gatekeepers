@@ -508,7 +508,7 @@ figcaption {
 
 /* ---------- Our model ---------- */
 
-.story { padding: clamp(54px, 8vw, 104px) 0; }
+.story { padding: clamp(54px, 8vw, 104px) 0 clamp(40px, 6vw, 80px); }
 .story-inner { display: grid; gap: 24px; }
 .story-heading .section-title { margin-bottom: 0; max-width: 19ch; }
 .story-img { width: 100%; aspect-ratio: 4 / 3; object-fit: cover; object-position: center 42%; }
@@ -553,10 +553,14 @@ figcaption {
 .story-pilots h3 { margin-bottom: 14px; }
 .pilot-list { display: grid; gap: 12px 24px; }
 .pilot-list li { padding-top: 12px; border-top: 1px solid var(--line); font-size: 0.95rem; }
+.pilot-list .pilot-list-link { grid-column: 2; justify-items: center; padding: 0; border: 0; }
 .pilot-list strong { color: var(--navy); }
 .pilot-status { display: block; color: var(--sun-text); font-size: 0.82rem; }
 @media (min-width: 760px) {
   .pilot-list { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+@media (max-width: 759px) {
+  .pilot-list .pilot-list-link { grid-column: auto; }
 }
 @media (min-width: 900px) {
   .story-inner { grid-template-columns: minmax(0, 5fr) minmax(0, 6fr); column-gap: clamp(36px, 6vw, 72px); }
@@ -564,6 +568,7 @@ figcaption {
   .story-img { aspect-ratio: 5 / 4; }
   .model-steps { align-self: center; }
 }
+#business-pilots, #jobs-model, #jobs-heading { scroll-margin-top: 6rem; }
 
 /* Pilots: three centred columns of drawing, name and description. The
    drawings share one height so the names line up; HER Project (the only

@@ -343,6 +343,7 @@
 .jobs-model { background: #fff; }
 .jobs-model .section-title { margin: 0; }
 .jobs-model-grid > div { max-width: 52ch; }
+.jobs-model .pilot-name-link { color: inherit; text-decoration: underline; text-underline-offset: 0.15em; }
 .support-list { display: grid; gap: 0; }
 .support-list li { padding: 14px 0; border-top: 1px solid var(--line); color: var(--navy); }
 .support-list li::before { content: '—'; margin-right: 12px; color: var(--sun-text); }
