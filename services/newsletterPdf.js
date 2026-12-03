@@ -1,13 +1,22 @@
 const { basename, join } = require('node:path');
 const { buffer } = require('node:stream/consumers');
 const PDFDocument = require('pdfkit');
-const { editorial, newsletterLayout } = require('./newsletterLayout');
+const { editorial, newsletterLayout, reportPhotoReferences } = require('./newsletterLayout');
+const { renderReportPhoto } = require('./newsletterReportPhotos');
 
 const navy = '#14304F';
 const orange = '#C75B1E';
 const logo = join(__dirname, '../public/img/favicon-192.png');
 
-async function createNewsletterPdf(document) {
+async function createNewsletterPdf(document, db) {
+  const layout = newsletterLayout(document.NewsletterEmailBody);
+  const reportImages = new Map();
+  if (db) {
+    for (const ref of reportPhotoReferences(layout)) {
+      const bytes = await renderReportPhoto(db, ref, 'story');
+      if (bytes) reportImages.set(ref.key, bytes);
+    }
+  }
   const pdf = new PDFDocument({
     size: 'A4', margin: 54, bufferPages: true, autoFirstPage: false,
     info: { Title: document.Title, Author: 'Solomon Rise & Care' },
@@ -15,7 +24,6 @@ async function createNewsletterPdf(document) {
   const output = buffer(pdf);
   pdf.addPage();
 
-  const layout = newsletterLayout(document.NewsletterEmailBody);
   const primary = layout.styled ? editorial.navy : navy;
   const accent = layout.styled ? editorial.terracotta : orange;
   const { left, right, bottom } = pdf.page.margins;
@@ -45,7 +53,10 @@ async function createNewsletterPdf(document) {
 
   function addPhoto(photo, maxHeight, keepWith = '') {
     if (!photo) return;
-    const file = pdf.openImage(join(__dirname, '../public/img/newsletters', basename(photo.path)));
+    const source = photo.reference ? reportImages.get(photo.reference.key)
+      : join(__dirname, '../public/img/newsletters', basename(photo.path));
+    if (!source) return;
+    const file = pdf.openImage(source);
     const scale = Math.min(width / file.width, maxHeight / file.height);
     const photoWidth = file.width * scale;
     const photoHeight = file.height * scale;
@@ -55,7 +66,7 @@ async function createNewsletterPdf(document) {
     const top = pdf.y;
     pdf.image(file, left + (width - photoWidth) / 2, top, { width: photoWidth });
     pdf.font('Helvetica').fontSize(8).fillColor('#475569')
-      .text('From the SR&C photo library', left, top + photoHeight + 5, { width, align: 'center' }).moveDown(1);
+      .text(photo.reference ? 'From an SR&C field report' : 'From the SR&C photo library', left, top + photoHeight + 5, { width, align: 'center' }).moveDown(1);
   }
 
   if (layout.styled) {

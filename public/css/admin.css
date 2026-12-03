@@ -1205,3 +1205,80 @@ td small {
   gap: .45rem;
   width: fit-content;
 }
+
+/* ==========================================================================
+   Visual refresh. Same content and layout, quieter and more businesslike:
+   system sans type, a plain navy sidebar with line icons, neutral grey
+   surfaces, thin borders instead of heavy shadows, no motion on hover.
+   Everything below only overrides looks.
+   ========================================================================== */
+:root {
+  --sans: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Inter', Roboto, 'Helvetica Neue', Arial, sans-serif;
+  --surface: #f5f6f8;
+  --border: #e3e6ea;
+  --card-shadow: 0 1px 2px rgba(16, 24, 40, .04);
+}
+html { background: var(--surface); }
+body { font-size: 14.5px; -webkit-font-smoothing: antialiased; }
+h1, h2, h3 { font-family: var(--sans); letter-spacing: -0.01em; }
+
+/* Sidebar */
+.admin-sidebar { position: sticky; background: var(--navy-deep); border-right: 0; color: #c3cdd9; }
+.admin-brand { color: #fff; }
+.admin-brand small { color: #93a3b6; }
+.admin-nav a { gap: 11px; color: #c3cdd9; font-weight: 500; border-radius: 7px; }
+.admin-nav a:hover { background: rgba(255, 255, 255, .06); color: #fff; }
+.admin-nav a.is-active { background: rgba(255, 255, 255, .11); color: #fff; font-weight: 600; }
+.nav-icon { flex: none; width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; opacity: .8; }
+.admin-nav a.is-active .nav-icon { opacity: 1; }
+.admin-sidebar-bottom { border-top-color: rgba(255, 255, 255, .1); }
+.admin-identity strong { color: #fff; font-weight: 600; }
+.admin-identity small { color: #93a3b6; }
+.admin-sidebar .text-button { background: transparent; border: 1px solid rgba(255, 255, 255, .2); color: #fff; font-weight: 500; }
+.admin-sidebar .text-button:hover { background: rgba(255, 255, 255, .08); color: #fff; }
+.admin-sidebar :focus-visible { outline-color: #fff; }
+
+/* Top bar */
+.admin-topbar { background: #fff; border-bottom-color: var(--border); }
+.admin-topbar h1 { font-family: var(--sans); font-size: 1.3rem; font-weight: 600; color: var(--navy); }
+.role-pill { background: #f1f3f6; color: var(--navy); border: 1px solid var(--border); font-weight: 600; letter-spacing: .02em; }
+
+/* Cards and panels */
+.stat-card, .tool-card, .panel, .table-card, .summary-card { border-color: var(--border); border-radius: 10px; box-shadow: var(--card-shadow); }
+.stat-card, .tool-card, .summary-card { transition: border-color .15s; }
+.stat-card:hover, .tool-card:hover, .summary-card:hover { border-color: #c9d0d8; }
+.stat-card > span { font-weight: 600; color: var(--muted); }
+.stat-card strong { font-family: var(--sans); font-size: 2.2rem; font-weight: 600; line-height: 1.1; letter-spacing: -0.02em; }
+.stat-card small { color: var(--muted); font-weight: 500; }
+.stat-accent { border-color: var(--navy); background: var(--navy); color: #c3cdd9; }
+.stat-accent > span, .stat-accent small { color: #c3cdd9; }
+.stat-accent strong { color: #fff; }
+.summary-card strong { font-family: var(--sans); font-weight: 600; }
+.welcome-row h2 { font-weight: 600; }
+
+/* Tables */
+th { background: #f8f9fb; color: #5d6876; font-weight: 600; letter-spacing: .04em; border-bottom-color: var(--border); }
+td { border-bottom-color: #eef0f3; }
+tbody tr:hover { background: #f9fafb; }
+tbody tr:last-child td { border-bottom: 0; }
+.table-link { color: var(--navy); font-weight: 600; text-decoration: none; }
+.table-link:hover { text-decoration: underline; }
+
+/* Status pills get a small dot */
+.status-pill { gap: 6px; font-weight: 600; }
+.status-pill::before { content: ''; width: 6px; height: 6px; border-radius: 50%; background: currentColor; opacity: .7; }
+.role-pill::before { content: none; }
+
+/* Forms and buttons */
+.button { border-radius: 7px; font-weight: 600; transition: background-color .15s, border-color .15s; }
+.filter-form label, .stack-form label { font-weight: 600; }
+.filter-form input, .filter-form select, .stack-form input, .stack-form select, .stack-form textarea { border-radius: 7px; border-color: #d0d5dc; transition: border-color .15s, box-shadow .15s; }
+.filter-form input:focus, .filter-form select:focus, .stack-form input:focus, .stack-form select:focus, .stack-form textarea:focus { outline: none; border-color: var(--navy); box-shadow: 0 0 0 3px rgba(20, 48, 79, .12); }
+.notice { border-radius: 8px; }
+
+@media (max-width: 680px) {
+  .admin-sidebar { border-bottom: 0; }
+  .admin-nav a { gap: 3px; }
+  .nav-icon { width: 17px; height: 17px; }
+  .admin-nav a.is-active { box-shadow: inset 0 -2px #fff; }
+}

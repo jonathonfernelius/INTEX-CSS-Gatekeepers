@@ -1,0 +1,154 @@
+<%- include('partials/head', { title, active: 'documents' }) %>
+<link rel="stylesheet" href="<%= asset('/css/admin-newsletter.css') %>">
+<%
+  // Steps 2 and 3 of the newsletter flow (admin/newsletterEditor.js).
+  // A private draft autosaves; a published issue saves only on "Save changes".
+  const id = document.DocumentID;
+  const live = document.IsPublished;
+  const issuePath = '/documents/' + id + '/view';
+  const when = (value) => new Intl.DateTimeFormat('en-NZ', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' }).format(new Date(value));
+  const plural = (n, word) => n + ' ' + word + (n === 1 ? '' : 's');
+  let emailLine;
+  if (email) {
+    emailLine = !email.total
+      ? 'Queued, but no ' + (deliveryMode === 'test' ? 'test inbox' : 'opted-in subscriber') + ' was on the list, so nothing was sent.'
+      : 'Queued for ' + plural(email.total, deliveryMode === 'test' ? 'test inbox' : 'subscriber') + ' on ' + when(email.queuedAt) + ' · '
+        + email.sent + ' sent' + (email.waiting ? ', ' + email.waiting + ' waiting' : '') + (email.failed ? ', ' + email.failed + ' failed' : '') + '.';
+  } else {
+    emailLine = deliveryMode === 'off' ? 'Not emailed. Newsletter email is turned off on this server.' : 'Not emailed. This issue was published before newsletter email was set up.';
+  }
+%>
+
+<div class="nl-page nl-editor-page">
+  <a class="nl-back" href="/admin/documents"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M10 3 5 8l5 5"/></svg>Documents</a>
+  <%- include('partials/newsletter-steps', { step: live ? 4 : 2 }) %>
+
+  <% if (justPublished) { %>
+    <section class="nl-result" role="status" aria-labelledby="nl-result-heading">
+      <h2 id="nl-result-heading"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9.5"/><path d="m7.5 12.5 3 3 6-7"/></svg>Published</h2>
+      <dl>
+        <dt>On the website</dt>
+        <dd><a href="<%= issuePath %>" target="_blank" rel="noopener"><%= issuePath %></a></dd>
+        <dt>Email</dt>
+        <dd><%= emailLine %></dd>
+      </dl>
+    </section>
+  <% } %>
+
+  <% if (generated) { %>
+    <div class="nl-callout is-ready" role="status">
+      <strong>Your draft is ready</strong>
+      <p>Claude wrote it from <%= reportCount ? plural(reportCount, 'report') : 'your reports' %>. It’s private and saves as you edit. Check every fact against its source report, then publish.</p>
+    </div>
+  <% } %>
+  <% if (notice) { %><div class="notice notice-info" role="status"><%= notice %></div><% } %>
+  <% if (error) { %><div class="notice notice-error" role="alert"><%= error %></div><% } %>
+
+  <div class="nl-bar">
+    <div class="nl-bar-title">
+      <strong data-live-title><%= document.Title %></strong>
+      <span class="nl-pill <%= live ? 'is-live' : 'is-draft' %>"><%= live ? 'Published' : 'Private draft' %></span>
+    </div>
+    <div class="nl-bar-actions">
+      <span class="nl-save" data-save-status aria-live="polite"><%= live ? '' : 'All changes saved' %></span>
+      <% if (live) { %>
+        <a class="button button-secondary" href="<%= issuePath %>" target="_blank" rel="noopener">View live issue</a>
+        <button class="button button-primary" type="submit" form="nl-form">Save changes</button>
+      <% } else { %>
+        <button class="button button-primary" type="button" data-open-dialog="publish-dialog">Publish &amp; email subscribers</button>
+      <% } %>
+    </div>
+  </div>
+
+  <% if (live && !justPublished) { %>
+    <p class="nl-save">Live at <a href="<%= issuePath %>" target="_blank" rel="noopener"><%= issuePath %></a> · <%= emailLine %> Changes here update the website when you press Save changes. Subscribers aren’t emailed again.</p>
+  <% } %>
+
+  <div class="nl-switch" role="group" aria-label="Show">
+    <button type="button" aria-pressed="true" data-view="edit">Edit</button>
+    <button type="button" aria-pressed="false" data-view="preview">Preview</button>
+  </div>
+
+  <div class="nl-workspace" data-workspace data-view="edit">
+    <form id="nl-form" class="nl-form" method="post" action="/admin/documents/newsletters/<%= id %>/save"
+          data-newsletter-editor <% if (!live) { %>data-autosave="/admin/documents/newsletters/<%= id %>/autosave"<% } %>>
+      <input type="hidden" name="csrf" value="<%= csrf %>">
+      <label class="panel nl-field">
+        <span>Headline</span>
+        <input type="text" name="title" value="<%= document.Title %>" maxlength="200" required autocomplete="off">
+      </label>
+      <label class="visually-hidden" for="nl-content">Newsletter content</label>
+      <textarea id="nl-content" name="emailContent" rows="16" maxlength="8000"
+        data-newsletter-studio data-no-text data-preview-target="[data-newsletter-preview]"
+        data-photos="<%= JSON.stringify(photos) %>" data-sources="<%= JSON.stringify(sources) %>"><%= document.NewsletterEmailBody %></textarea>
+      <noscript><button class="button button-primary" type="submit">Save</button></noscript>
+      <div class="nl-form-foot">
+        <% if (!live && draftAvailable) { %>
+          <button class="nl-link-button" type="button" data-open-dialog="restart-dialog">Get a different draft from Claude</button>
+        <% } else { %><span></span><% } %>
+        <% if (live) { %>
+          <button class="nl-link-button" type="submit" form="nl-unpublish">Take off the website</button>
+        <% } else { %>
+          <button class="nl-link-button is-danger" type="submit" form="nl-delete">Delete draft</button>
+        <% } %>
+      </div>
+    </form>
+
+    <aside class="nl-preview" aria-label="Email preview">
+      <div class="nl-preview-head"><strong>Email preview</strong><span data-preview-status aria-live="polite">What subscribers will see</span></div>
+      <iframe title="Newsletter email preview" sandbox srcdoc="<%= previewHtml %>" data-newsletter-preview></iframe>
+    </aside>
+  </div>
+</div>
+
+<form id="nl-delete" method="post" action="/admin/documents/<%= id %>/delete" data-confirm="Delete this draft? It can’t be recovered."><input type="hidden" name="csrf" value="<%= csrf %>"></form>
+<form id="nl-unpublish" method="post" action="/admin/documents/newsletters/<%= id %>/unpublish" data-confirm="Take this issue off the website? Emails already sent can’t be recalled."><input type="hidden" name="csrf" value="<%= csrf %>"></form>
+
+<% if (!live) { %>
+  <dialog class="nl-dialog" id="publish-dialog" aria-labelledby="publish-heading">
+    <div class="nl-dialog-body">
+      <h2 id="publish-heading">Publish this newsletter?</h2>
+      <p class="nl-dialog-title" data-live-title><%= document.Title %></p>
+      <ul>
+        <li>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.5 2.6 3.8 5.6 3.8 9s-1.3 6.4-3.8 9c-2.5-2.6-3.8-5.6-3.8-9S9.5 5.6 12 3z"/></svg>
+          <span><strong>It goes live on the website</strong>Listed under Newsletters at <%= issuePath %>.</span>
+        </li>
+        <li>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3.5 6.5 8.5 6.5 8.5-6.5"/></svg>
+          <span>
+            <% if (emailedBefore) { %>
+              <strong>It isn’t emailed again</strong>This issue was emailed when it was first published.
+            <% } else if (deliveryMode === 'live') { %>
+              <strong>It’s emailed to <%= plural(subscribers, 'opted-in subscriber') %></strong>Sending starts within a minute.
+            <% } else if (deliveryMode === 'test') { %>
+              <strong>It’s emailed to the test inboxes only</strong>Newsletter email is in test mode, so real subscribers aren’t emailed.
+            <% } else { %>
+              <strong>It isn’t emailed</strong>Newsletter email is turned off on this server.
+            <% } %>
+          </span>
+        </li>
+      </ul>
+      <small>You can take it off the website later, but emails can’t be recalled once sent.</small>
+    </div>
+    <div class="nl-dialog-actions">
+      <button class="button button-secondary" type="button" data-close-dialog>Keep editing</button>
+      <button class="button button-primary" type="submit" form="nl-form" formaction="/admin/documents/newsletters/<%= id %>/publish" data-publish>Publish &amp; email subscribers</button>
+    </div>
+  </dialog>
+
+  <dialog class="nl-dialog" id="restart-dialog" aria-labelledby="restart-heading">
+    <div class="nl-dialog-body">
+      <h2 id="restart-heading">Replace this draft?</h2>
+      <p>You’ll choose reports again and Claude will write a new draft. It replaces your current headline, introduction and stories, including your edits. You can’t undo this.</p>
+    </div>
+    <div class="nl-dialog-actions">
+      <button class="button button-secondary" type="button" data-close-dialog>Keep my draft</button>
+      <a class="button button-primary" href="/admin/documents/newsletters/draft?replace=<%= id %>">Choose reports again</a>
+    </div>
+  </dialog>
+<% } %>
+
+<script src="<%= asset('/js/newsletter-studio.js') %>" defer></script>
+<script src="<%= asset('/js/newsletter-flow.js') %>" defer></script>
+<%- include('partials/foot') %>

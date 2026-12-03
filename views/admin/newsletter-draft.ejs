@@ -1,80 +1,195 @@
 <%- include('partials/head', { title, active: 'documents' }) %>
+<link rel="stylesheet" href="<%= asset('/css/admin-newsletter.css') %>">
+<%
+  // Step 1 of the newsletter flow (admin/router.js, renderNewsletterDraft).
+  // States: empty (no approved reports), ready, generating (newsletter-flow.js
+  // swaps the button text while the form posts), failed (selections kept).
+  const day = (value) => new Intl.DateTimeFormat('en-NZ', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' }).format(new Date(value));
+  const libraryPhotos = Object.entries(photos).filter(([, photo]) => !photo.reportId);
+  const reportPhotos = Object.entries(photos).filter(([, photo]) => photo.reportId);
+  const coverKnown = Object.hasOwn(photos, cover);
+%>
 
-<p><a href="/admin/documents">Back to documents</a></p>
-<% if (error) { %><div class="notice notice-error" role="alert"><%= error %></div><% } %>
+<div class="nl-page">
+  <a class="nl-back" href="<%= replacing ? '/admin/documents/newsletters/' + replacing.DocumentID : '/admin/documents' %>">
+    <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M10 3 5 8l5 5"/></svg><%= replacing ? 'Back to the draft' : 'Documents' %>
+  </a>
+  <%- include('partials/newsletter-steps', { step: 1 }) %>
 
-<% if (draft) { %>
-  <section class="panel document-section">
-    <h2>Review the draft</h2>
-    <p class="form-hint">Check the facts and photos before saving. Your draft stays private until you publish it from the newsletter library.</p>
-    <form class="document-upload" method="post" action="/admin/documents/upload/newsletters" enctype="multipart/form-data" rel="noopener" data-newsletter-draft>
-      <input type="hidden" name="csrf" value="<%= csrf %>">
-      <label>Public title <input type="text" name="title" value="<%= draft.title %>" maxlength="200" required></label>
-      <label>Email content <textarea name="emailContent" rows="15" maxlength="8000" required><%= draft.emailContent %></textarea></label>
-      <details>
-        <summary>Change the layout or photos</summary>
-        <p class="form-hint">Keep <code>@design field-notes</code> at the top. Use <code>##</code> for a story heading. Use <code>@photo islands</code>, <code>@photo water</code>, <code>@photo learning</code>, or <code>@photo livelihoods</code> on its own line above the introduction or below a story heading. Remove a photo line to leave that photo out.</p>
-      </details>
-      <div class="document-upload-controls">
-        <button class="button button-primary" type="submit">Save private draft</button>
-        <button class="button" type="submit" formaction="/admin/documents/newsletters/preview"
-          formenctype="application/x-www-form-urlencoded" formtarget="_blank" data-preview-email>Preview email</button>
-      </div>
-    </form>
-    <p class="form-hint" role="status" data-newsletter-preview-status></p>
-    <iframe class="newsletter-draft-preview" title="Newsletter email preview" srcdoc="<%= previewHtml %>" sandbox data-newsletter-preview></iframe>
-    <script src="<%= asset('/js/newsletter-draft.js') %>" defer></script>
-  </section>
-<% } %>
+  <% if (replacing) { %>
+    <div class="nl-callout" role="note">
+      <strong>Getting a different draft of “<%= replacing.Title %>”</strong>
+      <p>When Claude finishes, the new draft replaces that draft’s headline, introduction and stories. Your current version is kept until then.</p>
+    </div>
+  <% } %>
 
-<section class="panel document-section">
-  <h2>Choose approved field reports</h2>
+  <% if (failed) { %>
+    <div class="nl-callout is-failed" role="alert">
+      <strong>The draft wasn’t created</strong>
+      <p><%= error %> Press <b>Try again</b> below.</p>
+    </div>
+  <% } else if (error) { %>
+    <div class="notice notice-error" role="alert"><%= error %></div>
+  <% } %>
+
   <% if (!reports.length) { %>
-    <p>Approve a field report in Record review to use it in a newsletter draft.</p>
+    <section class="panel nl-empty">
+      <svg class="nl-empty-icon" viewBox="0 0 48 48" aria-hidden="true"><rect x="11" y="7" width="26" height="34" rx="4"/><path d="M18 7V5h12v2M18 19h12M18 26h12M18 33h6"/></svg>
+      <h2>No approved field reports yet</h2>
+      <p>Newsletters are written from approved field reports. Approve a report in Field records, then come back here.</p>
+      <a class="button button-primary" href="/admin/entries">Review field records</a>
+    </section>
   <% } else { %>
-    <form class="document-upload" method="post" action="/admin/documents/newsletters/draft">
+    <%
+      // The newest reports show as cards; every approved report is in the
+      // "Browse all reports" list, which holds the real checkboxes. Cards are
+      // labels for those checkboxes, so both always agree.
+      const recentCount = 6;
+      const recent = reports.slice(0, recentCount);
+      const pillars = [...new Set(reports.map((r) => r.Pillar).filter(Boolean))].sort();
+      const place = (r) => [r.City, r.Province].filter(Boolean).join(', ');
+    %>
+    <form class="nl-choose" method="post" action="/admin/documents/newsletters/draft" data-generate-form>
       <input type="hidden" name="csrf" value="<%= csrf %>">
-      <fieldset>
-        <legend>Recent approved reports</legend>
-        <p class="form-hint">Select up to <%= maxReports %> reports. Claude will receive dates, activity types, pillars, provinces, and reported metrics from these entries.</p>
-        <div class="newsletter-report-list">
-        <% for (const report of reports) { %>
-          <label><input type="checkbox" name="reportIds" value="<%= report.EntryID %>" <%= selected.includes(String(report.EntryID)) ? 'checked' : '' %>>
-            <span><a href="/admin/entries/<%= report.EntryID %>" target="_blank" rel="noopener"><%= report.ProjOrBus %></a>
-              · <%= new Date(report.Date).toISOString().slice(0,10) %> · <%= report.Province %> · <%= report.Pillar %></span>
-          </label>
-        <% } %>
+      <% if (replacing) { %><input type="hidden" name="replace" value="<%= replacing.DocumentID %>"><% } %>
+
+      <section class="panel nl-panel" aria-labelledby="nl-reports-heading">
+        <header class="nl-panel-head">
+          <div>
+            <h2 id="nl-reports-heading">Choose field reports</h2>
+            <p>Start with the most recent, or browse every approved report. Claude gets each report’s date, activity, pillar, province and numbers, nothing else.</p>
+          </div>
+          <span class="nl-count<%= selected.length ? ' has-some' : '' %>" data-selected-count aria-live="polite"><%= selected.length %> selected</span>
+        </header>
+
+        <h3 class="nl-subhead">Most recent</h3>
+        <div class="nl-reports">
+          <% for (const report of recent) { const on = selected.includes(String(report.EntryID)); %>
+            <div class="nl-report">
+              <label class="nl-report-card<%= on ? ' is-on' : '' %>" for="report-<%= report.EntryID %>" data-card="<%= report.EntryID %>">
+                <span class="nl-report-tick" aria-hidden="true"><svg viewBox="0 0 16 16"><path d="m3.5 8.5 3 3 6-7"/></svg></span>
+                <span class="nl-report-pillar"><%= report.Pillar %></span>
+                <strong class="nl-report-project"><%= report.ProjOrBus %></strong>
+                <span class="nl-report-meta"><%= report.EntryType %> · <%= day(report.Date) %></span>
+                <span class="nl-report-meta"><%= place(report) %></span>
+              </label>
+              <a class="nl-report-open" href="/admin/entries/<%= report.EntryID %>" target="_blank" rel="noopener" title="Open this report in a new tab">
+                <span class="visually-hidden">Open report <%= report.ProjOrBus %> in a new tab</span>
+                <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M9 3h4v4M13 3 7.5 8.5M11 9.5V13H3V5h3.5"/></svg>
+              </a>
+            </div>
+          <% } %>
         </div>
-      </fieldset>
-      <label>Public context (optional)
-        <textarea name="publicContext" rows="3" maxlength="1500" placeholder="Add any facts or stories cleared for sharing with supporters."><%= publicContext %></textarea>
-      </label>
-      <fieldset class="newsletter-cover-picker">
-        <legend>Cover photo</legend>
-        <div class="newsletter-cover-options">
-          <% for (const [key, photo] of Object.entries(photos)) { %>
-            <label class="newsletter-cover-option">
-              <img src="<%= asset('/img/newsletters/' + key + '-thumb.jpg') %>"
-                   width="320" height="230" alt="" loading="lazy" decoding="async">
-              <span>
-                <input type="radio" name="cover" value="<%= key %>" <%= key === cover ? 'checked' : '' %>>
-                <%= photo.alt %>
-              </span>
+
+        <div class="nl-selected" data-selected-wrap <%= selected.length ? '' : 'hidden' %>>
+          <h3 class="nl-subhead">Selected</h3>
+          <ul class="nl-chips" data-selected-list></ul>
+        </div>
+
+        <button class="button button-secondary nl-browse-open" type="button" data-open-dialog="browse-dialog">
+          <svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="7" cy="7" r="4.5"/><path d="m10.5 10.5 3 3"/></svg>
+          Browse all <%= reports.length %> approved reports
+        </button>
+      </section>
+
+      <dialog class="nl-dialog nl-browse" id="browse-dialog" aria-labelledby="browse-heading">
+        <header class="nl-browse-top">
+          <div class="nl-browse-title">
+            <h2 id="browse-heading">All approved reports</h2>
+            <button class="studio-icon" type="button" data-close-dialog aria-label="Close">×</button>
+          </div>
+          <label class="nl-search">
+            <svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="7" cy="7" r="4.5"/><path d="m10.5 10.5 3 3"/></svg>
+            <span class="visually-hidden">Search reports</span>
+            <input type="search" placeholder="Search by project, place, activity or date" autocomplete="off" data-browse-search>
+          </label>
+          <div class="nl-browse-tools">
+            <div class="nl-chipset" role="group" aria-label="Pillar" data-browse-pillars>
+              <button type="button" aria-pressed="true" data-pillar="">All</button>
+              <% for (const pillar of pillars) { %><button type="button" aria-pressed="false" data-pillar="<%= pillar %>"><%= pillar %></button><% } %>
+            </div>
+            <div class="nl-chipset" role="group" aria-label="Sort" data-browse-sort>
+              <button type="button" aria-pressed="true" data-sort="newest">Newest</button>
+              <button type="button" aria-pressed="false" data-sort="oldest">Oldest</button>
+              <button type="button" aria-pressed="false" data-sort="project">Project A–Z</button>
+              <button type="button" aria-pressed="false" data-sort="place">Place</button>
+            </div>
+          </div>
+        </header>
+        <ul class="nl-browse-list" data-browse-list>
+          <% reports.forEach((report, index) => { const on = selected.includes(String(report.EntryID)); %>
+            <li class="nl-browse-item" data-index="<%= index %>" data-project="<%= report.ProjOrBus %>" data-place="<%= place(report) %>" data-pillar="<%= report.Pillar %>"
+                data-search="<%= [report.ProjOrBus, report.EntryType, report.Pillar, place(report), day(report.Date)].join(' ').toLowerCase() %>">
+              <label class="nl-browse-row">
+                <input type="checkbox" id="report-<%= report.EntryID %>" name="reportIds" value="<%= report.EntryID %>" <%= on ? 'checked' : '' %>
+                  data-label="<%= report.ProjOrBus %> · <%= day(report.Date) %>">
+                <span class="nl-browse-main"><strong><%= report.ProjOrBus %></strong><span><%= report.EntryType %> · <%= report.Pillar %></span></span>
+                <span class="nl-browse-place"><%= place(report) %></span>
+                <span class="nl-browse-date"><%= day(report.Date) %></span>
+              </label>
+              <a class="nl-report-open" href="/admin/entries/<%= report.EntryID %>" target="_blank" rel="noopener" title="Open this report in a new tab">
+                <span class="visually-hidden">Open report <%= report.ProjOrBus %> in a new tab</span>
+                <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M9 3h4v4M13 3 7.5 8.5M11 9.5V13H3V5h3.5"/></svg>
+              </a>
+            </li>
+          <% }) %>
+        </ul>
+        <p class="nl-browse-empty" data-browse-empty hidden>No reports match. Try a different search or pillar.</p>
+        <footer class="nl-browse-foot">
+          <span data-selected-count aria-live="polite"><%= selected.length %> selected</span>
+          <button class="button button-primary" type="button" data-close-dialog>Done</button>
+        </footer>
+      </dialog>
+
+      <section class="panel nl-panel" aria-labelledby="nl-cover-heading">
+        <header class="nl-panel-head">
+          <div>
+            <h2 id="nl-cover-heading">Cover photo <span class="nl-optional">Optional</span></h2>
+            <p>Shown behind the headline. You can change it, and each story’s photo, in the next step.</p>
+          </div>
+        </header>
+        <div class="nl-photos" role="radiogroup" aria-labelledby="nl-cover-heading">
+          <label class="nl-photo">
+            <input class="visually-hidden" type="radio" name="cover" value="" <%= !coverKnown ? 'checked' : '' %>>
+            <span class="nl-photo-face nl-photo-none">No cover photo</span>
+            <span class="nl-photo-name">None</span>
+          </label>
+          <% for (const [key, photo] of libraryPhotos.concat(reportPhotos)) { %>
+            <label class="nl-photo">
+              <input class="visually-hidden" type="radio" name="cover" value="<%= key %>" <%= key === cover ? 'checked' : '' %>>
+              <img class="nl-photo-face" src="<%= photo.thumbPath || asset('/img/newsletters/' + key + '-thumb.jpg') %>" width="320" height="230" alt="" loading="lazy" decoding="async">
+              <span class="nl-photo-name"><%= photo.reportTitle ? 'Field report · ' + photo.reportTitle : key.charAt(0).toUpperCase() + key.slice(1) %></span>
+              <span class="visually-hidden"><%= photo.alt %></span>
             </label>
           <% } %>
         </div>
-        <label class="newsletter-cover-none">
-          <input type="radio" name="cover" value="" <%= !Object.hasOwn(photos, cover) ? 'checked' : '' %>>
-          No photos
+      </section>
+
+      <details class="panel nl-panel nl-context" <%= publicContext ? 'open' : '' %>>
+        <summary>
+          <span><strong>Add context for Claude</strong> <span class="nl-optional">Optional</span></span>
+          <small>Facts or quotes already cleared for supporters that aren’t in the reports.</small>
+        </summary>
+        <label class="visually-hidden" for="publicContext">Context for Claude</label>
+        <textarea id="publicContext" name="publicContext" rows="3" maxlength="1500" placeholder="For example: The Auki school library opened on 12 November with the principal and two parent volunteers."><%= publicContext %></textarea>
+      </details>
+
+      <div class="nl-generate">
+        <label class="nl-confirm">
+          <input required type="checkbox" name="confirm" value="yes" <%= failed ? 'checked' : '' %>>
+          <span>The report details and context above are cleared to share with supporters.</span>
         </label>
-      </fieldset>
-      <label><input required type="checkbox" name="confirm" value="yes">
-        These report details and public context are cleared to share with supporters.
-      </label>
-      <button class="button button-primary" type="submit">Generate draft with Claude</button>
-      <p class="form-hint">Generating may take up to 25 seconds.</p>
+        <div class="nl-generate-row">
+          <button class="button button-primary nl-generate-button" type="submit" data-generate-button>
+            <span class="nl-spinner" aria-hidden="true"></span>
+            <span data-generate-label><%= failed ? 'Try again' : 'Generate newsletter' %></span>
+          </button>
+          <p class="nl-generate-note" data-generate-note aria-live="polite">Claude will write a private draft from the reports you selected.</p>
+        </div>
+      </div>
     </form>
   <% } %>
-</section>
+</div>
 
+<script src="<%= asset('/js/newsletter-flow.js') %>" defer></script>
 <%- include('partials/foot') %>

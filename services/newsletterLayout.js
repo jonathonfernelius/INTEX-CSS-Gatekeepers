@@ -1,9 +1,19 @@
+const { photoReference } = require('./newsletterReportPhotos');
+
 const photos = Object.freeze({
   islands: { path: '/img/newsletters/islands.jpg', alt: 'A landscape in the Solomon Islands' },
   water: { path: '/img/newsletters/water.jpg', alt: 'A Solomon Rise & Care water programme photo' },
   learning: { path: '/img/newsletters/learning.jpg', alt: 'A Solomon Rise & Care education programme photo' },
   livelihoods: { path: '/img/newsletters/livelihoods.jpg', alt: 'A market in the Solomon Islands' },
 });
+
+const sourceLine = /^@source \d{1,10}[ \t]*(?:\n|$)/gm;
+
+// The field report IDs a newsletter's stories were drafted from, in order.
+function newsletterSourceIds(source = '') {
+  return [...new Set([...String(source).matchAll(/^@source (\d{1,10})[ \t]*$/gm)].map((match) => Number(match[1])))]
+    .filter((id) => id > 0 && id <= 2147483647);
+}
 
 function newsletterSections(source = '') {
   return source.trim().split(/\n\s*\n|(?=^## )/m).flatMap((part) => {
@@ -16,11 +26,14 @@ function newsletterSections(source = '') {
   });
 }
 
-function newsletterLayout(source = '') {
+function newsletterLayout(source = '', reportPhotoPath) {
   if (!source.startsWith('@design field-notes\n')) {
     return { styled: false, sections: newsletterSections(source) };
   }
 
+  // "@source 302" lines link a story to the field report it came from. They
+  // are for the editor only and never appear in the email, PDF or website.
+  source = source.replace(sourceLine, '');
   const stats = [];
   const stories = [];
   const introduction = [];
@@ -33,9 +46,12 @@ function newsletterLayout(source = '') {
       continue;
     }
     const [first, ...rest] = section.text.split('\n');
-    const photo = /^@photo ([a-z]+)$/.exec(first);
+    const photo = /^@photo ([a-z0-9-]+)$/.exec(first);
     const stat = /^@impact (.{1,30}) \| (.{1,120})$/.exec(first);
-    const asset = photo && Object.hasOwn(photos, photo[1]) && photos[photo[1]];
+    const reference = photo && photoReference(photo[1]);
+    const asset = photo && (Object.hasOwn(photos, photo[1]) ? photos[photo[1]] : reference && {
+      reference, reportPhotoPath, alt: 'Photo from an SR&C field report',
+    });
     if (asset) {
       if (story) story.photo = asset;
       else cover = asset;
@@ -57,6 +73,22 @@ function newsletterLayout(source = '') {
     ]),
   ];
   return { styled: true, cover, stats, introduction, stories, sections };
+}
+
+function reportPhotoSlots(layout) {
+  return [[layout.cover, 'hero'], ...(layout.stories || []).map(({ photo }) => [photo, 'story'])]
+    .filter(([photo]) => photo?.reference).map(([photo, variant]) => ({ ref: photo.reference, variant }));
+}
+
+function reportPhotoReferences(layout) {
+  return [...new Map(reportPhotoSlots(layout).map(({ ref }) => [ref.key, ref])).values()];
+}
+
+function photoUrl(photo, variant, origin) {
+  if (!photo) return '';
+  const route = photo.reference ? photo.reportPhotoPath?.(photo.reference, variant)
+    : photo.path.replace(/\.jpg$/, '-' + variant + '.jpg');
+  return !route ? '' : route.startsWith('cid:') ? route : origin + route;
 }
 
 const escapeHtml = (value) => String(value).replace(/[&<>"']/g, (char) => ({
@@ -106,18 +138,18 @@ function illustrationFor(label, index) {
   return ['learning', 'water', 'jobs'][index % 3];
 }
 
-function photoCredit(alignment = 'left') {
-  return `<div style="padding-top:7px;text-align:${alignment};font:11px/1.5 ${editorial.sans};color:${editorial.muted}">From the SR&amp;C photo library</div>`;
+function photoCredit(photo, alignment = 'left') {
+  return `<div style="padding-top:7px;text-align:${alignment};font:11px/1.5 ${editorial.sans};color:${editorial.muted}">${photo.reference ? 'From an SR&amp;C field report' : 'From the SR&amp;C photo library'}</div>`;
 }
 
 function newsletterHeroHtml(layout, heading, origin = '', showKicker = true) {
   const { navy, paper, serif, display } = editorial;
   const photo = layout.cover;
-  const image = photo ? escapeHtml(origin + photo.path.replace(/\.jpg$/, '-hero.jpg')) : '';
+  const image = escapeHtml(photoUrl(photo, 'hero', origin));
   const headlineSize = heading.length > 100 ? 34 : 42;
-  const kicker = showKicker ? `<div style="margin:0 0 12px;color:${photo ? '#F7D7A1' : editorial.terracotta};font:600 11px/1.4 ${display};letter-spacing:2px;text-transform:uppercase">Field notes</div>` : '';
-  const headline = `${kicker}<h1 class="newsletter-headline" style="margin:0;max-width:495px;color:${photo ? paper : navy};font:normal ${headlineSize}px/1.1 ${serif}">${escapeHtml(heading)}</h1>`;
-  if (!photo) {
+  const kicker = showKicker ? `<div style="margin:0 0 12px;color:${image ? '#F7D7A1' : editorial.terracotta};font:600 11px/1.4 ${display};letter-spacing:2px;text-transform:uppercase">Field notes</div>` : '';
+  const headline = `${kicker}<h1 class="newsletter-headline" style="margin:0;max-width:495px;color:${image ? paper : navy};font:normal ${headlineSize}px/1.1 ${serif}">${escapeHtml(heading)}</h1>`;
+  if (!image) {
     return `<tr><td class="newsletter-inset" style="padding:16px 35px 23px;background:${editorial.cream}">${headline}</td></tr>`;
   }
   return `<tr><td class="newsletter-hero" valign="bottom" background="${image}" bgcolor="${navy}" height="410"
@@ -130,7 +162,7 @@ function newsletterHeroHtml(layout, heading, origin = '', showKicker = true) {
         </td></tr>
       </table>
       <!--[if gte mso 9]></v:textbox></v:rect><![endif]-->
-    </td></tr><tr><td class="newsletter-inset" style="padding:0 35px">${photoCredit()}</td></tr>`;
+    </td></tr><tr><td class="newsletter-inset" style="padding:0 35px">${photoCredit(photo)}</td></tr>`;
 }
 
 function renderImpactStat({ value, label }, count, index, origin) {
@@ -154,11 +186,11 @@ function renderStory(story, index, origin) {
   const photoFirst = index % 2 === 0;
   const paragraphs = story.paragraphs.map((text) => `<p style="margin:0 0 12px">${escapeHtml(text).replace(/\r?\n/g, '<br>')}</p>`).join('');
   const photo = story.photo;
-  const src = photo ? escapeHtml(origin + photo.path.replace(/\.jpg$/, '-story.jpg')) : '';
-  const image = photo ? `<td class="newsletter-cell newsletter-photo-fill" valign="middle" width="50%" height="246">
+  const src = escapeHtml(photoUrl(photo, 'story', origin));
+  const image = src ? `<td class="newsletter-cell newsletter-photo-fill" valign="middle" width="50%" height="246">
       <img src="${src}" alt="${escapeHtml(photo.alt)}" width="281" style="display:block;width:100%;max-width:100%;height:auto;border:0">
     </td>` : '';
-  const copy = `<td class="newsletter-cell newsletter-story-copy" width="${photo ? '50%' : '100%'}" valign="middle" bgcolor="${cream}"
+  const copy = `<td class="newsletter-cell newsletter-story-copy" width="${image ? '50%' : '100%'}" valign="middle" bgcolor="${cream}"
     style="padding:26px 24px 14px;background:${cream};color:${ink};font:15px/1.6 ${sans}">
       <h2 style="margin:0 0 12px;color:${navy};font:normal 27px/1.13 ${serif}">${escapeHtml(story.title)}</h2>
       ${paragraphs}
@@ -167,7 +199,7 @@ function renderStory(story, index, origin) {
     <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="table-layout:fixed">
       <tr>${photoFirst ? image + copy : copy + image}</tr>
     </table>
-    ${photo ? photoCredit(photoFirst ? 'left' : 'right') : ''}
+    ${image ? photoCredit(photo, photoFirst ? 'left' : 'right') : ''}
   </div>`;
 }
 
@@ -184,5 +216,5 @@ function newsletterEditorialHtml(layout, origin = '') {
 }
 
 module.exports = {
-  editorial, escapeHtml, newsletterEditorialHtml, newsletterHeroHtml, newsletterLayout, newsletterSections, newsletterStyles, photos,
+  editorial, escapeHtml, newsletterEditorialHtml, newsletterHeroHtml, newsletterLayout, newsletterSections, newsletterSourceIds, newsletterStyles, photos, reportPhotoReferences, reportPhotoSlots,
 };
