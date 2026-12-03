@@ -44,7 +44,7 @@ const {
 } = require('./services/newsletterLayout');
 const { photoReference, publicPhotoPath, renderReportPhoto } = require('./services/newsletterReportPhotos');
 const { createNewsletterDrafts } = require('./services/newsletterDraft');
-const { createInquiryAcknowledgment } = require('./services/inquiryEmail');
+const { createInquiryEmails } = require('./services/inquiryEmail');
 const universityProjects = require('./data/university-projects');
 const { getDocumentUrl, documentType } = require('./services/documentService');
 const { createNewsletterPdf } = require('./services/newsletterPdf');
@@ -143,9 +143,9 @@ app.locals.asset = (file) => {
 app.get('/health', (req, res) => res.json({ status: 'ok' }));
 
 const newsletters = createNewsletters(knex);
-const acknowledgeInquiry = createInquiryAcknowledgment();
+const inquiryEmails = createInquiryEmails();
 app.use('/newsletters/unsubscribe', newsletters.unsubscribe);
-app.use('/admin', createAdminRouter(knex, staffMfa, passwordSetup, newsletters, createNewsletterDrafts()));
+app.use('/admin', createAdminRouter(knex, staffMfa, passwordSetup, newsletters, createNewsletterDrafts(), inquiryEmails?.notifyAssignment));
 
 app.get('/', (req, res) => res.render('pages/home', {
   ...content, ...publicPages, title: 'Home', isHome: true, currentPage: 'home',
@@ -463,9 +463,9 @@ app.post('/inquiry', async (req, res) => {
     });
   }
 
-  if (acknowledgeInquiry) {
+  if (inquiryEmails) {
     try {
-      await acknowledgeInquiry(email);
+      await inquiryEmails.acknowledge(email);
     } catch (error) {
       console.error('Inquiry acknowledgment failed:', inquiryId, error.name);
     }

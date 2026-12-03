@@ -2,24 +2,21 @@ const { readFileSync } = require('node:fs');
 const { join } = require('node:path');
 const { SESv2Client, SendEmailCommand } = require('@aws-sdk/client-sesv2');
 
-const message = 'Thanks for reaching out to Solomon Rise & Care. Our team has received your inquiry and will review it. If we need more information, we’ll contact you at this email address.';
-const subject = 'We received your SR&C inquiry';
+const acknowledgment = {
+  subject: 'We received your SR&C inquiry',
+  title: 'Inquiry received',
+  text: 'Thanks for reaching out to Solomon Rise & Care. Our team has received your inquiry and will review it. If we need more information, we’ll contact you at this email address.',
+  html: 'Thanks for reaching out to Solomon Rise &amp; Care. Our team has received your inquiry and will review it. If we need more information, we’ll contact you at this email address.',
+};
 const emailPattern = /^[^\s@<>,;]+@[^\s@<>,;]+\.[^\s@<>,;]+$/;
 
-function createInquiryAcknowledgment(env = process.env) {
-  const productionMail = env.NODE_ENV === 'production' || env.NEWSLETTER_MODE === 'live';
-  const sender = (env.INQUIRY_EMAIL_FROM ?? (productionMail ? env.NEWSLETTER_FROM : ''))?.trim();
-  if (!sender) return null;
-  if (!emailPattern.test(sender)) throw new Error('The inquiry email sender must be a valid email address.');
-
-  const logo = readFileSync(join(__dirname, '../public/img/newsletters/masthead.png'));
-  const ses = new SESv2Client({ region: env.INQUIRY_EMAIL_REGION || env.NEWSLETTER_REGION || 'us-east-2', maxAttempts: 1 });
-  const html = `<!doctype html>
+function renderEmail({ title, html, link }) {
+  return `<!doctype html>
   <html lang="en">
   <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>We received your SR&amp;C inquiry</title>
+    <title>${title} · SR&amp;C</title>
     <style>
       @font-face {
         font-family:Montserrat; font-style:normal; font-weight:400 900; font-display:swap;
@@ -42,8 +39,11 @@ function createInquiryAcknowledgment(env = process.env) {
             <table role="presentation" cellspacing="0" cellpadding="0">
               <tr><td width="37" height="3" bgcolor="#B35C32" style="background:#B35C32;font-size:0;line-height:0">&nbsp;</td></tr>
             </table>
-            <h1 class="receipt-title" style="margin:15px 0 14px;color:#142c44;letter-spacing:-1px;font:700 37px/1.12 Montserrat,Arial,Helvetica,sans-serif">Inquiry received</h1>
-            <p style="margin:0;color:#33485b;font:18px/1.6 Georgia,'Times New Roman',serif">Thanks for reaching out to Solomon Rise &amp; Care. Our team has received your inquiry and will review it. If we need more information, we’ll contact you at this email address.</p>
+            <h1 class="receipt-title" style="margin:15px 0 14px;color:#142c44;letter-spacing:-1px;font:700 37px/1.12 Montserrat,Arial,Helvetica,sans-serif">${title}</h1>
+            <p style="margin:0;color:#33485b;font:18px/1.6 Georgia,'Times New Roman',serif">${html}</p>
+            ${link ? `<table role="presentation" cellspacing="0" cellpadding="0" style="margin-top:21px">
+              <tr><td bgcolor="#142c44"><a href="${link}" style="display:block;padding:12px 20px;color:#fff;font:bold 15px/1.35 Arial,sans-serif;text-decoration:none">Open inquiry</a></td></tr>
+            </table>` : ''}
           </td></tr>
           <tr><td height="7" bgcolor="#142c44" style="background:#142c44;font-size:0;line-height:0">&nbsp;</td></tr>
         </table>
@@ -51,15 +51,26 @@ function createInquiryAcknowledgment(env = process.env) {
     </table>
   </body>
   </html>`;
+}
 
-  return (email) => ses.send(new SendEmailCommand({
+function createInquiryEmails(env = process.env) {
+  const productionMail = env.NODE_ENV === 'production' || env.NEWSLETTER_MODE === 'live';
+  const sender = (env.INQUIRY_EMAIL_FROM ?? (productionMail ? env.NEWSLETTER_FROM : ''))?.trim();
+  if (!sender) return null;
+  if (!emailPattern.test(sender)) throw new Error('The inquiry email sender must be a valid email address.');
+
+  const configuredOrigin = new URL(env.NEWSLETTER_ORIGIN || 'https://solomonriseandcare.co');
+  const origin = configuredOrigin.protocol === 'https:' ? configuredOrigin.origin : 'https://solomonriseandcare.co';
+  const logo = readFileSync(join(__dirname, '../public/img/newsletters/masthead.png'));
+  const ses = new SESv2Client({ region: env.INQUIRY_EMAIL_REGION || env.NEWSLETTER_REGION || 'us-east-2', maxAttempts: 1 });
+  const send = (email, message) => ses.send(new SendEmailCommand({
     FromEmailAddress: 'Solomon Rise & Care <' + sender + '>',
     Destination: { ToAddresses: [email] },
     Content: { Simple: {
-      Subject: { Data: subject, Charset: 'UTF-8' },
+      Subject: { Data: message.subject, Charset: 'UTF-8' },
       Body: {
-        Text: { Data: message, Charset: 'UTF-8' },
-        Html: { Data: html, Charset: 'UTF-8' },
+        Text: { Data: message.text, Charset: 'UTF-8' },
+        Html: { Data: renderEmail(message), Charset: 'UTF-8' },
       },
       Attachments: [{
         FileName: 'solomon-rise-and-care.png',
@@ -71,6 +82,20 @@ function createInquiryAcknowledgment(env = process.env) {
       }],
     } },
   }), { abortSignal: AbortSignal.timeout(5000) });
+
+  return {
+    acknowledge: (email) => send(email, acknowledgment),
+    notifyAssignment(email, id) {
+      const link = origin + '/admin/inquiries/' + id;
+      const copy = 'An inquiry has been assigned to you. Sign in to the SR&C staff portal to review it.';
+      return send(email, {
+        subject: 'SR&C inquiry #' + id + ' assigned to you',
+        title: 'Inquiry assigned to you',
+        text: copy + '\n\nOpen inquiry: ' + link,
+        html: copy, link,
+      });
+    },
+  };
 }
 
-module.exports = { createInquiryAcknowledgment };
+module.exports = { createInquiryEmails };

@@ -167,6 +167,8 @@ Production reuses the verified SES sender and region configured for newsletter
 mail. Set `INQUIRY_EMAIL_FROM` or `INQUIRY_EMAIL_REGION` to override them.
 The application role requires `ses:SendEmail` for that sender. Inquiry
 acknowledgments are independent of the submitter's newsletter preference.
+New inquiry assignments email the selected staff member if they can open the
+Admin inquiry queue. The link returns them to the inquiry after sign-in.
 
 Home-repair images supplied in `Background/` are resized to responsive WebP
 copies by `scripts/add-photo.py`. Confirm publication permission for each
