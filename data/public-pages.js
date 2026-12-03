@@ -56,8 +56,8 @@ const workPillarPhotos = {
     alt: 'A timber frame for a home under construction among tropical trees.',
   },
   jobCreation: {
-    file: 'work-job-creation', width: 1200, height: 900,
-    alt: 'Community members gather around a table during a small-business class.',
+    file: 'job-creation-water-tank', width: 1536, height: 2048,
+    alt: 'A group poses by a water tank at a construction site in the Solomon Islands.',
   },
 };
 
@@ -71,7 +71,7 @@ const involvementPaths = [
   },
   {
     type: 'university',
-    photo: { file: 'srca-business-class', width: 1600, height: 1200, alt: '' },
+    photo: { file: 'involved-university-team', width: 1600, height: 2133, alt: 'Three men stand together in an office.' },
     title: 'Bring a university team',
     text: 'Students and faculty can work on practical questions raised by communities, such as water-system design or a business plan.',
     action: 'Propose a student project',
