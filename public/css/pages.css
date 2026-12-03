@@ -2356,3 +2356,10 @@
     gap: 24px;
   }
 }
+
+/* Inquiry form: a fieldset legend sits on the fieldset's top border by
+   default. Floating it keeps each section title inside its card. */
+.inquiry-section .form-group { display: block; }
+.inquiry-section .form-group > * + * { margin-top: 14px; }
+.inquiry-section .form-group-title { float: left; width: 100%; margin: 0 0 4px; padding: 0; }
+.inquiry-section .form-group-title + * { clear: both; }
