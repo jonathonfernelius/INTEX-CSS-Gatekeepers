@@ -53,6 +53,8 @@ const pillars = [
   {
     slug: 'education',
     name: 'Education',
+    ghari: 'Ndɔni',
+    ghariMeaning: 'to know',
     summary: 'School fees, uniforms and mentoring so children can stay in school.',
     stat: { value: '977', label: 'children and youth in school this year' },
     lede: 'In the Solomon Islands, families pay school fees. Without help, many children simply can’t attend.',
@@ -66,6 +68,8 @@ const pillars = [
   {
     slug: 'water-shelter',
     name: 'Clean water & shelter',
+    ghari: 'Mauri',
+    ghariMeaning: 'life, to be alive',
     summary: 'Water stations, safer homes and food for the families most in need.',
     stat: { value: '105', label: 'WASH stations serving 450+ people' },
     lede: 'A water tank, toilet, shower and sink at a family’s home changes daily life, especially for women and children.',
@@ -79,6 +83,8 @@ const pillars = [
   {
     slug: 'jobs',
     name: 'Job creation',
+    ghari: 'Aŋgo',
+    ghariMeaning: 'to work',
     summary: 'SR&C-owned businesses that hire locally, so people learn a job first.',
     stat: { value: '110', label: 'local employees' },
     lede: 'About 9,000 young Solomon Islanders enter the job market each year, but only about 2,100 formal jobs are created.',

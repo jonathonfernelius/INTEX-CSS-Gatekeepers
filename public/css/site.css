@@ -378,7 +378,7 @@ figcaption {
 
 /* ---------- Pillar drawings: small animations, like the logo intro ----------
    Moving shapes are marked by scripts/build-illustrations.py. Each motion
-   plays while the program is hovered or a control within it is focused. */
+   loops all the time (still for reduced motion). */
 
 .ill-pop { transform-box: fill-box; transform-origin: 0% 100%; }
 .ill-drip { transform-box: fill-box; transform-origin: 50% 0%; }
@@ -386,21 +386,14 @@ figcaption {
 .ill-jolt { transform-box: fill-box; }
 .ill-swing, .ill-nod, .ill-lean { transform-box: view-box; } /* turn around a point set on each shape */
 
-.pillar:focus-within .ill-pop { animation: ill-pop 1.6s var(--ease) infinite; animation-delay: calc(var(--i) * 90ms + 0.35s); }
-.pillar:focus-within .ill-swing { animation: ill-swing 1.6s cubic-bezier(0.5, 0, 0.3, 1) infinite; }
-.pillar:focus-within .ill-nod { animation: ill-nod 1.6s var(--ease) infinite; }
-.pillar:focus-within .ill-drip { animation: ill-drip 0.9s linear infinite; }
-.pillar:focus-within .ill-lean { animation: ill-lean 1.8s ease-in-out infinite; }
-.pillar:focus-within .ill-page { animation: ill-page 1.8s ease-in-out infinite; animation-delay: 0.3s; }
-.pillar:focus-within .ill-jolt { animation: ill-jolt 1.6s linear infinite; }
-@media (hover: hover) {
-  .pillar:hover .ill-pop { animation: ill-pop 1.6s var(--ease) infinite; animation-delay: calc(var(--i) * 90ms + 0.35s); }
-  .pillar:hover .ill-swing { animation: ill-swing 1.6s cubic-bezier(0.5, 0, 0.3, 1) infinite; }
-  .pillar:hover .ill-nod { animation: ill-nod 1.6s var(--ease) infinite; }
-  .pillar:hover .ill-drip { animation: ill-drip 0.9s linear infinite; }
-  .pillar:hover .ill-lean { animation: ill-lean 1.8s ease-in-out infinite; }
-  .pillar:hover .ill-page { animation: ill-page 1.8s ease-in-out infinite; animation-delay: 0.3s; }
-  .pillar:hover .ill-jolt { animation: ill-jolt 1.6s linear infinite; }
+@media (prefers-reduced-motion: no-preference) {
+  .pillar .ill-pop { animation: ill-pop 1.6s var(--ease) infinite; animation-delay: calc(var(--i) * 90ms + 0.35s); }
+  .pillar .ill-swing { animation: ill-swing 1.6s cubic-bezier(0.5, 0, 0.3, 1) infinite; }
+  .pillar .ill-nod { animation: ill-nod 1.6s var(--ease) infinite; }
+  .pillar .ill-drip { animation: ill-drip 0.9s linear infinite; }
+  .pillar .ill-lean { animation: ill-lean 1.8s ease-in-out infinite; }
+  .pillar .ill-page { animation: ill-page 1.8s ease-in-out infinite; animation-delay: 0.3s; }
+  .pillar .ill-jolt { animation: ill-jolt 1.6s linear infinite; }
 }
 
 /* Pilot drawings loop on their own while on screen (site.js adds
@@ -521,7 +514,8 @@ figcaption {
 .story-img { width: 100%; aspect-ratio: 4 / 3; object-fit: cover; object-position: center 42%; }
 .model-steps { counter-reset: model-step; }
 .model-steps li { position: relative; padding: 0 0 20px 32px; counter-increment: model-step; }
-.model-steps li::before {
+.model-steps .step-mark { position: absolute; top: 0; bottom: 0; left: 0; width: 22px; filter: url(#paper-card); }
+.model-steps .step-mark::before {
   content: counter(model-step);
   position: absolute;
   z-index: 1;
@@ -537,7 +531,7 @@ figcaption {
   font-size: 0.75rem;
   font-weight: 600;
 }
-.model-steps li:not(:last-child)::after {
+.model-steps li:not(:last-child) .step-mark::after {
   content: '';
   position: absolute;
   top: 12px;
@@ -546,13 +540,13 @@ figcaption {
   border-left: 1px solid var(--sun);
 }
 @media (prefers-reduced-motion: no-preference) {
-  .model-steps.steps-motion li:not(:last-child)::after {
+  .model-steps.steps-motion li:not(:last-child) .step-mark::after {
     transform: scaleY(0);
     transform-origin: top;
     transition: transform 0.32s var(--ease);
   }
-  .model-steps.steps-motion.is-visible li:not(:last-child)::after { transform: scaleY(1); }
-  .model-steps.steps-motion li:nth-child(2)::after { transition-delay: 0.30s; }
+  .model-steps.steps-motion.is-visible li:not(:last-child) .step-mark::after { transform: scaleY(1); }
+  .model-steps.steps-motion li:nth-child(2) .step-mark::after { transition-delay: 0.30s; }
 }
 .model-steps h3, .story-pilots h3 { margin-bottom: 5px; font-size: 1.5rem; }
 .model-steps p, .pilot-list p { margin: 0; }

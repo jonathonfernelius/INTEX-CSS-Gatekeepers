@@ -15,6 +15,7 @@
          width="1672" height="941" fetchpriority="high">
   </div>
   <div class="hero-dim" aria-hidden="true"></div>
+  <div class="hero-tribal" aria-hidden="true"></div>
   <div class="wrap hero-brand-bar">
     <div class="hero-brand"><%- include('../partials/hero-logo') %></div>
   </div>
@@ -47,9 +48,9 @@
     <ul class="pillars">
       <% pillars.forEach((p) => { %>
         <li class="pillar">
+          <h3 class="pillar-name"><span class="pillar-ghari" tabindex="0"><span lang="gri"><%= p.ghari %></span><span class="pillar-meaning">&ldquo;<%= p.ghariMeaning %>&rdquo;</span></span><span class="pillar-en"><%= p.name %></span></h3>
           <div class="pillar-art-wrap" aria-hidden="true"><%- include('../partials/illustration-' + p.slug) %></div>
           <div class="pillar-copy">
-            <h3 class="pillar-name"><%= p.name %></h3>
             <p class="pillar-summary"><%= p.summary %></p>
           </div>
         </li>
@@ -86,6 +87,8 @@
   </div>
 </section>
 
+<%- include('../partials/share-strip') %>
+
 <section class="island-teaser" id="where" aria-labelledby="island-teaser-heading">
   <div class="wrap island-teaser-inner">
 
@@ -117,16 +120,16 @@
 <section class="story" id="story" aria-labelledby="story-heading">
   <div class="wrap story-inner">
     <div class="story-heading">
-      <h2 id="story-heading" class="section-title">From a first job to running a business</h2>
+      <h2 id="story-heading" class="section-title">Building the skills to start a business</h2>
     </div>
     <figure class="story-figure">
       <%- include('../partials/photo', { photo: homePhotos.model, className: 'story-img', sizes: '(min-width: 900px) 40vw, 100vw' }) %>
       <figcaption><%= homePhotos.model.caption %></figcaption>
     </figure>
     <ol class="model-steps" data-model-steps>
-      <li><h3>Start with a job</h3><p>SR&amp;C starts small businesses and hires people from the community.</p></li>
-      <li><h3>Learn on the job</h3><p>Employees build practical skills and gain experience through everyday work.</p></li>
-      <li><h3>Prepare to run a business</h3><p>Employees can draw on that experience when they start a business of their own.</p></li>
+      <li><span class="step-mark" aria-hidden="true"></span><h3>Start with a job</h3><p>SR&amp;C starts small businesses and hires people from the community.</p></li>
+      <li><span class="step-mark" aria-hidden="true"></span><h3>Learn on the job</h3><p>Employees build practical skills and gain experience through everyday work.</p></li>
+      <li><span class="step-mark" aria-hidden="true"></span><h3>Prepare to run a business</h3><p>Employees can draw on that experience when they start a business of their own.</p></li>
     </ol>
     <div class="story-pilots">
       <h3>The model in practice</h3>
@@ -145,18 +148,6 @@
 </section>
 
 <%# ---------- Who we are ---------- %>
-<section class="team" aria-labelledby="team-heading">
-  <div class="wrap team-inner">
-    <div class="team-text" data-reveal>
-      <h2 id="team-heading" class="section-title">Meet our founders.</h2>
-      <p>Corey and Janis Lindley founded Solomon Rise &amp; Care in 2025 with support from Solomon Islanders. They continue to support the Honiara-based association.</p>
-      <a class="text-link" href="/about">More about us <span aria-hidden="true">&rarr;</span></a>
-    </div>
-    <figure class="team-figure" data-reveal style="--delay: 120ms">
-      <%- include('../partials/photo', { photo: { file: 'island-origin-founders', width: 2880, height: 2160, alt: 'Corey and Janis Lindley with community members at the coast in the Solomon Islands.' }, className: 'team-img', sizes: '(min-width: 850px) 220px, 190px' }) %>
-    </figure>
-  </div>
-</section>
 
 <%#
   ---------- Get involved: "I'm a..." picker ----------
@@ -193,6 +184,17 @@
   </div>
 </section>
 
-<%- include('../partials/share-strip') %>
+<section class="team" aria-labelledby="team-heading">
+  <div class="wrap team-inner">
+    <div class="team-text" data-reveal>
+      <h2 id="team-heading" class="section-title">Meet our founders.</h2>
+      <p>Corey and Janis Lindley founded Solomon Rise &amp; Care in 2025 with support from Solomon Islanders. They continue to support the Honiara-based association.</p>
+      <a class="text-link" href="/about">More about us <span aria-hidden="true">&rarr;</span></a>
+    </div>
+    <figure class="team-figure" data-reveal style="--delay: 120ms">
+      <%- include('../partials/photo', { photo: { file: 'island-origin-founders', width: 2880, height: 2160, alt: 'Corey and Janis Lindley with community members at the coast in the Solomon Islands.' }, className: 'team-img', sizes: '(min-width: 850px) 220px, 190px' }) %>
+    </figure>
+  </div>
+</section>
 
 <%- include('../partials/footer') %>

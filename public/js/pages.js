@@ -35,23 +35,23 @@
   'use strict';
 
   var copyButton = document.querySelector('[data-copy-site]');
+  var instagramButton = document.querySelector('[data-share-instagram]');
   var feedback = document.querySelector('[data-copy-feedback]');
-  if (!copyButton || !feedback) return;
+  if (!feedback) return;
 
   var websiteUrl = 'https://solomonrise.org/';
+  var shareText = 'Learn about Solomon Rise & Care';
+  var fallback = 'Copy was not available. You can share https://solomonrise.org/';
 
   function showResult(message) {
     feedback.textContent = message;
   }
 
-  copyButton.addEventListener('click', function () {
+  // Copies the website link; resolves true when it worked.
+  function copyLink() {
     if (navigator.clipboard && window.isSecureContext) {
-      navigator.clipboard.writeText(websiteUrl)
-        .then(function () { showResult('Website link copied.'); })
-        .catch(function () { showResult('Copy was not available. You can share https://solomonrise.org/'); });
-      return;
+      return navigator.clipboard.writeText(websiteUrl).then(function () { return true; }, function () { return false; });
     }
-
     var temporaryInput = document.createElement('textarea');
     temporaryInput.value = websiteUrl;
     temporaryInput.setAttribute('readonly', '');
@@ -59,16 +59,36 @@
     temporaryInput.style.opacity = '0';
     document.body.appendChild(temporaryInput);
     temporaryInput.select();
-
-    try {
-      var copied = document.execCommand('copy');
-      showResult(copied ? 'Website link copied.' : 'Copy was not available. You can share https://solomonrise.org/');
-    } catch (error) {
-      showResult('Copy was not available. You can share https://solomonrise.org/');
-    }
-
+    var copied = false;
+    try { copied = document.execCommand('copy'); } catch (error) { copied = false; }
     document.body.removeChild(temporaryInput);
-  });
+    return Promise.resolve(copied);
+  }
+
+  if (copyButton) {
+    copyButton.addEventListener('click', function () {
+      copyLink().then(function (ok) { showResult(ok ? 'Website link copied.' : fallback); });
+    });
+  }
+
+  // Instagram has no web share link. On phones, open the phone's share
+  // menu (Instagram is in it: Stories or a direct message). On computers,
+  // copy the link and open Instagram in a new tab so it can be pasted.
+  if (instagramButton) {
+    instagramButton.addEventListener('click', function () {
+      var touch = window.matchMedia && window.matchMedia('(pointer: coarse)').matches;
+      if (touch && navigator.share) {
+        navigator.share({ title: 'Solomon Rise & Care', text: shareText, url: websiteUrl }).catch(function () {});
+        return;
+      }
+      // Start the copy before opening the tab: the new tab takes focus,
+      // and the clipboard only accepts writes from a focused page.
+      copyLink().then(function (ok) {
+        showResult(ok ? 'Link copied. Paste it in Instagram.' : fallback);
+      });
+      window.open('https://www.instagram.com/', '_blank', 'noopener');
+    });
+  }
 })();
 
 (function () {
