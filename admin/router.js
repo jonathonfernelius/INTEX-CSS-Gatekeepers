@@ -1,7 +1,9 @@
 const crypto = require('node:crypto');
 const express = require('express');
 const multer = require('multer');
-const { maxEmailBodyLength } = require('../services/newsletters');
+const { maxEmailBodyLength, newsletterBrowserPreview } = require('../services/newsletters');
+const { maxReports } = require('../services/newsletterDraft');
+const { photos } = require('../services/newsletterLayout');
 const { hashPassword, managedPassword, requiresPasswordChange, verifyPassword } = require('../services/staffPasswords');
 
 const {
@@ -228,7 +230,7 @@ function staffNotice(code) {
   return ({ created: 'Staff account created.', invited: 'Staff account saved. Cognito sign-in is ready.', updated: 'Staff account updated.', deleted: 'Staff account deleted.' })[code] || '';
 }
 
-function createAdminRouter(db, staffMfa, passwordSetup, newsletters) {
+function createAdminRouter(db, staffMfa, passwordSetup, newsletters, draftNewsletter) {
   const router = express.Router();
   router.use((req, res, next) => {
     res.set('Cache-Control', 'no-store');
@@ -788,6 +790,7 @@ function createAdminRouter(db, staffMfa, passwordSetup, newsletters) {
       ),
       newsletterDeliveryMode: newsletters?.mode || 'off',
       newsletterPreviewAvailable: Boolean(newsletters?.previewAvailable),
+      newsletterDraftAvailable: Boolean(draftNewsletter),
       governance: rows.filter(
         row => row.Category === 'governance'
       ),
@@ -848,6 +851,93 @@ function createAdminRouter(db, staffMfa, passwordSetup, newsletters) {
     } catch (err) {
       return next(err);
     }
+  });
+
+  function previewNewsletterPage(document) {
+    return '<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">'
+      + newsletterBrowserPreview(document);
+  }
+
+  async function renderNewsletterDraft(req, res, { error = '', status = 200, draft = null } = {}) {
+    const reports = await db('Entry').where('Status', 'Approved')
+      .select('EntryID', 'Date', 'Pillar', 'Province', 'ProjOrBus')
+      .orderBy('Date', 'desc').orderBy('EntryID', 'desc').limit(40);
+    const { reportIds = [], publicContext = '', cover = '' } = req.body || {};
+    return res.set('Cache-Control', 'no-store').status(status).render('admin/newsletter-draft', {
+      title: 'Draft a newsletter', csrf: csrfFor(req), reports, photos, draft, error, maxReports,
+      previewHtml: draft ? previewNewsletterPage({ Title: draft.title, NewsletterEmailBody: draft.emailContent }) : '',
+      selected: [reportIds].flat().map(String),
+      publicContext: typeof publicContext === 'string' ? publicContext.slice(0, 1500) : '',
+      cover,
+    });
+  }
+
+  const draftingStaff = new Set();
+  router.get('/documents/newsletters/draft', documentWriter, async (req, res, next) => {
+    if (!draftNewsletter) return res.sendStatus(404);
+    try {
+      return await renderNewsletterDraft(req, res);
+    } catch (error) {
+      return next(error);
+    }
+  });
+
+  router.post('/documents/newsletters/draft', documentWriter, verifyAdminCsrf, async (req, res, next) => {
+    if (!draftNewsletter) return res.sendStatus(404);
+    const { reportIds = [], publicContext = '', cover = '', confirm } = req.body;
+    const ids = [...new Set([reportIds].flat().map(Number))];
+    const email = req.admin.email;
+    try {
+      if (!ids.length || ids.length > maxReports || ids.some((id) => !Number.isInteger(id) || id <= 0 || id > 2147483647)
+        || typeof publicContext !== 'string' || publicContext.length > 1500
+        || (cover !== '' && (typeof cover !== 'string' || !Object.hasOwn(photos, cover))) || confirm !== 'yes') {
+        return await renderNewsletterDraft(req, res, {
+          error: `Select up to ${maxReports} reports and confirm the selected facts and notes are cleared for publication.`,
+          status: 400,
+        });
+      }
+      if (draftingStaff.has(email)) return res.status(429).send('There is already a draft being generated.');
+      draftingStaff.add(email);
+      try {
+        const reports = await db('Entry').where('Status', 'Approved').whereIn('EntryID', ids)
+          .select('EntryID', 'Date', 'Pillar', 'Province', 'EntryType').orderBy('Date', 'desc').orderBy('EntryID', 'desc');
+        if (reports.length !== ids.length) {
+          return await renderNewsletterDraft(req, res, { error: 'Select reports that are still approved.', status: 400 });
+        }
+        const metrics = await db('EntryMetric').whereIn('EntryID', ids)
+          .select('EntryID', 'MetricType', 'MetricNum').orderBy('MetricType');
+        const sources = reports.map((report) => ({
+          date: new Date(report.Date).toISOString().slice(0, 10),
+          topic: report.Pillar,
+          province: report.Province,
+          activity: report.EntryType,
+          metrics: metrics.filter((metric) => metric.EntryID === report.EntryID).slice(0, 6)
+            .map((metric) => ({ type: metric.MetricType, value: metric.MetricNum })),
+        }));
+        let draft;
+        try {
+          draft = await draftNewsletter({ reports: sources, context: publicContext.trim(), cover });
+        } catch (error) {
+          console.error('Newsletter drafting failed:', error.name);
+          return await renderNewsletterDraft(req, res, {
+            status: 502, error: 'Claude could not generate the draft. Try again in a moment.',
+          });
+        }
+        return await renderNewsletterDraft(req, res, { draft });
+      } finally {
+        draftingStaff.delete(email);
+      }
+    } catch (error) {
+      return next(error);
+    }
+  });
+
+  router.post('/documents/newsletters/preview', documentWriter, verifyAdminCsrf, (req, res) => {
+    const draft = documentValues(req.body, 'newsletters');
+    if (!draft?.NewsletterEmailBody) return res.status(400).send('Enter a title and email content to preview.');
+    return res.set('Cache-Control', 'no-store').type('html').send(
+      previewNewsletterPage(draft),
+    );
   });
 
   // Upload a new document.

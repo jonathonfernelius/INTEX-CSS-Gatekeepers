@@ -104,11 +104,16 @@ test('publishing emails only opted-in test recipients and honors unsubscribe', {
     await queue(3);
     assert.equal(await newsletters.runOnce(), false);
 
-    const previewIssue = { Title: 'Inside the email', NewsletterEmailBody: '## From the field\nA story with <markup>.',
+    const previewIssue = { Title: 'Inside the email',
+      NewsletterEmailBody: '@design field-notes\n\n@photo islands\n\n## From the field\nA story with <markup>.',
       IsPublished: false };
     assert.equal(await newsletters.sendTest(previewIssue), 2);
     const previewMessage = sent[3].Content.Simple;
     assert.match(previewMessage.Body.Html.Data, /<h2 [^>]*>From the field<\/h2>/);
+    assert.match(previewMessage.Body.Html.Data, /background="https:\/\/newsletter\.example\.test\/img\/newsletters\/islands-hero\.jpg"/);
+    assert.match(previewMessage.Body.Html.Data, /<v:rect/);
+    assert.match(previewMessage.Body.Html.Data, /pattern-fade\.png/);
+    assert.doesNotMatch(previewMessage.Body.Text.Data, /@design|@photo/);
     assert.match(previewMessage.Body.Html.Data, /A story with &lt;markup&gt;\./);
     assert.match(previewMessage.Body.Text.Data, /From the field\n\nA story/);
     assert.equal(previewMessage.Attachments.length, 1);
@@ -130,4 +135,44 @@ test('publishing emails only opted-in test recipients and honors unsubscribe', {
     await db.raw('DROP SCHEMA IF EXISTS ?? CASCADE', [schema]);
     await db.destroy();
   }
+});
+
+test('Claude drafts use an editable layout and only the supplied metrics for impact callouts', async () => {
+  const { createNewsletterDrafts } = require('../services/newsletterDraft');
+  const { newsletterLayout } = require('../services/newsletterLayout');
+  const { newsletterBrowserPreview } = require('../services/newsletters');
+  const { createNewsletterPdf } = require('../services/newsletterPdf');
+  let request;
+  const draft = await createNewsletterDrafts({ NEWSLETTER_BEDROCK_MODEL_ID: 'test-model' }, {
+    async send(command) {
+      request = command.input;
+      return { output: { message: { content: [{ text: JSON.stringify({
+        title: 'Notes from the field',
+        introduction: 'A recent workshop in Central Province.',
+        stories: [{ title: 'Practical skills', body: 'We shared <budgeting> techniques.', photo: 'learning' }],
+      }) }] } } };
+    },
+  })({
+    reports: [{
+      province: 'Central Province',
+      metrics: [{ type: 'Participants', value: '12.00' }],
+    }],
+    context: 'Sample public note.',
+    cover: 'islands',
+  });
+  assert.equal(request.modelId, 'test-model');
+  assert.match(request.messages[0].content[0].text, /Sample public note/);
+  const layout = newsletterLayout(draft.emailContent);
+  assert.equal(layout.cover.path, '/img/newsletters/islands.jpg');
+  assert.deepEqual(layout.stats, [{ value: '12', label: 'Participants · Central Province' }]);
+  assert.equal(layout.stories[0].photo.path, '/img/newsletters/learning.jpg');
+  const doc = { Title: draft.title, NewsletterEmailBody: draft.emailContent };
+  const preview = newsletterBrowserPreview(doc);
+  assert.match(preview, /Notes from the field/);
+  assert.equal((preview.match(/<h1\b/g) || []).length, 1);
+  assert.match(preview, /newsletter-cell/);
+  assert.match(preview, /&lt;budgeting&gt;/);
+  assert.doesNotMatch(preview, /<budgeting>|@impact|\[TEST\]/);
+  const pdf = await createNewsletterPdf(doc);
+  assert.equal(pdf.toString('ascii', 0, 5), '%PDF-');
 });

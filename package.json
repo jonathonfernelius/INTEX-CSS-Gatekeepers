@@ -11,6 +11,7 @@
     "test:newsletters": "node --test tests/newsletters.test.js"
   },
   "dependencies": {
+    "@aws-sdk/client-bedrock-runtime": "3.1184.0",
     "@aws-sdk/client-cognito-identity-provider": "3.1184.0",
     "@aws-sdk/client-s3": "^3.1184.0",
     "@aws-sdk/client-sesv2": "3.1184.0",

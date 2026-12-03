@@ -1,0 +1,67 @@
+<%- include('partials/head', { title, active: 'documents' }) %>
+
+<p><a href="/admin/documents">Back to documents</a></p>
+<% if (error) { %><div class="notice notice-error" role="alert"><%= error %></div><% } %>
+
+<% if (draft) { %>
+  <section class="panel document-section">
+    <h2>Review the draft</h2>
+    <p class="form-hint">Check the facts and photos before saving. Your draft stays private until you publish it from the newsletter library.</p>
+    <form class="document-upload" method="post" action="/admin/documents/upload/newsletters" enctype="multipart/form-data">
+      <input type="hidden" name="csrf" value="<%= csrf %>">
+      <label>Public title <input type="text" name="title" value="<%= draft.title %>" maxlength="200" required></label>
+      <label>Email content <textarea name="emailContent" rows="15" maxlength="8000" required><%= draft.emailContent %></textarea></label>
+      <details>
+        <summary>Change the layout or photos</summary>
+        <p class="form-hint">Keep <code>@design field-notes</code> at the top. Use <code>##</code> for a story heading. Use <code>@photo islands</code>, <code>@photo water</code>, <code>@photo learning</code>, or <code>@photo livelihoods</code> on its own line above the introduction or below a story heading. Remove a photo line to leave that photo out.</p>
+      </details>
+      <div class="document-upload-controls">
+        <button class="button button-primary" type="submit">Save private draft</button>
+        <button class="button" type="submit" formaction="/admin/documents/newsletters/preview"
+          formenctype="application/x-www-form-urlencoded" formtarget="newsletter-preview">Preview email</button>
+      </div>
+    </form>
+    <iframe class="newsletter-draft-preview" name="newsletter-preview" title="Newsletter email preview" srcdoc="<%= previewHtml %>" sandbox></iframe>
+  </section>
+<% } %>
+
+<section class="panel document-section">
+  <h2>Choose approved field reports</h2>
+  <% if (!reports.length) { %>
+    <p>Approve a field report in Record review to use it in a newsletter draft.</p>
+  <% } else { %>
+    <form class="document-upload" method="post" action="/admin/documents/newsletters/draft">
+      <input type="hidden" name="csrf" value="<%= csrf %>">
+      <fieldset>
+        <legend>Recent approved reports</legend>
+        <p class="form-hint">Select up to <%= maxReports %> reports. Claude will receive dates, activity types, pillars, provinces, and reported metrics from these entries.</p>
+        <div class="newsletter-report-list">
+        <% for (const report of reports) { %>
+          <label><input type="checkbox" name="reportIds" value="<%= report.EntryID %>" <%= selected.includes(String(report.EntryID)) ? 'checked' : '' %>>
+            <span><a href="/admin/entries/<%= report.EntryID %>" target="_blank" rel="noopener"><%= report.ProjOrBus %></a>
+              · <%= new Date(report.Date).toISOString().slice(0,10) %> · <%= report.Province %> · <%= report.Pillar %></span>
+          </label>
+        <% } %>
+        </div>
+      </fieldset>
+      <label>Public context (optional)
+        <textarea name="publicContext" rows="3" maxlength="1500" placeholder="Add any facts or stories cleared for sharing with supporters."><%= publicContext %></textarea>
+      </label>
+      <label>Cover photo
+        <select name="cover">
+          <option value="">No photos</option>
+          <% for (const [key, photo] of Object.entries(photos)) { %>
+            <option value="<%= key %>" <%= key === cover || (!selected.length && key === 'islands') ? 'selected' : '' %>><%= photo.alt %></option>
+          <% } %>
+        </select>
+      </label>
+      <label><input required type="checkbox" name="confirm" value="yes">
+        These report details and public context are cleared to share with supporters.
+      </label>
+      <button class="button button-primary" type="submit">Generate draft with Claude</button>
+      <p class="form-hint">Generating may take up to 25 seconds.</p>
+    </form>
+  <% } %>
+</section>
+
+<%- include('partials/foot') %>
