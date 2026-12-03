@@ -1,5 +1,6 @@
 const { createHmac, randomBytes, timingSafeEqual } = require('node:crypto');
 const { Router } = require('express');
+const { createBrowserCookie, rememberBrowser, verifyBrowser } = require('./staffBrowser');
 const {
   AdminGetUserCommand,
   AdminCreateUserCommand,
@@ -54,6 +55,8 @@ function createStaffMfa(env = process.env) {
   const redirectUri = origin + '/staff-auth/callback';
   const cookieOptions = { httpOnly: true, secure, sameSite: 'lax', path: '/staff-auth' };
   const cognito = new CognitoIdentityProviderClient({ region });
+  const trustEnabled = env.STAFF_MFA_TRUST_BROWSER === 'true';
+  const trustedCookie = createBrowserCookie(clientSecret, secure);
   const pending = new Map();
   const pendingOptions = { ...cookieOptions, sameSite: 'strict' };
   let discovery;
@@ -78,15 +81,18 @@ function createStaffMfa(env = process.env) {
       cognito.send(new DescribeUserPoolCommand({ UserPoolId: poolId })),
       cognito.send(new GetUserPoolMfaConfigCommand({ UserPoolId: poolId })),
     ]);
+    const device = pool?.DeviceConfiguration;
+    const userOptIn = device?.DeviceOnlyRememberedOnUserPrompt === true && device?.ChallengeRequiredOnNewDevice === true;
     if (!pool?.AdminCreateUserConfig?.AllowAdminCreateUserOnly || pool.UsernameAttributes?.length || pool.AliasAttributes?.length
       || pool.Policies?.SignInPolicy?.AllowedFirstAuthFactors?.some((factor) => factor !== 'PASSWORD')
       || pool.EmailConfiguration?.EmailSendingAccount !== 'DEVELOPER'
       || mfa.MfaConfiguration !== 'ON' || !mfa.EmailMfaConfiguration
       || mfa.SmsMfaConfiguration || mfa.SoftwareTokenMfaConfiguration?.Enabled
       || mfa.WebAuthnConfiguration?.FactorConfiguration === 'MULTI_FACTOR_WITH_USER_VERIFICATION'
-      || pool.DeviceConfiguration) {
-      throw new Error('The staff pool must be invite-only, use usernames, and require email MFA through Amazon SES at sign-in.');
+      || (device && !userOptIn)) {
+      throw new Error('The staff pool must require email MFA and allow only opt-in device tracking.');
     }
+    return trustEnabled && userOptIn;
   }
 
   async function findAccount(email) {
@@ -132,11 +138,11 @@ function createStaffMfa(env = process.env) {
     };
   }
 
-  function requestPassword(email, password) {
+  function requestPassword(email, password, deviceKey) {
     return cognito.send(new InitiateAuthCommand({
       ClientId: clientId,
       AuthFlow: 'USER_PASSWORD_AUTH',
-      AuthParameters: { ...challengeParameters(email), PASSWORD: password },
+      AuthParameters: { ...challengeParameters(email), PASSWORD: password, ...(deviceKey ? { DEVICE_KEY: deviceKey } : {}) },
     }));
   }
 
@@ -151,9 +157,10 @@ function createStaffMfa(env = process.env) {
     return { token, flow };
   }
 
-  function trackChallenge(req, res, portal, email, result) {
+  function trackChallenge(req, res, portal, email, result, canRemember = false, subject = null) {
     const stage = result.ChallengeName;
-    if (!result.Session || (stage !== 'NEW_PASSWORD_REQUIRED' && !Object.hasOwn(codeFields, stage))) return false;
+    if (stage === 'TRUSTED_BROWSER' ? !subject
+      : !result.Session || (stage !== 'NEW_PASSWORD_REQUIRED' && !Object.hasOwn(codeFields, stage))) return false;
     const previous = readPending(req);
     if (previous) pending.delete(previous.token);
     for (const [id, flow] of pending) {
@@ -162,7 +169,7 @@ function createStaffMfa(env = process.env) {
     if (pending.size >= 1000) return false;
     const token = randomBytes(32).toString('hex');
     pending.set(token, {
-      portal, email, stage, session: result.Session,
+      portal, email, stage, session: result.Session, canRemember, subject,
       csrf: randomBytes(32).toString('hex'), expiresAt: Date.now() + challengeLifetime, attempts: 0,
     });
     res.cookie(pendingCookie, token, { ...pendingOptions, maxAge: challengeLifetime });
@@ -172,9 +179,32 @@ function createStaffMfa(env = process.env) {
   async function beginPassword(req, res, portal, email, password) {
     if (req.headers.origin !== origin || !Object.hasOwn(routes, portal) || !isStaffEmail(email)
       || typeof password !== 'string' || !password.length || password.length > 256) return false;
-    await checkPool();
+    const canRemember = await checkPool();
+    const browser = canRemember ? trustedCookie.read(req, email) : null;
     try {
-      return trackChallenge(req, res, portal, email, await requestPassword(email, password));
+      if (browser) {
+        let initial;
+        try {
+          initial = await requestPassword(email, password, browser.deviceKey);
+        } catch (error) {
+          if (!['ResourceNotFoundException', 'InvalidParameterException'].includes(error.name)) throw error;
+        }
+        if (initial?.ChallengeName === 'NEW_PASSWORD_REQUIRED') {
+          trustedCookie.clear(res);
+          return trackChallenge(req, res, portal, email, initial, canRemember);
+        }
+        if (initial?.ChallengeName === 'DEVICE_SRP_AUTH') {
+          let authenticated;
+          try {
+            authenticated = await verifyBrowser(cognito, clientId, challengeParameters(email), initial, browser);
+          } catch (error) {
+            if (!['NotAuthorizedException', 'ResourceNotFoundException', 'InvalidParameterException'].includes(error.name)) throw error;
+          }
+          if (authenticated) return trackChallenge(req, res, portal, email, { ChallengeName: 'TRUSTED_BROWSER' }, false, browser.subject);
+        }
+        trustedCookie.clear(res);
+      }
+      return trackChallenge(req, res, portal, email, await requestPassword(email, password), canRemember);
     } catch (error) {
       if (['NotAuthorizedException', 'UserNotFoundException', 'PasswordResetRequiredException',
         'TooManyRequestsException', 'LimitExceededException'].includes(error.name)) return false;
@@ -222,19 +252,33 @@ function createStaffMfa(env = process.env) {
     function showChallenge(res, flow, error = '', status = 200) {
       return res.set('Referrer-Policy', 'same-origin').status(status).render('staff-auth/verify', {
         flow, error, passwordStep: flow.stage === 'NEW_PASSWORD_REQUIRED', formAction: '/staff-auth/verify',
-        minimumPasswordLength: 8,
+        minimumPasswordLength: 8, canRemember: flow.canRemember,
       });
     }
 
-    app.get('/verify', (req, res) => {
+    app.get('/verify', async (req, res) => {
       const current = readPending(req);
-      return current ? showChallenge(res, current.flow) : res.redirect('/admin/login?mfa=failed');
+      if (!current) return res.redirect('/admin/login?mfa=failed');
+      const { token, flow } = current;
+      if (flow.stage !== 'TRUSTED_BROWSER') return showChallenge(res, flow);
+      pending.delete(token);
+      res.clearCookie(pendingCookie, pendingOptions);
+      try {
+        const account = await findAccount(flow.email);
+        if (account?.subject === flow.subject && account.enrolled && account.status === 'CONFIRMED'
+          && await signIn[flow.portal](req, res, flow.email)) return res.redirect(303, routes[flow.portal].success);
+      } catch (error) {
+        console.error('Trusted browser sign-in failed:', error.name);
+      }
+      trustedCookie.clear(res);
+      return res.redirect(303, routes[flow.portal].error);
     });
 
     app.post('/verify', async (req, res) => {
       const current = readPending(req);
       if (!current) return res.redirect(303, '/admin/login?mfa=failed');
       const { token, flow } = current;
+      if (flow.stage === 'TRUSTED_BROWSER') return res.redirect(303, '/staff-auth/verify');
       const submitted = req.body?.csrf;
       if (req.headers.origin !== origin || typeof submitted !== 'string' || !/^[a-f0-9]{64}$/.test(submitted)
         || !timingSafeEqual(Buffer.from(submitted, 'hex'), Buffer.from(flow.csrf, 'hex'))) {
@@ -257,12 +301,20 @@ function createStaffMfa(env = process.env) {
         }));
         if (passwordStep) {
           const next = result.AuthenticationResult ? await requestPassword(flow.email, value) : result;
-          if (Object.hasOwn(codeFields, next.ChallengeName) && trackChallenge(req, res, flow.portal, flow.email, next)) {
+          if (Object.hasOwn(codeFields, next.ChallengeName) && trackChallenge(req, res, flow.portal, flow.email, next, flow.canRemember)) {
             return res.redirect(303, '/staff-auth/verify');
           }
         } else if (result.AuthenticationResult?.AccessToken) {
           const account = await findAccount(flow.email);
           if (account?.enrolled && account.status === 'CONFIRMED' && await signIn[flow.portal](req, res, flow.email)) {
+            if (flow.canRemember && account.subject && req.body?.trustBrowser === 'yes') {
+              try {
+                const browser = await rememberBrowser(cognito, result.AuthenticationResult);
+                if (browser) trustedCookie.write(res, flow.email, account.subject, browser);
+              } catch (error) {
+                console.error('Could not remember staff browser:', error.name);
+              }
+            }
             res.clearCookie(pendingCookie, pendingOptions);
             return res.redirect(303, routes[flow.portal].success);
           }
