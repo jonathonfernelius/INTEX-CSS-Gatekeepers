@@ -1107,16 +1107,16 @@ function createAdminRouter(db, staffMfa, passwordSetup, newsletters, draftNewsle
 
   router.post('/documents/newsletters/draft', documentWriter, verifyAdminCsrf, async (req, res, next) => {
     if (!draftNewsletter) return res.sendStatus(404);
-    const { reportIds = [], publicContext = '', cover = '', confirm } = req.body;
+    const { reportIds = [], publicContext = '', cover = '' } = req.body;
     const ids = [...new Set([reportIds].flat().map(Number))];
     const email = req.admin.email;
     try {
       const reportCover = photoReference(cover);
       if (!ids.length || ids.some((id) => !Number.isInteger(id) || id <= 0 || id > 2147483647)
         || typeof publicContext !== 'string' || publicContext.length > 1500
-        || (cover !== '' && (typeof cover !== 'string' || (!Object.hasOwn(photos, cover) && !reportCover))) || confirm !== 'yes') {
+        || (cover !== '' && (typeof cover !== 'string' || (!Object.hasOwn(photos, cover) && !reportCover)))) {
         return await renderNewsletterDraft(req, res, {
-          error: 'Select at least one report and confirm the selected facts and notes are cleared for publication.',
+          error: 'Select at least one report to write from.',
           status: 400,
         });
       }

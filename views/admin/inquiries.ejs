@@ -1,6 +1,6 @@
 <%- include('partials/head', { title, active: 'inquiries' }) %>
 <% if (notice) { %><div class="notice <%= noticeIsError ? 'notice-error' : 'notice-success' %>" role="status"><%= notice %></div><% } %>
-<% if (canEdit) { %><p><a class="button button-secondary" href="/admin/inquiries/overview">Inquiries overview</a></p><% } %>
+<% if (locals.canEdit) { %><%- include('partials/ai-overview', { overview: locals.savedOverview || null, kind: 'inquiries', href: '/admin/inquiries/overview' }) %><% } %>
 <div class="toolbar inquiry-toolbar">
   <form class="filter-form" method="get" action="/admin/inquiries">
     <label>Search<input name="q" value="<%= filters.search %>" placeholder="Name, email, organization"></label>
@@ -21,7 +21,7 @@
   <% inquiries.forEach((item) => { %><tr>
     <td data-label="Contact"><span class="table-cell-content"><strong><%= [item.UserFirst, item.UserLast].filter(Boolean).join(' ') || item.UserEmail %></strong><small><%= item.UserEmail %></small></span></td>
     <td data-label="Type"><span class="table-cell-content"><%= item.InquiryType %></span></td><td data-label="Organization"><span class="table-cell-content"><%= item.Organization || '—' %></span></td>
-    <td data-label="Received"><span class="table-cell-content"><%= new Date(item.Date).toLocaleDateString() %></span></td><td data-label="Status"><span class="table-cell-content"><span class="status-pill"><%= item.Status || 'New' %></span><% if (item.overdue) { %> <span class="status-pill status-overdue"><%= item.businessDays %> weekdays · overdue</span><% } %></span></td>
+    <td data-label="Received"><span class="table-cell-content"><%= new Date(item.Date).toLocaleDateString() %></span></td><td data-label="Status"><span class="table-cell-content status-stack"><span class="status-pill"><%= item.Status || 'New' %></span><% if (item.overdue) { %><span class="status-pill status-overdue"><%= item.businessDays %> weekdays · overdue</span><% } %></span></td>
     <td data-label="Owner"><span class="table-cell-content"><%= item.Responder || 'Unassigned' %></span></td><td data-label="Actions"><span class="table-cell-content"><a class="table-link" href="/admin/inquiries/<%= item.InquiryID %>">Manage</a></span></td>
   </tr><% }) %></tbody></table></div><% } %>
 </div>
