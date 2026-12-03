@@ -282,6 +282,7 @@ CREATE TABLE "AdminOverviewSnapshot" (
     "Fingerprint" CHAR(64),
     "Snapshot"     JSONB,
     "GeneratedAt"  TIMESTAMPTZ,
+    "CheckedAt"    TIMESTAMPTZ,
     "FailedAt"     TIMESTAMPTZ
 );
 
