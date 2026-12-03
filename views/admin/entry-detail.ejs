@@ -14,7 +14,7 @@
     <h3 class="subheading">Evidence photos</h3>
     <% if (!photos.length) { %><p class="muted">No photos are linked to this record.</p><% } else { %><ul class="photo-list"><% photos.forEach((photo) => { %><li><img class="evidence-photo" src="<%= photo.url %>" alt="<%= photo.Description %>" loading="lazy"><span><%= photo.Description %></span></li><% }) %></ul><% } %>
   </section>
-  <section class="panel">
+  <% if (canEdit) { %><section class="panel">
     <h2>Approve public reporting</h2>
     <p class="muted">Approved records are the source for future public results. Check the metrics and context before approving.</p>
     <form method="post" action="/admin/entries/<%= entry.EntryID %>/status" class="stack-form">
@@ -22,7 +22,7 @@
       <button class="button button-primary" type="submit">Save review decision</button>
       <a class="button button-secondary" href="/admin/entries">Cancel</a>
     </form>
-  </section>
+  </section><% } else { %><section class="panel"><h2>Read-only access</h2><p>You can review this field record. An Editor or Admin can save its review decision.</p></section><% } %>
 </div>
 <%- include('partials/foot') %>
 

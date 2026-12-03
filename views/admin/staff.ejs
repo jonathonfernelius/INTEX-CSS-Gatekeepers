@@ -11,7 +11,7 @@
         <label>Last name<input name="StaffLast" maxlength="100" required value="<%= form.StaffLast || '' %>"></label>
       </div>
       <label>Clearance<select name="Clearance" required><% clearances.forEach((clearance) => { %><option value="<%= clearance %>" <%= (form.Clearance || 'FieldStaff') === clearance ? 'selected' : '' %>><%= clearance %></option><% }) %></select></label>
-      <p class="form-hint clearance-help">Admin can access this admin workspace. FieldStaff is intended for field-app access. None blocks online sign-in and sync while keeping this record for history. Offline data on a device cannot be revoked until it reconnects.</p>
+      <p class="form-hint clearance-help">Admin manages staff and exports. Editor updates inquiries and field reviews. Viewer has read-only access. FieldStaff is intended for field-app access. None blocks online sign-in and sync while keeping this record for history.</p>
       <label>Password<input name="password" type="password" minlength="12" maxlength="256" autocomplete="new-password" required></label>
       <p class="form-hint">The password is salted and hashed before it is stored. It cannot be viewed later.</p>
       <label class="checkbox-row"><input type="checkbox" name="StaffMFA" value="true" <%= form.StaffMFA ? 'checked' : '' %>><span>MFA enabled</span></label>

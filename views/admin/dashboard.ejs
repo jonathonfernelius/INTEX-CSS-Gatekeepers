@@ -7,12 +7,27 @@
   <a class="stat-card stat-accent" href="/admin/entries?status=Pending"><span>Waiting for review</span><strong><%= counts.pending %></strong><small>Review incoming field records →</small></a>
   <a class="stat-card" href="/admin/entries?status=Approved"><span>Approved records</span><strong><%= counts.approved %></strong><small>View records that can inform results →</small></a>
 </div>
+<section class="panel dashboard-overdue" aria-labelledby="overdue-heading">
+  <div class="panel-heading"><div><h2 id="overdue-heading">Overdue inquiries</h2><p class="muted">New inquiries with at least five weekdays elapsed, excluding weekends.</p></div></div>
+  <% if (overdueInquiries.length) { %>
+    <div class="table-scroll responsive-table-wrap" role="region" aria-label="Overdue inquiries" tabindex="0"><table class="responsive-table"><thead><tr><th scope="col">Contact</th><th scope="col">Type</th><th scope="col">Received</th><th scope="col">Elapsed</th><th scope="col"></th></tr></thead><tbody>
+      <% overdueInquiries.forEach((item) => { %><tr>
+        <td data-label="Contact"><span class="table-cell-content"><strong><%= [item.UserFirst, item.UserLast].filter(Boolean).join(' ') || item.UserEmail %></strong><small><%= item.UserEmail %></small></span></td>
+        <td data-label="Type"><span class="table-cell-content"><%= item.InquiryType %><%= item.Organization ? ' · ' + item.Organization : '' %></span></td>
+        <td data-label="Received"><span class="table-cell-content"><%= new Date(item.Date).toLocaleDateString() %></span></td>
+        <td data-label="Elapsed"><span class="table-cell-content"><span class="status-pill status-overdue"><%= item.businessDays %> weekdays</span></span></td>
+        <td data-label="Action"><span class="table-cell-content"><a class="table-link" href="/admin/inquiries/<%= item.InquiryID %>">Review</a></span></td>
+      </tr><% }) %>
+    </tbody></table></div>
+    <% if (counts.overdueInquiries > overdueInquiries.length) { %><p class="form-hint">Showing the 5 oldest of <%= counts.overdueInquiries %> overdue inquiries. <a href="/admin/inquiries?status=New">View all new inquiries</a>.</p><% } %>
+  <% } else { %><p class="muted">No new inquiries have reached five weekdays without a response.</p><% } %>
+</section>
 <section class="dashboard-analytics" aria-labelledby="analytics-heading">
   <div class="section-heading"><div><h2 id="analytics-heading">Team and activity</h2></div></div>
   <div class="summary-grid">
     <a class="summary-card" href="/admin/inquiries?status=New"><span>New inquiries</span><strong><%= counts.newInquiries %></strong><small>Awaiting a first response</small></a>
     <a class="summary-card" href="/admin/inquiries"><span>Inquiries this month</span><strong><%= counts.monthInquiries %></strong><small>Received since the start of this month</small></a>
-    <a class="summary-card" href="/admin/staff"><span>Staff accounts</span><strong><%= counts.staff %></strong><small>Manage team access</small></a>
+    <% if (isAdmin) { %><a class="summary-card" href="/admin/staff"><span>Staff accounts</span><strong><%= counts.staff %></strong><small>Manage team access</small></a><% } %>
   </div>
 </section>
 <%- include('partials/foot') %>

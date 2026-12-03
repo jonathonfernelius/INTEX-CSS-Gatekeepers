@@ -9,6 +9,34 @@ const sessions = new Map();
 const lockouts = new Map();
 const sessionDuration = 8 * 60 * 60 * 1000;
 const inquiryStatuses = ['New', 'Contacted', 'In conversation', 'Partner/Donor', 'Closed'];
+const adminRoles = ['Admin', 'Editor', 'Viewer'];
+
+function localCalendarDate(value) {
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return null;
+  const parts = new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'Pacific/Guadalcanal', year: 'numeric', month: '2-digit', day: '2-digit',
+  }).formatToParts(date);
+  const part = (type) => parts.find((item) => item.type === type)?.value;
+  return new Date(Date.UTC(Number(part('year')), Number(part('month')) - 1, Number(part('day'))));
+}
+
+function businessDaysSince(value, now = new Date()) {
+  const received = localCalendarDate(value);
+  const today = localCalendarDate(now);
+  if (!received || !today || received >= today) return 0;
+  let count = 0;
+  for (const day = new Date(received.getTime() + 86400000); day <= today; day.setUTCDate(day.getUTCDate() + 1)) {
+    const weekday = day.getUTCDay();
+    if (weekday !== 0 && weekday !== 6) count += 1;
+  }
+  return count;
+}
+
+function addInquiryAging(inquiry, now = new Date()) {
+  const businessDays = inquiry.Status === 'New' ? businessDaysSince(inquiry.Date, now) : 0;
+  return { ...inquiry, businessDays, overdue: inquiry.Status === 'New' && businessDays >= 5 };
+}
 
 function readToken(req) {
   return (req.headers.cookie || '').match(/(?:^|; *)admin_session=([a-f0-9]{64})(?:;|$)/)?.[1] || '';
@@ -70,7 +98,7 @@ function csvCell(value) {
   return '"' + text.replace(/"/g, '""') + '"';
 }
 
-const defaultClearances = ['Admin', 'FieldStaff', 'None'];
+const defaultClearances = ['Admin', 'Editor', 'Viewer', 'FieldStaff', 'None'];
 const staffListColumns = ['StaffEmail', 'StaffFirst', 'StaffLast', 'Clearance', 'StaffMFA'];
 function hashPassword(password) {
   const salt = crypto.randomBytes(16);
@@ -134,8 +162,8 @@ function createAdminRouter(db) {
       if (tries.length >= 5) {
         return res.status(429).render('admin/login', { title: 'Admin sign in', error: 'Too many attempts. Wait 15 minutes and try again.' });
       }
-      const staff = await db('Staff').where({ StaffEmail: email, Clearance: 'Admin' })
-        .select('StaffEmail', 'StaffFirst', 'StaffLast', 'StaffPasswordHash', 'StaffMFA').first();
+      const staff = await db('Staff').where({ StaffEmail: email }).whereIn('Clearance', adminRoles)
+        .select('StaffEmail', 'StaffFirst', 'StaffLast', 'Clearance', 'StaffPasswordHash', 'StaffMFA').first();
       if (!staff || !verifyHash(password, staff.StaffPasswordHash)) {
         lockouts.set(email, [...tries, Date.now()]);
         return res.status(401).render('admin/login', { title: 'Admin sign in', error: 'Email or password was not recognized.' });
@@ -147,7 +175,7 @@ function createAdminRouter(db) {
       const old = readToken(req);
       if (old) sessions.delete(old);
       const token = crypto.randomBytes(32).toString('hex');
-      sessions.set(token, { email, name: [staff.StaffFirst, staff.StaffLast].filter(Boolean).join(' '), expires: Date.now() + sessionDuration });
+      sessions.set(token, { email, name: [staff.StaffFirst, staff.StaffLast].filter(Boolean).join(' '), role: staff.Clearance, expires: Date.now() + sessionDuration });
       setCookie(res, token, sessionDuration / 1000);
       return res.redirect('/admin');
         } catch (err) {
@@ -170,45 +198,58 @@ function createAdminRouter(db) {
       return req.method === 'GET' ? res.redirect('/admin/login') : res.status(401).send('Please sign in again.');
     }
     try {
-      const staff = await db('Staff').where({ StaffEmail: session.email, Clearance: 'Admin' })
-        .select('StaffEmail', 'StaffFirst', 'StaffLast').first();
+      const staff = await db('Staff').where({ StaffEmail: session.email }).whereIn('Clearance', adminRoles)
+        .select('StaffEmail', 'StaffFirst', 'StaffLast', 'Clearance').first();
       if (!staff) {
         sessions.delete(token);
         setCookie(res, '', 0);
         return res.redirect('/admin/login');
       }
-      req.admin = { email: staff.StaffEmail, name: [staff.StaffFirst, staff.StaffLast].filter(Boolean).join(' ') };
+      req.admin = { email: staff.StaffEmail, name: [staff.StaffFirst, staff.StaffLast].filter(Boolean).join(' '), role: staff.Clearance };
       res.locals.adminUser = req.admin;
+      res.locals.canEdit = ['Admin', 'Editor'].includes(staff.Clearance);
+      res.locals.isAdmin = staff.Clearance === 'Admin';
       res.set('Cache-Control', 'no-store');
       return next();
     } catch (err) { return next(err); }
   });
+
+  const requireRole = (...roles) => (req, res, next) => {
+    if (roles.includes(req.admin.role)) return next();
+    return res.status(403).send('You do not have permission to perform this action.');
+  };
 
   router.get('/', async (req, res, next) => {
     try {
       const monthStart = new Date();
       monthStart.setUTCDate(1);
       monthStart.setUTCHours(0, 0, 0, 0);
-      const [inq, pending, approved, newInquiries, monthInquiries, staffCount] = await Promise.all([
+      const [inq, pending, approved, newInquiries, monthInquiries, staffCount, newInquiryRows] = await Promise.all([
         db('Inquiry').count({ count: '*' }).first(),
         db('Entry').where('Status', 'Pending').count({ count: '*' }).first(),
         db('Entry').where('Status', 'Approved').count({ count: '*' }).first(),
         db('Inquiry').where('Status', 'New').count({ count: '*' }).first(),
         db('Inquiry').where('Date', '>=', monthStart).count({ count: '*' }).first(),
         db('Staff').count({ count: '*' }).first(),
+        db('Inquiry as i').join('User as u', 'i.UserEmail', 'u.UserEmail')
+          .where('i.Status', 'New')
+          .select('i.InquiryID', 'i.InquiryType', 'i.Organization', 'i.Date', 'i.Status', 'u.UserEmail', 'u.UserFirst', 'u.UserLast'),
       ]);
+      const overdueInquiries = newInquiryRows.map((item) => addInquiryAging(item))
+        .filter((item) => item.overdue).sort((a, b) => new Date(a.Date) - new Date(b.Date));
       return res.render('admin/dashboard', { title: 'Overview', counts: {
         inquiries: Number(inq.count), pending: Number(pending.count), approved: Number(approved.count),
         newInquiries: Number(newInquiries.count), monthInquiries: Number(monthInquiries.count), staff: Number(staffCount.count),
-      } });
+        overdueInquiries: overdueInquiries.length,
+      }, overdueInquiries: overdueInquiries.slice(0, 5) });
     } catch (err) { return next(err); }
   });
 
-  router.get('/staff', async (req, res, next) => {
+  router.get('/staff', requireRole('Admin'), async (req, res, next) => {
     try { return await renderStaffPage(res, db, { notice: staffNotice(String(req.query.notice || '')) }); }
     catch (err) { return next(err); }
   });
-  router.post('/staff', async (req, res, next) => {
+  router.post('/staff', requireRole('Admin'), async (req, res, next) => {
     try {
       const data = await loadStaffPageData(db);
       const values = normalizeStaffInput(req.body);
@@ -227,7 +268,7 @@ function createAdminRouter(db) {
       return next(err);
     }
   });
-  router.get('/staff/:staffEmail/edit', async (req, res, next) => {
+  router.get('/staff/:staffEmail/edit', requireRole('Admin'), async (req, res, next) => {
     try {
       const email = String(req.params.staffEmail || '').trim().toLowerCase();
       const staff = await db('Staff').where({ StaffEmail: email }).select(staffListColumns).first();
@@ -236,7 +277,7 @@ function createAdminRouter(db) {
       return res.render('admin/staff-form', { title: 'Edit staff account', active: 'staff', staff, staffRecordEmail: email, clearances: data.clearances, error: '' });
     } catch (err) { return next(err); }
   });
-  router.post('/staff/:staffEmail', async (req, res, next) => {
+  router.post('/staff/:staffEmail', requireRole('Admin'), async (req, res, next) => {
     try {
       const oldEmail = String(req.params.staffEmail || '').trim().toLowerCase();
       const before = await db('Staff').where({ StaffEmail: oldEmail }).first();
@@ -295,7 +336,7 @@ function createAdminRouter(db) {
       return next(err);
     }
   });
-  router.post('/staff/:staffEmail/delete', async (req, res, next) => {
+  router.post('/staff/:staffEmail/delete', requireRole('Admin'), async (req, res, next) => {
     try {
       const email = String(req.params.staffEmail || '').trim().toLowerCase();
       const target = await db('Staff').where({ StaffEmail: email }).first('StaffEmail', 'Clearance');
@@ -331,8 +372,9 @@ function createAdminRouter(db) {
         inquiryQuery(db, filters),
         db('Staff').select('StaffEmail', 'StaffFirst', 'StaffLast').orderBy('StaffLast'),
       ]);
+      const agedInquiries = inquiries.map((item) => addInquiryAging(item));
       return res.render('admin/inquiries', {
-        title: 'Inquiry manager', inquiries, filters, staff,
+        title: 'Inquiry manager', inquiries: agedInquiries, filters, staff,
         statuses: inquiryStatuses,
         types: ['donor', 'funder', 'university', 'business', 'volunteer', 'other'],
         pillars: ['education', 'water-shelter', 'jobs', 'humanitarian'],
@@ -341,7 +383,7 @@ function createAdminRouter(db) {
     } catch (err) { return next(err); }
   });
 
-  router.get('/inquiries.csv', async (req, res, next) => {
+  router.get('/inquiries.csv', requireRole('Admin'), async (req, res, next) => {
     try {
       const filters = {
         status: String(req.query.status || ''),
@@ -391,13 +433,15 @@ function createAdminRouter(db) {
       const [pillars, supportTypes, staff] = await Promise.all([
         db('InquiryPillar').where('InquiryID', inquiry.InquiryID).pluck('Pillar'),
         db('InquirySupportType').where('InquiryID', inquiry.InquiryID).pluck('SupportType'),
-        db('Staff').select('StaffEmail', 'StaffFirst', 'StaffLast').orderBy('StaffLast'),
+        ['Admin', 'Editor'].includes(req.admin.role)
+          ? db('Staff').select('StaffEmail', 'StaffFirst', 'StaffLast').orderBy('StaffLast')
+          : Promise.resolve([]),
       ]);
       return res.render('admin/inquiry-detail', { title: 'Inquiry details', inquiry, pillars, supportTypes, staff, statuses: inquiryStatuses, saved: req.query.saved === '1' });
     } catch (err) { return next(err); }
   });
 
-  router.post('/inquiries/:id', async (req, res, next) => {
+  router.post('/inquiries/:id', requireRole('Admin', 'Editor'), async (req, res, next) => {
     try {
       const id = Number(req.params.id);
       const status = String(req.body.status || '');
@@ -458,7 +502,7 @@ function createAdminRouter(db) {
     } catch (err) { return next(err); }
   });
 
-  router.post('/entries/:id/status', async (req, res, next) => {
+  router.post('/entries/:id/status', requireRole('Admin', 'Editor'), async (req, res, next) => {
     try {
       const id = Number(req.params.id);
       const status = String(req.body.status || '');
@@ -486,7 +530,7 @@ function createAdminRouter(db) {
     return res.render('admin/documents', { title: 'Document library', active: 'documents', newsletters, governance });
   });
 
-  router.get('/content', (req, res) => res.render('admin/content', { title: 'Content publishing preview' }));
+  router.get('/content', requireRole('Admin', 'Editor'), (req, res) => res.render('admin/content', { title: 'Content publishing preview', active: 'content' }));
 
   router.use((err, req, res, next) => {
     console.error('Admin request failed:', err);

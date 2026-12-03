@@ -44,6 +44,16 @@ const port = Number(process.env.PORT ?? 3000);
 const publicDir = path.join(__dirname, 'public');
 const assetVersions = new Map();
 const inquiryTypes = ['donor', 'funder', 'university', 'business', 'volunteer', 'other'];
+const givingRanges = [
+  'Under $500 USD',
+  '$500-$999 USD',
+  '$1,000-$2,499 USD',
+  '$2,500-$4,999 USD',
+  '$5,000-$9,999 USD',
+  '$10,000+ USD',
+  'Not sure yet',
+  'Prefer not to say',
+];
 
 function assetVersion(filename) {
   const stat = fs.statSync(filename);
@@ -267,14 +277,14 @@ app.get('/inquiry', (req, res) => {
   const selectedType = inquiryTypes.includes(requestedType) ? requestedType : '';
   res.render('pages/inquiry', {
     ...content, ...publicPages, title: 'Contact SR&C', isHome: false,
-    currentPage: 'get-involved', selectedType, submitted: false, formError: '',
+    currentPage: 'get-involved', selectedType, submitted: false, formError: '', givingRanges, selectedGivingRange: '',
   });
 });
 
 // Store the inquiry for the administrator to manage.
 app.post('/inquiry', async (req, res) => {
   const selectedType = String(req.body.inquiryType || '').toLowerCase();
-  const inquiryTypes = ['donor', 'funder', 'university', 'business', 'volunteer', 'other'];
+  const selectedGivingRange = String(req.body.givingRange || '').trim();
   const validPillars = ['education', 'water-shelter', 'jobs', 'humanitarian'];
   const validSupport = ['funding', 'student-project', 'mentoring', 'expertise', 'in-kind'];
   const list = (value) => (Array.isArray(value) ? value : value ? [value] : []).map((item) => String(item).trim());
@@ -285,11 +295,14 @@ app.post('/inquiry', async (req, res) => {
   const validEmail = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);
   const validChoices = pillars.length > 0 && pillars.every((item) => validPillars.includes(item))
     && supportTypes.length > 0 && supportTypes.every((item) => validSupport.includes(item));
-  if (!inquiryTypes.includes(selectedType) || !required || !validEmail || !validChoices) {
+  const givingRangeAllowed = ['donor', 'funder'].includes(selectedType);
+  const validGivingRange = !selectedGivingRange || givingRanges.includes(selectedGivingRange);
+  if (!inquiryTypes.includes(selectedType) || !required || !validEmail || !validChoices || !validGivingRange) {
     return res.status(400).render('pages/inquiry', {
       ...content, ...publicPages, title: 'Contact SR&C', isHome: false,
       currentPage: 'get-involved', selectedType, submitted: false,
-      formError: 'Complete the required fields and select an area and type of support.',
+      formError: 'Complete the required fields and select an area and type of support. Choose a listed giving range or leave it blank.',
+      givingRanges, selectedGivingRange,
     });
   }
 
@@ -303,6 +316,7 @@ app.post('/inquiry', async (req, res) => {
       selectedType,
       submitted: false,
       formError: 'Please consent to being contacted and acknowledge the Privacy Policy.',
+      givingRanges, selectedGivingRange,
     });
   }
 
@@ -313,7 +327,7 @@ app.post('/inquiry', async (req, res) => {
   const organization = String(req.body.organization || '').trim().slice(0, 200) || null;
   const role = String(req.body.role || '').trim().slice(0, 150) || null;
   const country = String(req.body.country || '').trim().slice(0, 100);
-  const givingRange = String(req.body.givingRange || '').trim().slice(0, 100) || null;
+  const givingRange = givingRangeAllowed ? selectedGivingRange || null : null;
   const program = String(req.body.program || '').trim().slice(0, 150) || null;
   const message = String(req.body.message || '').trim();
   const sourcePage = String(req.body.sourcePage || '').trim().slice(0, 500) || null;
@@ -349,7 +363,7 @@ app.post('/inquiry', async (req, res) => {
     });
     return res.render('pages/inquiry', {
       ...content, ...publicPages, title: 'Contact SR&C', isHome: false,
-      currentPage: 'get-involved', selectedType, submitted: true, formError: '',
+      currentPage: 'get-involved', selectedType, submitted: true, formError: '', givingRanges, selectedGivingRange: '',
     });
   } catch (error) {
     console.error('Inquiry submission failed:', error);
@@ -357,6 +371,7 @@ app.post('/inquiry', async (req, res) => {
       ...content, ...publicPages, title: 'Contact SR&C', isHome: false,
       currentPage: 'get-involved', selectedType, submitted: false,
       formError: 'The inquiry could not be saved right now. Please try again later or contact SR&C directly.',
+      givingRanges, selectedGivingRange,
     });
   }
 });

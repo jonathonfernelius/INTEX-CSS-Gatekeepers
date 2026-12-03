@@ -22,8 +22,8 @@
         <a class="<%= active === 'overview' ? 'is-active' : '' %>" href="/admin" <%= active === 'overview' ? 'aria-current="page"' : '' %>>Overview</a>
         <a class="<%= active === 'inquiries' ? 'is-active' : '' %>" href="/admin/inquiries" <%= active === 'inquiries' ? 'aria-current="page"' : '' %>>Inquiries</a>
         <a class="<%= active === 'entries' ? 'is-active' : '' %>" href="/admin/entries" <%= active === 'entries' ? 'aria-current="page"' : '' %>>Field records</a>
-        <a class="<%= active === 'content' ? 'is-active' : '' %>" href="/admin/content" <%= active === 'content' ? 'aria-current="page"' : '' %>>Public content</a>
-        <a class="<%= active === 'staff' ? 'is-active' : '' %>" href="/admin/staff" <%= active === 'staff' ? 'aria-current="page"' : '' %>>Staff accounts</a>
+        <% if (canEdit) { %><a class="<%= active === 'content' ? 'is-active' : '' %>" href="/admin/content" <%= active === 'content' ? 'aria-current="page"' : '' %>>Public content</a><% } %>
+        <% if (isAdmin) { %><a class="<%= active === 'staff' ? 'is-active' : '' %>" href="/admin/staff" <%= active === 'staff' ? 'aria-current="page"' : '' %>>Staff accounts</a><% } %>
         <a class="<%= active === 'documents' ? 'is-active' : '' %>" href="/admin/documents" <%= active === 'documents' ? 'aria-current="page"' : '' %>>Documents</a>
       </nav>
       <div class="admin-sidebar-bottom">
@@ -34,7 +34,7 @@
     <main class="admin-main">
       <header class="admin-topbar">
         <div><h1><%= title %></h1></div>
-        <span class="role-pill">Administrator</span>
+        <span class="role-pill"><%= adminUser.role %></span>
       </header>
       <div class="admin-content" id="main-content" tabindex="-1">
 

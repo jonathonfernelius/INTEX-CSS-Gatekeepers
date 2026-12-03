@@ -119,7 +119,10 @@
           </fieldset>
 
           <div class="form-two-col">
-            <label class="form-field"><span>Giving range (optional)</span><input name="givingRange" autocomplete="off"></label>
+            <label class="form-field giving-range-field" data-giving-range-field <%= ['donor', 'funder'].includes(selectedType) ? '' : 'hidden' %>><span>Approximate giving range (optional, USD equivalent)</span>
+              <select name="givingRange"><option value="">Choose a range</option><% givingRanges.forEach((range) => { %><option value="<%= range %>"<%= selectedGivingRange === range ? ' selected' : '' %>><%= range %></option><% }) %></select>
+              <small>For another currency or grant amount, add details in your message.</small>
+            </label>
             <label class="form-field"><span>University or program (optional)</span><input name="program"></label>
           </div>
           <label class="form-field"><span>Message <span aria-hidden="true">*</span></span><textarea name="message" rows="5" required></textarea></label>
@@ -143,6 +146,21 @@
 
           <button class="btn btn-sun" type="submit">Send inquiry</button>
         </form>
+        <script>
+          (() => {
+            const type = document.querySelector('[name="inquiryType"]');
+            const field = document.querySelector('[data-giving-range-field]');
+            const range = field?.querySelector('[name="givingRange"]');
+            if (!type || !field || !range) return;
+            const updateGivingRange = () => {
+              const visible = ['donor', 'funder'].includes(type.value);
+              field.hidden = !visible;
+              if (!visible) range.value = '';
+            };
+            type.addEventListener('change', updateGivingRange);
+            updateGivingRange();
+          })();
+        </script>
       <% } %>
     </div>
   </div>

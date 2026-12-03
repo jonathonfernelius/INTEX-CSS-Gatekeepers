@@ -25,7 +25,7 @@
       </div>
     </dl>
   </section>
-  <section class="panel">
+  <% if (canEdit) { %><section class="panel">
     <h2>Update inquiry</h2>
     <form method="post" action="/admin/inquiries/<%= inquiry.InquiryID %>" class="stack-form">
       <label>Status<select name="status" required><% statuses.forEach((item) => { %><option value="<%= item %>" <%= inquiry.Status === item ? 'selected' : '' %>><%= item %></option><% }) %></select></label>
@@ -34,7 +34,7 @@
       <button class="button button-primary" type="submit">Save changes</button>
       <a class="button button-secondary" href="/admin/inquiries">Cancel</a>
     </form>
-    <p class="form-hint">Internal notes are visible to signed-in administrators only.</p>
-  </section>
+    <p class="form-hint">Internal notes are visible to signed-in Admins and Editors.</p>
+  </section><% } else { %><section class="panel"><h2>Read-only access</h2><p>You can review this inquiry. An Editor or Admin can change its status, assignment, or internal notes.</p></section><% } %>
 </div>
 <%- include('partials/foot') %>

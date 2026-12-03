@@ -390,6 +390,7 @@
 .inquiry-form { display: grid; gap: 22px; padding: clamp(18px, 4vw, 34px); background: #fff; border: 1px solid var(--line); }
 .form-two-col { display: grid; gap: 18px; }
 .form-field { display: grid; gap: 8px; color: var(--navy); font-size: 0.9rem; font-weight: 600; }
+.giving-range-field[hidden] { display: none; }
 .form-field input, .form-field select, .form-field textarea { width: 100%; min-height: 48px; padding: 11px 12px; border: 1px solid #b8c2ce; border-radius: 3px; background: #fff; color: var(--navy); font: 400 1rem var(--sans); }
 .form-field textarea { resize: vertical; }
 .form-field :is(input, select, textarea), .filter-select select {

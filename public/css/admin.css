@@ -216,7 +216,7 @@ small {
   background:#fff4e7;
   color:#8b4d18
 }
-.status-rejected {
+.status-rejected,.status-overdue {
   background:#fceeee;
   color:#9d3434
 }
@@ -237,7 +237,7 @@ small {
 }
 .stat-grid {
   display:grid;
-  grid-template-columns:repeat(3,minmax(0,1fr));
+  grid-template-columns:repeat(auto-fit,minmax(210px,1fr));
   gap:16px;
   margin-bottom:38px
 }
@@ -276,6 +276,7 @@ small {
 .stat-accent {
   border-top:3px solid var(--sun)
 }
+.dashboard-overdue { margin-bottom:30px; padding:20px }
 .section-heading {
   display:flex;
   justify-content:space-between;
