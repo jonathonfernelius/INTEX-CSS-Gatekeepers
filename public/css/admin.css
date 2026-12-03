@@ -1156,3 +1156,52 @@ td small {
   border: 1px solid #d9e3eb;
   margin-top: 1rem;
 }
+
+.newsletter-cover-picker {
+  min-inline-size: 0;
+}
+.newsletter-cover-options {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 9rem), 1fr));
+  gap: .75rem;
+  margin: .45rem 0 .75rem;
+}
+.document-upload .newsletter-cover-option {
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+  overflow: hidden;
+  border: 1px solid #cbd3dc;
+  border-radius: 6px;
+  background: #fff;
+  cursor: pointer;
+}
+.newsletter-cover-option:has(input:checked) {
+  border-color: var(--navy);
+  box-shadow: inset 0 0 0 1px var(--navy);
+}
+.newsletter-cover-option:focus-within {
+  outline: 2px solid var(--navy);
+  outline-offset: 2px;
+}
+.newsletter-cover-option img {
+  display: block;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 320 / 230;
+  object-fit: cover;
+}
+.newsletter-cover-option > span {
+  display: flex;
+  align-items: baseline;
+  gap: .45rem;
+  padding: .55rem .65rem;
+  font-size: .83rem;
+  line-height: 1.35;
+}
+.document-upload .newsletter-cover-none {
+  display: flex;
+  align-items: center;
+  gap: .45rem;
+  width: fit-content;
+}
