@@ -193,3 +193,48 @@
     if (open && open.classList && open.classList.contains('pillar-ghari') && !open.contains(event.target)) open.blur();
   });
 })();
+
+
+// Solomon Islands - interactive Pijin flashcards
+
+(function () {
+  'use strict';
+
+  const cards = document.querySelectorAll('.island-pijin-phrase');
+
+  cards.forEach(function (card) {
+
+    let pinned = false;
+    let hovering = false;
+    let suppressHover = false;
+
+    function updateCard() {
+      const revealed = pinned || (hovering && !suppressHover);
+
+      card.classList.toggle('is-revealed', revealed);
+      card.setAttribute('aria-pressed', String(revealed));
+    }
+
+    card.addEventListener('pointerenter', function (event) {
+      if (event.pointerType === 'mouse') {
+        hovering = true;
+        suppressHover = false;
+        updateCard();
+      }
+    });
+
+    card.addEventListener('pointerleave', function () {
+      hovering = false;
+      suppressHover = false;
+      updateCard();
+    });
+
+    card.addEventListener('click', function () {
+      pinned = !pinned;
+      suppressHover = !pinned;
+      updateCard();
+    });
+
+  });
+
+})();

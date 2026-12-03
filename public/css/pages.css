@@ -2116,3 +2116,127 @@
   .inquiry-done-photo picture, .inquiry-done-photo img { object-position: 30% 20%; }
 }
 
+
+
+/* Solomon Islands - Pijin flip cards */
+
+.island-pijin-phrase {
+  display: block;
+  position: relative;
+  width: 100%;
+  height: 160px;
+  padding: 0;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  perspective: 850px;
+  cursor: pointer;
+  font: inherit;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.pijin-card-inner {
+  display: block;
+  position: relative;
+  width: 100%;
+  height: 100%;
+  transform-style: preserve-3d;
+  transition: transform 0.58s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.island-pijin-phrase.is-revealed .pijin-card-inner {
+  transform: rotateY(180deg);
+}
+
+.pijin-card-front,
+.pijin-card-back {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 20px 12px;
+  border: 1px solid #e5ddd0;
+  border-radius: 6px;
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+}
+
+.pijin-card-front {
+  background: #ffffff;
+}
+
+.pijin-card-back {
+  background: #15334e;
+  border-color: #15334e;
+  transform: rotateY(180deg);
+}
+
+/* Pijin typography */
+
+.island-pijin-phrase .pijin-card-front strong {
+  font-family: Mynerve, var(--serif);
+  font-size: 2.2rem;
+  font-weight: 400;
+  letter-spacing: 0.01em;
+  color: #15334e;
+}
+
+/* English typography */
+
+.island-pijin-phrase .pijin-card-back strong {
+  font-family: Montserrat, sans-serif;
+  font-size: 1.3rem;
+  font-weight: 600;
+  letter-spacing: 0;
+  color: #ffffff;
+}
+
+/* Language labels */
+
+.pijin-card-front small,
+.pijin-card-back small {
+  font-size: 0.7rem;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.pijin-card-front small {
+  color: #72777e;
+}
+
+.pijin-card-back small {
+  color: #d5e0eb;
+}
+
+/* Flip indicator */
+
+.island-pijin-phrase .pijin-flip-icon {
+  position: absolute;
+  right: 14px;
+  bottom: 10px;
+  font-size: 1.2rem;
+  color: #ac501b;
+}
+
+.island-pijin-phrase .pijin-card-back .pijin-flip-icon {
+  color: #eec9aa;
+}
+
+/* Keyboard accessibility */
+
+.island-pijin-phrase:focus-visible {
+  outline: 3px solid #ac501b;
+  outline-offset: 4px;
+}
+
+/* Reduced motion accessibility */
+
+@media (prefers-reduced-motion: reduce) {
+  .pijin-card-inner {
+    transition: none;
+  }
+}
