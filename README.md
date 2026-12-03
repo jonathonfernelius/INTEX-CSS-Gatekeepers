@@ -158,10 +158,15 @@ requirements-driven implementation.
 
 The public prototype has four main pages: `/`, `/about`, `/our-work`, and
 `/get-involved`. Path-specific calls to action open `/inquiry?type=...` with
-the selected inquiry type prefilled. The inquiry form is demonstration-only:
-it validates the required choices, then discards the request without storing
-or emailing visitor information. Connect it to the approved database and
-email workflow before treating it as a live form.
+the selected inquiry type prefilled. The inquiry form stores valid submissions
+for staff to review. It attempts an SES acknowledgment after saving the inquiry
+and logs a delivery failure without affecting the saved inquiry. A success-page
+refresh does not resubmit the form.
+
+Production reuses the verified SES sender and region configured for newsletter
+mail. Set `INQUIRY_EMAIL_FROM` or `INQUIRY_EMAIL_REGION` to override them.
+The application role requires `ses:SendEmail` for that sender. Inquiry
+acknowledgments are independent of the submitter's newsletter preference.
 
 Home-repair images supplied in `Background/` are resized to responsive WebP
 copies by `scripts/add-photo.py`. Confirm publication permission for each
