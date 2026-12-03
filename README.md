@@ -158,10 +158,17 @@ requirements-driven implementation.
 
 The public prototype has four main pages: `/`, `/about`, `/our-work`, and
 `/get-involved`. Path-specific calls to action open `/inquiry?type=...` with
-the selected inquiry type prefilled. The inquiry form is demonstration-only:
-it validates the required choices, then discards the request without storing
-or emailing visitor information. Connect it to the approved database and
-email workflow before treating it as a live form.
+the selected inquiry type prefilled. The inquiry form stores valid submissions
+for staff to review. It attempts an SES acknowledgment after saving the inquiry
+and logs a delivery failure without affecting the saved inquiry. A success-page
+refresh does not resubmit the form.
+
+Production reuses the verified SES sender and region configured for newsletter
+mail. Set `INQUIRY_EMAIL_FROM` or `INQUIRY_EMAIL_REGION` to override them.
+The application role requires `ses:SendEmail` for that sender. Inquiry
+acknowledgments are independent of the submitter's newsletter preference.
+New inquiry assignments email the selected staff member if they can open the
+Admin inquiry queue. The link returns them to the inquiry after sign-in.
 
 Home-repair images supplied in `Background/` are resized to responsive WebP
 copies by `scripts/add-photo.py`. Confirm publication permission for each
@@ -337,3 +344,19 @@ can complete Cognito's device challenge after a correct password. Clearing
 the browser's cookies or reaching the expiry returns to email verification.
 Only deploy the pool's opt-in device configuration with an application
 release that supports it.
+
+#### Admin field report review
+
+In Admin → Record review, open a record and choose **Run review**. Editors
+and admins can check for missing metrics, notes, and photos and see up to
+five records with the same project, activity, date, and location. Staff
+decide whether any matching records are duplicates and save the review
+status separately.
+
+AI metric questions use the configured newsletter Bedrock model by default.
+Use `REPORT_REVIEW_BEDROCK_MODEL_ID` to select a different model or inference
+profile that the application role can invoke. Set
+`REPORT_REVIEW_BEDROCK_REGION` if needed. It defaults to the configured
+newsletter Bedrock region or `us-east-1`. The newsletter model and AWS role
+can be reused. The AI request includes only the pillar, activity type,
+metric names, and values. Running a review performs no database writes.

@@ -44,6 +44,8 @@ const {
 } = require('./services/newsletterLayout');
 const { photoReference, publicPhotoPath, renderReportPhoto } = require('./services/newsletterReportPhotos');
 const { createNewsletterDrafts } = require('./services/newsletterDraft');
+const { createReportReview } = require('./services/reportReview');
+const { createInquiryEmails } = require('./services/inquiryEmail');
 const universityProjects = require('./data/university-projects');
 const { getDocumentUrl, documentType } = require('./services/documentService');
 const { createNewsletterPdf } = require('./services/newsletterPdf');
@@ -142,8 +144,12 @@ app.locals.asset = (file) => {
 app.get('/health', (req, res) => res.json({ status: 'ok' }));
 
 const newsletters = createNewsletters(knex);
+const inquiryEmails = createInquiryEmails();
 app.use('/newsletters/unsubscribe', newsletters.unsubscribe);
-app.use('/admin', createAdminRouter(knex, staffMfa, passwordSetup, newsletters, createNewsletterDrafts()));
+app.use('/admin', createAdminRouter(
+  knex, staffMfa, passwordSetup, newsletters, createNewsletterDrafts(),
+  inquiryEmails?.notifyAssignment, createReportReview(),
+));
 
 app.get('/', (req, res) => res.render('pages/home', {
   ...content, ...publicPages, title: 'Home', isHome: true, currentPage: 'home',
@@ -360,11 +366,12 @@ app.get('/university-projects', (req, res) => {
 });
 
 app.get('/inquiry', (req, res) => {
+  res.set('Cache-Control', 'no-store');
   const requestedType = String(req.query.type || '').toLowerCase();
   const selectedType = inquiryTypes.includes(requestedType) ? requestedType : '';
   res.render('pages/inquiry', {
     ...content, ...publicPages, title: 'Contact SR&C', isHome: false,
-    currentPage: 'get-involved', selectedType, submitted: false, formError: '', givingRanges, selectedGivingRange: '',
+    currentPage: 'get-involved', selectedType, submitted: req.query.received === '1', formError: '', givingRanges, selectedGivingRange: '',
   });
 });
 
@@ -420,8 +427,9 @@ app.post('/inquiry', async (req, res) => {
   const sourcePage = String(req.body.sourcePage || '').trim().slice(0, 500) || null;
   const newsletter = req.body.newsletter === 'yes';
 
+  let inquiryId;
   try {
-    await knex.transaction(async (trx) => {
+    inquiryId = await knex.transaction(async (trx) => {
       const existing = await trx('User').where('UserEmail', email).first('Newsletter');
       if (existing) {
         await trx('User').where('UserEmail', email).update({
@@ -447,10 +455,7 @@ app.post('/inquiry', async (req, res) => {
       const inquiryId = typeof inserted[0] === 'object' ? inserted[0].InquiryID : inserted[0];
       await trx('InquiryPillar').insert(pillars.map((pillar) => ({ InquiryID: inquiryId, Pillar: pillar })));
       await trx('InquirySupportType').insert(supportTypes.map((supportType) => ({ InquiryID: inquiryId, SupportType: supportType })));
-    });
-    return res.render('pages/inquiry', {
-      ...content, ...publicPages, title: 'Contact SR&C', isHome: false,
-      currentPage: 'get-involved', selectedType, submitted: true, formError: '', givingRanges, selectedGivingRange: '',
+      return inquiryId;
     });
   } catch (error) {
     console.error('Inquiry submission failed:', error);
@@ -461,6 +466,15 @@ app.post('/inquiry', async (req, res) => {
       givingRanges, selectedGivingRange,
     });
   }
+
+  if (inquiryEmails) {
+    try {
+      await inquiryEmails.acknowledge(email);
+    } catch (error) {
+      console.error('Inquiry acknowledgment failed:', inquiryId, error.name);
+    }
+  }
+  return res.redirect(303, '/inquiry?received=1#inquiry-form');
 });
 app.use((req, res) => res.status(404).render('pages/not-found', { isHome: false }));
 
