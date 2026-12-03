@@ -19,6 +19,10 @@
         <label>New password<input type="password" name="password" autocomplete="new-password" minlength="<%= minimumPasswordLength %>" maxlength="256" required></label>
       <% } else { %>
         <label>Sign-in code<input type="text" name="code" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6" required></label>
+        <% if (typeof canRemember !== 'undefined' && canRemember) { %>
+          <label class="checkbox-row"><input type="checkbox" name="trustBrowser" value="yes"> <span>Trust this browser for 30 days</span></label>
+          <p class="form-hint">Use this on a browser only you use.</p>
+        <% } %>
       <% } %>
       <button type="submit" class="button button-primary"><%= passwordStep ? 'Continue' : 'Verify and sign in' %></button>
     </form>

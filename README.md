@@ -323,3 +323,14 @@ facts are cleared for publication, and can add public context and a cover
 photo. Staff email, raw notes, report files and field photos are excluded from
 the model request. The editor previews the email before saving a private
 draft. Publication and email delivery use the existing workflow.
+
+#### Remember a staff browser
+
+Set `STAFF_MFA_TRUST_BROWSER=true` after deploying the application, and
+configure the Cognito staff pool to use **User opt-in** device tracking with
+a challenge required on new devices. Email MFA remains required by the pool.
+Staff can opt in after a successful email code. For 30 days, their browser
+can complete Cognito's device challenge after a correct password. Clearing
+the browser's cookies or reaching the expiry returns to email verification.
+Only deploy the pool's opt-in device configuration with an application
+release that supports it.

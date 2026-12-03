@@ -34,6 +34,7 @@ test('Cognito requires email MFA and a matching, authorized staff account', asyn
   const newUsers = new Map();
   const delivered = [];
   let failInvitation = false;
+  let rememberedDevice = false;
   const pool = {
     AdminCreateUserConfig: { AllowAdminCreateUserOnly: true },
     EmailConfiguration: { EmailSendingAccount: 'DEVELOPER' },
@@ -70,10 +71,26 @@ test('Cognito requires email MFA and a matching, authorized staff account', asyn
         if (newUsers.get(AuthParameters.USERNAME)?.status === 'FORCE_CHANGE_PASSWORD') {
           return { ChallengeName: 'NEW_PASSWORD_REQUIRED', Session: 'temporary:' + AuthParameters.USERNAME };
         }
+        if (rememberedDevice && AuthParameters.DEVICE_KEY === 'us-east-2_rehearsal-device') {
+          return { ChallengeName: 'DEVICE_SRP_AUTH', Session: 'device-srp' };
+        }
         return { ChallengeName: 'EMAIL_OTP', Session: 'pending:' + AuthParameters.USERNAME };
       }
       case 'RespondToAuthChallengeCommand': {
         const { Session, ChallengeName, ChallengeResponses } = command.input;
+        if (ChallengeName === 'DEVICE_SRP_AUTH') {
+          assert.equal(Session, 'device-srp');
+          assert.match(ChallengeResponses.SRP_A, /^[a-f0-9]+$/);
+          return {
+            ChallengeName: 'DEVICE_PASSWORD_VERIFIER',
+            ChallengeParameters: { SRP_B: '2', SALT: 'ab', SECRET_BLOCK: 'aG9tZQ==' },
+          };
+        }
+        if (ChallengeName === 'DEVICE_PASSWORD_VERIFIER') {
+          assert.equal(Session, undefined);
+          assert.ok(ChallengeResponses.PASSWORD_CLAIM_SIGNATURE);
+          return { AuthenticationResult: { AccessToken: 'trusted-access-token' } };
+        }
         if (ChallengeName === 'NEW_PASSWORD_REQUIRED') {
           const email = ChallengeResponses.USERNAME;
           assert.equal(Session, 'temporary:' + email);
@@ -86,8 +103,20 @@ test('Cognito requires email MFA and a matching, authorized staff account', asyn
         if (ChallengeResponses.EMAIL_OTP_CODE !== '624508') {
           throw Object.assign(new Error('invalid code'), { name: 'CodeMismatchException' });
         }
-        return { AuthenticationResult: { AccessToken: 'test-access-token' } };
+        const result = { AccessToken: 'test-access-token' };
+        if (pool.DeviceConfiguration) {
+          result.NewDeviceMetadata = { DeviceKey: 'us-east-2_rehearsal-device', DeviceGroupKey: 'device-group' };
+        }
+        return { AuthenticationResult: result };
       }
+      case 'ConfirmDeviceCommand':
+        assert.equal(command.input.AccessToken, 'test-access-token');
+        assert.ok(command.input.DeviceSecretVerifierConfig.PasswordVerifier);
+        return { UserConfirmationNecessary: true };
+      case 'UpdateDeviceStatusCommand':
+        assert.equal(command.input.DeviceRememberedStatus, 'remembered');
+        rememberedDevice = true;
+        return {};
       case 'AdminGetUserCommand': {
         const email = command.input.Username;
         const created = newUsers.get(email);
@@ -183,7 +212,7 @@ test('Cognito requires email MFA and a matching, authorized staff account', asyn
   const origin = 'http://127.0.0.1:' + server.address().port;
   const mfa = createStaffMfa({
     STAFF_MFA_POOL_ID: 'us-east-2_sandbox', STAFF_MFA_CLIENT_ID: 'sandbox',
-    STAFF_MFA_CLIENT_SECRET: 'sandbox-test-secret', STAFF_MFA_ORIGIN: origin,
+    STAFF_MFA_CLIENT_SECRET: 'sandbox-test-secret', STAFF_MFA_ORIGIN: origin, STAFF_MFA_TRUST_BROWSER: 'true',
   });
   app.use('/staff-auth', mfa.router({
     admin: (req, res, email) => signInAdminWithMfa(db, req, res, email),
@@ -206,8 +235,8 @@ test('Cognito requires email MFA and a matching, authorized staff account', asyn
     return sessionCookie(result, 'staff_mfa_flow');
   };
   const callback = (employee, cookie) => request('/staff-auth/callback?state=example-state&code=' + employee, cookie);
-  const passwordLogin = (password = testPassword) => fetch(origin + '/admin/login', {
-    method: 'POST', headers: { Origin: origin }, body: new URLSearchParams({ email: 'admin@example.test', password }),
+  const passwordLogin = (password = testPassword, cookie = '') => fetch(origin + '/admin/login', {
+    method: 'POST', headers: { Origin: origin, Cookie: cookie }, body: new URLSearchParams({ email: 'admin@example.test', password }),
     redirect: 'manual',
   });
   const submitCode = (cookie, csrf, code) => fetch(origin + '/staff-auth/verify', {
@@ -342,6 +371,35 @@ test('Cognito requires email MFA and a matching, authorized staff account', asyn
     const readyAdmin = await postForm('/staff-password/setup', firstAdminCookie, { csrf: adminCsrf, password: changedPassword });
     assert.equal(readyAdmin.headers.get('location'), '/admin');
     assert.equal((await request('/admin/test-protected', sessionCookie(readyAdmin, 'admin_session'))).status, 204);
+
+    pool.DeviceConfiguration = { ChallengeRequiredOnNewDevice: true, DeviceOnlyRememberedOnUserPrompt: true };
+    const untrusted = sessionCookie(await passwordLogin(), 'staff_mfa_pending');
+    const enrollmentPage = await (await request('/staff-auth/verify', untrusted)).text();
+    assert.match(enrollmentPage, /Trust this browser for 30 days/);
+    const optedIn = await postForm('/staff-auth/verify', untrusted, {
+      csrf: await readCsrf(untrusted), code: '624508', trustBrowser: 'yes',
+    });
+    const browser = sessionCookie(optedIn, 'staff_trusted_browser');
+    assert.ok(browser);
+    assert.match(optedIn.headers.getSetCookie().find((value) => value.startsWith(browser)), /Max-Age=2592000.*HttpOnly.*SameSite=Strict/);
+    assert.equal((await passwordLogin('incorrect-password', browser)).status, 401);
+    const trusted = await passwordLogin(testPassword, browser);
+    assert.equal(sessionCookie(trusted, 'admin_session'), undefined);
+    const finish = await request('/staff-auth/verify', sessionCookie(trusted, 'staff_mfa_pending'));
+    assert.equal(finish.headers.get('location'), '/admin');
+    assert.ok(sessionCookie(finish, 'admin_session'));
+    assert.equal(sessionCookie(finish, 'staff_trusted_browser'), undefined);
+    const tampered = browser.slice(0, -8) + 'aaaaaaaa';
+    const failedTrust = sessionCookie(await passwordLogin(testPassword, tampered), 'staff_mfa_pending');
+    assert.match(await (await request('/staff-auth/verify', failedTrust)).text(), /Enter your sign-in code/);
+    const now = Date.now();
+    const clock = mock.method(Date, 'now', () => now + 30 * 24 * 60 * 60 * 1000 + 10);
+    try {
+      const expired = sessionCookie(await passwordLogin(testPassword, browser), 'staff_mfa_pending');
+      assert.match(await (await request('/staff-auth/verify', expired)).text(), /Enter your sign-in code/);
+    } finally {
+      clock.mock.restore();
+    }
 
     poolMfa.SoftwareTokenMfaConfiguration = { Enabled: true };
     assert.equal((await request('/staff-auth/start/admin')).headers.get('location'), '/admin/login?mfa=failed');
