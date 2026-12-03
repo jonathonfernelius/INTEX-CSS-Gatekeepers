@@ -1,0 +1,88 @@
+<%- include('../partials/head') %>
+<%
+  const month = (value) => value ? new Date(value).toLocaleDateString('en-US', { month: 'long', year: 'numeric', timeZone: 'UTC' }) : '';
+  const plural = (n, word) => n + ' ' + word + (n === 1 ? '' : 's');
+  const noticeIsError = ['invalid', 'busy', 'unavailable'].includes(subscribe);
+%>
+<section class="nl-page" aria-labelledby="page-heading">
+  <div class="nl-wrap">
+    <header class="nl-head">
+      <div>
+        <h1 id="page-heading">Newsletters</h1>
+        <p><%= description %> Open any issue to read it here.</p>
+      </div>
+
+      <form class="nl-sub" id="subscribe" method="post" action="/newsletters/subscribe">
+        <h2>Get the next issue</h2>
+        <p>A short email when we publish. No inquiry needed.</p>
+        <% if (subscribe) { %>
+          <p class="nl-sub-notice<%= noticeIsError ? ' is-error' : '' %>" role="<%= noticeIsError ? 'alert' : 'status' %>"><%= subscribeNotices[subscribe] %></p>
+        <% } %>
+        <% if (subscribe !== 'done') { %>
+          <div class="nl-sub-row">
+            <label class="visually-hidden" for="subscribe-email">Email address</label>
+            <input id="subscribe-email" type="email" name="email" placeholder="you@example.com" autocomplete="email" required maxlength="254">
+            <button type="submit">Subscribe</button>
+          </div>
+          <div class="nl-hp" aria-hidden="true"><label>Leave this empty<input type="text" name="website" tabindex="-1" autocomplete="off"></label></div>
+          <small>We’ll send one email to confirm. Unsubscribe anytime.</small>
+        <% } %>
+      </form>
+    </header>
+
+    <div class="nl-shelf-head">
+      <h2>All issues</h2>
+      <% if (issues.length) { %><span><%= plural(issues.length, 'issue') %></span><% } %>
+    </div>
+
+    <% if (documentError) { %>
+      <p class="nl-empty" role="alert"><%= documentError %></p>
+    <% } else if (!issues.length) { %>
+      <p class="nl-empty">No newsletters have been published yet. Subscribe above to get the first one.</p>
+    <% } else { %>
+      <ul class="nl-shelf">
+        <% issues.forEach((issue, index) => { %>
+          <li>
+            <a class="nl-issue"
+               href="<%= issue.web ? '/documents/' + issue.id + '/view' : issue.pdfOnly ? '/newsletters/' + issue.id + '/pdf' : '/documents/' + issue.id + '/view' %>"
+               <% if (issue.web) { %>data-reader="/documents/<%= issue.id %>/view?embed=1" data-pdf="/newsletters/<%= issue.id %>/pdf" data-title="<%= issue.title %>" data-date="<%= month(issue.publishedAt) %>"<% } else { %>target="_blank" rel="noopener"<% } %>
+               aria-label="<%= issue.web ? 'Read' : 'Open' %> <%= issue.title %><%= issue.publishedAt ? ', ' + month(issue.publishedAt) : '' %>">
+              <span class="nl-paper" aria-hidden="true">
+                <span class="nl-paper-logo">Solomon <i></i> Rise &amp; Care</span>
+                <% if (index === 0) { %><span class="nl-new">Latest</span><% } %>
+                <span class="nl-cover<%= issue.cover ? '' : ' is-plain' %>">
+                  <% if (issue.cover) { %><img src="<%= issue.cover %>" alt="" loading="<%= index < 3 ? 'eager' : 'lazy' %>"><% } %>
+                  <span class="nl-cover-words"><span class="nl-kicker"><%= issue.web ? 'Field notes' : 'PDF newsletter' %></span><span class="nl-cover-title"><%= issue.title %></span></span>
+                </span>
+                <% if (issue.excerpt) { %><span class="nl-paper-text"><%= issue.excerpt %></span><% } %>
+              </span>
+              <span class="nl-meta">
+                <span>
+                  <b><%= month(issue.publishedAt) || 'Newsletter' %></b>
+                  <small><%= issue.web ? [issue.stories ? plural(issue.stories, 'story') : '', plural(issue.minutes, 'min') + ' read'].filter(Boolean).join(' · ') : 'PDF' %></small>
+                </span>
+                <span class="nl-read"><%= issue.web ? 'Read' : 'Open PDF' %> <span aria-hidden="true">→</span></span>
+              </span>
+            </a>
+          </li>
+        <% }) %>
+      </ul>
+    <% } %>
+  </div>
+</section>
+
+<dialog class="nl-reader" id="nl-reader" aria-labelledby="nl-reader-title">
+  <div class="nl-reader-bar">
+    <span><b id="nl-reader-title"></b><small id="nl-reader-date"></small></span>
+    <span class="nl-reader-tools">
+      <a id="nl-reader-pdf" class="hide-sm" href="#">Download PDF</a>
+      <a id="nl-reader-page" class="hide-sm" href="#">Open full page</a>
+      <button type="button" class="x" data-close aria-label="Close" autofocus>×</button>
+    </span>
+  </div>
+  <iframe id="nl-reader-frame" title="Newsletter issue" src="about:blank"></iframe>
+  <div class="nl-reader-foot">
+    <a href="#subscribe" data-close>Get the next issue by email</a>
+  </div>
+</dialog>
+<%- include('../partials/footer') %>

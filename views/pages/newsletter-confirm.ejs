@@ -1,0 +1,21 @@
+<%- include('../partials/head') %>
+<section class="nl-page nl-confirm" aria-labelledby="page-heading">
+  <div class="nl-wrap">
+    <div class="nl-confirm-card">
+      <% if (email) { %>
+        <h1 id="page-heading">Confirm your subscription</h1>
+        <p>Get Solomon Rise &amp; Care newsletters at <strong><%= email %></strong>. We’ll send a short email when we publish, and every issue has an unsubscribe link.</p>
+        <form method="post" action="/newsletters/subscribe/confirm">
+          <input type="hidden" name="token" value="<%= token %>">
+          <button class="nl-button" type="submit">Confirm subscription</button>
+        </form>
+        <p class="nl-confirm-small">Didn’t ask for this? Close this page and nothing will change.</p>
+      <% } else { %>
+        <h1 id="page-heading">This link has expired</h1>
+        <p>Confirmation links work for 3 days. Enter your email again and we’ll send a new one.</p>
+        <a class="nl-button" href="/newsletters#subscribe">Back to newsletters</a>
+      <% } %>
+    </div>
+  </div>
+</section>
+<%- include('../partials/footer') %>

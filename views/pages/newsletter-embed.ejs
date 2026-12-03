@@ -1,0 +1,37 @@
+<%# One issue inside the reader on /newsletters: the issue alone, no site header or footer. %>
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex">
+  <title><%= title %> | Solomon Rise & Care</title>
+  <base target="_top">
+  <style>
+    body { margin: 0; padding: 24px 16px 40px; background: #f1f3f6; color: #233547; font: 17px/1.65 Georgia, 'Times New Roman', serif; }
+    .issue { max-width: 632px; margin: 0 auto; overflow: hidden; border-radius: 8px; background: #fff; }
+    .issue-masthead { display: block; width: 168px; height: auto; margin: 0 auto; padding: 26px 0 22px; }
+    .issue-plain { padding: 8px 32px 36px; }
+    .issue-plain h1 { margin: 0 0 18px; color: #142c44; font: 400 2rem/1.15 Georgia, serif; }
+    .issue-plain h2 { margin: 26px 0 6px; color: #142c44; font: 400 1.4rem/1.2 Georgia, serif; }
+    img { max-width: 100%; height: auto; }
+    @media (max-width: 520px) { body { padding: 0; } .issue { border-radius: 0; } .issue-plain { padding: 4px 20px 28px; } }
+  </style>
+</head>
+<body>
+  <div class="issue">
+    <img class="issue-masthead" src="/img/newsletters/masthead.png" alt="Solomon Rise &amp; Care">
+    <% if (editorialHtml) { %>
+      <%- editorialHero %>
+      <%- editorialHtml %>
+    <% } else { %>
+      <div class="issue-plain">
+        <h1><%= title %></h1>
+        <% for (const section of sections) { %>
+          <% if (section.heading) { %><h2><%= section.text %></h2><% } else { %><p style="white-space:pre-line"><%= section.text %></p><% } %>
+        <% } %>
+      </div>
+    <% } %>
+  </div>
+</body>
+</html>

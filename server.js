@@ -47,6 +47,7 @@ const { createNewsletterDrafts } = require('./services/newsletterDraft');
 const { createAdminOverview } = require('./services/adminOverview');
 const { createOverviewCache } = require('./services/adminOverviewCache');
 const { createInquiryEmails } = require('./services/inquiryEmail');
+const { createNewsletterSignup, normalizeEmail } = require('./services/newsletterSignup');
 const universityProjects = require('./data/university-projects');
 const { getDocumentUrl, documentType } = require('./services/documentService');
 const { getFieldImpact } = require('./services/fieldImpact');
@@ -147,6 +148,7 @@ app.get('/health', (req, res) => res.json({ status: 'ok' }));
 
 const newsletters = createNewsletters(knex);
 const inquiryEmails = createInquiryEmails();
+const newsletterSignup = createNewsletterSignup();
 const reviewOverview = createAdminOverview();
 const overviewCache = fieldDb ? createOverviewCache(knex, reviewOverview) : null;
 app.use('/newsletters/unsubscribe', newsletters.unsubscribe);
@@ -248,14 +250,104 @@ async function renderDocuments(req, res, category, title, description) {
   }
 }
 
-app.get('/newsletters', (req, res) => {
-  return renderDocuments(
-    req,
-    res,
-    'newsletters',
-    'Newsletters',
-    'Stay connected with Solomon Rise & Care through our latest news, stories, and updates.'
-  );
+// Newsletters: every published issue as a small "paper" preview. Web issues
+// open in a reader on the page; PDF-only issues open the PDF.
+const issueWords = (layout) => [...(layout.introduction || []), ...(layout.stories || []).flatMap((story) => [story.title, ...story.paragraphs])]
+  .join(' ').split(/\s+/).filter(Boolean).length;
+function issueCard(document) {
+  const card = {
+    id: document.DocumentID, title: document.Title, description: document.Description || '',
+    publishedAt: document.PublishedAt, web: Boolean(document.NewsletterEmailBody),
+    pdfOnly: !document.NewsletterEmailBody && /\.pdf$/i.test(document.OriginalFilename || ''),
+    cover: '', excerpt: document.Description || '', stories: 0, minutes: 0,
+  };
+  if (!card.web) return card;
+  const layout = newsletterLayout(document.NewsletterEmailBody,
+    (ref, variant) => publicPhotoPath(document.DocumentID, ref, variant));
+  const photo = layout.cover;
+  if (photo) card.cover = photo.reference ? photo.reportPhotoPath(photo.reference, 'story') || '' : photo.path.replace(/\.jpg$/, '-story.jpg');
+  const intro = (layout.introduction || layout.sections?.filter((item) => !item.heading).map((item) => item.text) || []).join(' ').replace(/\s+/g, ' ').trim();
+  card.excerpt = intro.length > 190 ? intro.slice(0, 190).replace(/\s+\S*$/, '') + '…' : intro || card.excerpt;
+  card.stories = (layout.stories || []).length;
+  card.minutes = Math.max(1, Math.round(issueWords(layout.styled ? layout : { introduction: layout.sections.map((item) => item.text) }) / 200));
+  return card;
+}
+
+const subscribeNotices = {
+  sent: 'Check your inbox. We sent a link to confirm your subscription.',
+  done: 'You’re subscribed. The next issue will come to your inbox.',
+  invalid: 'Enter a valid email address.',
+  busy: 'Too many sign-up attempts. Try again later.',
+  unavailable: 'Sign-up isn’t available right now. Please try again later.',
+};
+
+app.get('/newsletters', async (req, res) => {
+  const view = {
+    ...content, ...publicPages, title: 'Newsletters', isHome: false, currentPage: 'newsletters', newsletterPage: true,
+    description: 'Field notes from Solomon Rise & Care: what we built, who it reached, and what’s next.',
+    issues: [], documentError: '', subscribe: Object.hasOwn(subscribeNotices, req.query.subscribe) ? req.query.subscribe : '',
+    subscribeNotices,
+  };
+  try {
+    const documents = await knex('Document')
+      .select('DocumentID', 'Title', 'Description', 'PublishedAt', 'OriginalFilename', 'NewsletterEmailBody')
+      .where({ Category: 'newsletters', IsPublished: true })
+      .orderBy('PublishedAt', 'desc');
+    view.issues = documents.map(issueCard);
+    return res.render('pages/newsletters', view);
+  } catch (error) {
+    console.error('Newsletter list failed:', error.code || error.name);
+    view.documentError = 'Newsletters are temporarily unavailable. Please try again later.';
+    return res.status(503).render('pages/newsletters', view);
+  }
+});
+
+// Subscribe without an inquiry: send a confirmation link first.
+app.post('/newsletters/subscribe', async (req, res) => {
+  const back = (state) => res.redirect(303, '/newsletters?subscribe=' + state + '#subscribe');
+  if (String(req.body.website || '')) return back('sent'); // filled-in honeypot: a bot
+  const email = normalizeEmail(req.body.email);
+  if (!email) return back('invalid');
+  const localPreview = !inquiryEmails && process.env.NODE_ENV !== 'production';
+  if (!newsletterSignup || (!inquiryEmails && !localPreview)) return back('unavailable');
+  if (!newsletterSignup.allow('ip:' + req.ip) || !newsletterSignup.allow('email:' + email)) return back('busy');
+  const origin = inquiryEmails?.origin || req.protocol + '://' + req.get('host');
+  const link = origin + '/newsletters/subscribe/confirm?token=' + encodeURIComponent(newsletterSignup.tokenFor(email));
+  try {
+    if (inquiryEmails) await inquiryEmails.confirmNewsletter(email, link);
+    else console.log('Newsletter confirmation link (local only, no email sender configured):', link);
+  } catch (error) {
+    console.error('Newsletter confirmation email failed:', error.name);
+    return back('unavailable');
+  }
+  return back('sent');
+});
+
+// The link shows a button rather than subscribing on open, so email
+// scanners that follow links can't subscribe anyone.
+app.get('/newsletters/subscribe/confirm', (req, res) => {
+  res.set('Cache-Control', 'no-store');
+  const token = String(req.query.token || '');
+  const email = newsletterSignup?.emailFromToken(token) || '';
+  return res.status(email ? 200 : 400).render('pages/newsletter-confirm', {
+    ...content, ...publicPages, title: 'Confirm your subscription', isHome: false, currentPage: 'newsletters', newsletterPage: true,
+    email, token,
+  });
+});
+app.post('/newsletters/subscribe/confirm', async (req, res) => {
+  try {
+    const email = newsletterSignup ? await newsletterSignup.confirm(knex, req.body.token) : '';
+    if (!email) {
+      return res.status(400).render('pages/newsletter-confirm', {
+        ...content, ...publicPages, title: 'Confirm your subscription', isHome: false, currentPage: 'newsletters', newsletterPage: true,
+        email: '', token: '',
+      });
+    }
+    return res.redirect(303, '/newsletters?subscribe=done#subscribe');
+  } catch (error) {
+    console.error('Newsletter confirmation failed:', error.code || error.name);
+    return res.redirect(303, '/newsletters?subscribe=unavailable#subscribe');
+  }
 });
 
 app.get('/governance', (req, res) => {
@@ -292,7 +384,8 @@ app.get('/documents/:id/view', async (req, res) => {
     if (document.Category === 'newsletters' && document.NewsletterEmailBody) {
       const layout = newsletterLayout(document.NewsletterEmailBody,
         (ref, variant) => publicPhotoPath(document.DocumentID, ref, variant));
-      return res.render('pages/newsletter-issue', {
+      if (req.query.embed === '1') res.set('X-Frame-Options', 'SAMEORIGIN');
+      return res.render(req.query.embed === '1' ? 'pages/newsletter-embed' : 'pages/newsletter-issue', {
         ...content, ...publicPages, title: document.Title, isHome: false, currentPage: 'newsletters',
         documentId: document.DocumentID,
         sections: layout.sections,
