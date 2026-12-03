@@ -71,9 +71,12 @@ function createStaffMfa(env = process.env) {
     ]);
     if (!pool?.AdminCreateUserConfig?.AllowAdminCreateUserOnly || pool.UsernameAttributes?.length || pool.AliasAttributes?.length
       || pool.Policies?.SignInPolicy?.AllowedFirstAuthFactors?.some((factor) => factor !== 'PASSWORD')
-      || mfa.MfaConfiguration !== 'ON' || !mfa.SoftwareTokenMfaConfiguration?.Enabled
-      || mfa.SmsMfaConfiguration || mfa.EmailMfaConfiguration) {
-      throw new Error('The staff pool must be invite-only, use usernames, and require authenticator-app MFA exclusively.');
+      || pool.EmailConfiguration?.EmailSendingAccount !== 'DEVELOPER'
+      || mfa.MfaConfiguration !== 'ON' || !mfa.EmailMfaConfiguration
+      || mfa.SmsMfaConfiguration || mfa.SoftwareTokenMfaConfiguration?.Enabled
+      || mfa.WebAuthnConfiguration?.FactorConfiguration === 'MULTI_FACTOR_WITH_USER_VERIFICATION'
+      || pool.DeviceConfiguration) {
+      throw new Error('The staff pool must be invite-only, use usernames, and require email MFA through Amazon SES at sign-in.');
     }
   }
 
@@ -82,7 +85,7 @@ function createStaffMfa(env = process.env) {
       const user = await cognito.send(new AdminGetUserCommand({ UserPoolId: poolId, Username: email }));
       const attributes = Object.fromEntries((user.UserAttributes || []).map(({ Name, Value }) => [Name, Value]));
       if (user.Username !== email || !user.Enabled || attributes.email !== email || attributes.email_verified !== 'true') return null;
-      return { subject: attributes.sub, enrolled: user.UserMFASettingList?.includes('SOFTWARE_TOKEN_MFA') === true, status: user.UserStatus };
+      return { subject: attributes.sub, enrolled: user.UserMFASettingList?.includes('EMAIL_OTP') === true, status: user.UserStatus };
     } catch (error) {
       if (error.name === 'UserNotFoundException') return null;
       throw error;
@@ -95,6 +98,7 @@ function createStaffMfa(env = process.env) {
     if (!account?.subject || !['CONFIRMED', 'FORCE_CHANGE_PASSWORD'].includes(account.status)) {
       return 'Invite this employee in Cognito first. Use their exact staff email as the username and verify their work email before enabling MFA.';
     }
+    if (!account.enrolled) return 'Enable email MFA for this employee in Cognito before requiring it here.';
     return '';
   }
 

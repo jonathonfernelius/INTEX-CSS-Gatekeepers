@@ -253,7 +253,7 @@ function createAdminRouter(db, staffMfa) {
 
   router.get('/login', (req, res) => res.render('admin/login', {
     title: 'Admin sign in',
-    error: req.query.mfa === 'failed' ? 'Authenticator sign-in could not be completed. Try again or contact the SR&C office.' : '',
+    error: req.query.mfa === 'failed' ? 'Email code sign-in could not be completed. Try again or contact the SR&C office.' : '',
   }));
 
   router.post('/login', async (req, res, next) => {
@@ -274,7 +274,7 @@ function createAdminRouter(db, staffMfa) {
       if (staff.StaffMFA) {
         return res.status(403).render('admin/login', {
           title: 'Admin sign in',
-          error: staffMfa ? 'Use Sign in with authenticator for this account.' : 'Authenticator sign-in is temporarily unavailable. Contact the SR&C office.',
+          error: staffMfa ? 'Use Sign in with email code for this account.' : 'Email code sign-in is temporarily unavailable. Contact the SR&C office.',
         });
       }
       lockouts.delete(email);

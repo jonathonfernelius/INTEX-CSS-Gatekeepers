@@ -260,9 +260,9 @@
   function renderLoginOffline() {
     $('#login-offline').hidden = navigator.onLine;
     $('#login-btn').disabled = !navigator.onLine;
-    $('#authenticator-sign-in').hidden = !navigator.onLine || !signInOptions.authenticator;
+    $('#email-code-sign-in').hidden = !navigator.onLine || !signInOptions.emailCode;
   }
-  var signInOptions = { authenticator: false, password: true };
+  var signInOptions = { emailCode: false, password: true };
   async function refreshSignInOptions() {
     if (!navigator.onLine) return;
     try {
@@ -275,8 +275,8 @@
       // Keep the existing sign-in choices when the connection drops.
     }
   }
-  function showAuthenticatorError(message) {
-    var box = $('#authenticator-error');
+  function showEmailCodeError(message) {
+    var box = $('#email-code-error');
     box.textContent = message;
     box.hidden = false;
   }
@@ -284,7 +284,7 @@
     store('srca-profile', { name: body.name, email: body.email, role: body.role });
     store('srca-last-email', body.email);
   }
-  async function finishAuthenticatorLogin() {
+  async function finishEmailCodeLogin() {
     var hash = location.hash;
     if (hash !== '#mfa-complete' && hash !== '#mfa-error') return;
     if (hash === '#mfa-complete') {
@@ -299,7 +299,7 @@
         // Keep local drafts and show the sign-in screen.
       }
     }
-    showAuthenticatorError('Authenticator sign-in could not be completed. Try again or contact the SR&C office.');
+    showEmailCodeError('Email code sign-in could not be completed. Try again or contact the SR&C office.');
     history.replaceState(null, '', '#profile');
   }
   ['online', 'offline'].forEach(function (type) {
@@ -964,7 +964,7 @@
     localStorage.removeItem('srca-profile');
     $('#profile-form').password.value = '';
     $('#profile-form [data-error]').hidden = true;
-    $('#authenticator-error').hidden = true;
+    $('#email-code-error').hidden = true;
     go('#profile');
   }
 
@@ -1006,7 +1006,7 @@
   // ---------- Sending ----------
 
   function promptSyncLogin() {
-    showAuthenticatorError('Sign in again to send your saved reports.');
+    showEmailCodeError('Sign in again to send your saved reports.');
     refreshSignInOptions();
     go('#profile');
   }
@@ -1363,7 +1363,7 @@
 
   async function init() {
     refreshSignInOptions();
-    await finishAuthenticatorLogin();
+    await finishEmailCodeLogin();
     options = await (await fetch('options.json')).json();
     options.provinces.forEach(function (p) { $('#province-input').appendChild(el('option', { value: p, text: p })); });
     localStorage.removeItem('srca-draft'); // drafts from the earlier version lived here

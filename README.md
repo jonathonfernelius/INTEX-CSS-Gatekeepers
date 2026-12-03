@@ -212,24 +212,29 @@ Admin and field sessions are held in process memory and expire on restart.
 The field-app upload flow also needs photo consent enforcement before staff
 collect real beneficiary data.
 
-### Staff authenticator sign-in
+### Staff email code sign-in
 
 The optional Cognito integration uses the existing `StaffEmail`, `Clearance`,
 and `StaffMFA` columns. The staff checkbox requires Cognito sign-in for that
-row. Cognito manages its own credentials and authenticator enrollment. The
+row. Cognito checks the employee's password and emails a one-time code. The
 app rechecks the Aurora staff row when it grants a session and when staff use
 it. Existing schema, migrations, staff keys, and field report storage need no
 changes. With all Cognito settings absent, the existing demo sign-ins remain
 available for accounts that have MFA off.
 
-1. Create a dedicated Cognito user pool in the sandbox. Disable self-sign-up
-   and use ordinary usernames with no email/phone sign-in aliases. Allow
-   passwords as the first factor and require authenticator-app MFA (TOTP)
-   exclusively. Use Cognito managed login for the staff app.
+1. Create a dedicated Cognito Essentials user pool for staff. Disable
+   self-sign-up and use ordinary usernames with no email or phone aliases.
+   Configure Amazon SES as the email provider using a verified organization
+   sender. Keep passwords as the first factor and require email MFA. Disable
+   remembered devices and other MFA factors. Use admin-only account recovery
+   so password resets don't rely on the same inbox as MFA.
 2. Create a confidential Cognito web app client with a client secret and
    Cognito as its only identity provider. Allow the authorization code flow
    and the `openid` and `email` scopes. Add
-   `<site-origin>/staff-auth/callback` as the exact allowed callback.
+   `<site-origin>/staff-auth/callback` as the exact allowed callback. Use
+   Managed Login branding with the SR&C mark (`public/img/mark-navy.svg`),
+   navy buttons (`#14304f`), and the light background (`#f6f7f9`). Cognito
+   controls the hosted password and code forms.
 3. Set `STAFF_MFA_POOL_ID`, `STAFF_MFA_CLIENT_ID`, and
    `STAFF_MFA_ORIGIN` (the HTTPS site origin without a trailing slash).
    Set `STAFF_MFA_CLIENT_SECRET` through the environment's secret store.
@@ -240,13 +245,16 @@ available for accounts that have MFA off.
 4. Invite each test employee in Cognito with their exact lowercase Aurora
    staff email as both the immutable username and the email attribute.
    Mark the address verified only after checking it belongs to that employee.
-   Enable the MFA checkbox once the account exists. The employee sets their
-   Cognito password and enrolls their authenticator over a connection.
+   Set the employee's Cognito MFA preference to email with
+   `AdminSetUserMFAPreference` before enabling the MFA checkbox. The employee
+   sets their Cognito password and enters the code sent to their staff email.
    Disable or remove the old Cognito identity before reassigning any staff
    email address. Complete account recovery in Cognito through the office.
 5. Pilot with one test admin and one FieldStaff account. Keep a separately
    provisioned admin available during rollout. Verify the old password form
-   cannot open an MFA-required account, and confirm that a field draft stays
+   cannot open an MFA-required account. Verify that SES delivers a code to
+   each pilot inbox and that the Cognito code screen uses the SR&C style.
+   Confirm that a field draft stays
    on the device during a dropped connection or session expiry. Reconnect,
    sign in, and verify the report syncs.
 

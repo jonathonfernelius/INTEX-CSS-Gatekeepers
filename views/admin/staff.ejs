@@ -14,8 +14,8 @@
       <p class="form-hint clearance-help">Admin manages staff and exports. Editor updates inquiries and field reviews. Viewer has read-only access. FieldStaff is intended for field-app access. None blocks online sign-in and sync while keeping this record for history.</p>
       <label>Password<input name="password" type="password" minlength="12" maxlength="256" autocomplete="new-password" required></label>
       <p class="form-hint">The password is salted and hashed before it is stored. It cannot be viewed later.</p>
-      <label class="checkbox-row"><input type="checkbox" name="StaffMFA" value="true" <%= form.StaffMFA ? 'checked' : '' %> <%= staffMfaAvailable ? '' : 'disabled' %>><span>Require authenticator MFA</span></label>
-      <p class="form-hint"><%= staffMfaAvailable ? 'Invite the employee in Cognito before requiring MFA.' : 'Cognito staff sign-in is unavailable.' %></p>
+      <label class="checkbox-row"><input type="checkbox" name="StaffMFA" value="true" <%= form.StaffMFA ? 'checked' : '' %> <%= staffMfaAvailable ? '' : 'disabled' %>><span>Require email code at sign-in</span></label>
+      <p class="form-hint"><%= staffMfaAvailable ? 'Verify the employee’s email and enable email MFA in Cognito first.' : 'Cognito staff sign-in is unavailable.' %></p>
       <button class="button button-primary" type="submit">Create staff account</button>
     </form>
   </section>

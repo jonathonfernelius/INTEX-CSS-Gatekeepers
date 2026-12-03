@@ -361,7 +361,7 @@ function verify(res, email, password) {
 async function login(req, res, db, staffMfaEnabled) {
   const body = await readJson(req, res);
   if (!body) return;
-  if (staffMfaEnabled && !pilotEmail) return send(res, 403, { error: 'Use Sign in with authenticator.' });
+  if (staffMfaEnabled && !pilotEmail) return send(res, 403, { error: 'Use Sign in with email code.' });
   const person = verify(res, body.email, body.password);
   if (!person) return;
   const headers = {};
@@ -374,7 +374,7 @@ async function login(req, res, db, staffMfaEnabled) {
     if (!access || access.Clearance === 'None') {
       return send(res, 403, { error: 'This staff account does not have access to the field app' });
     }
-    if (access.StaffMFA) return send(res, 403, { error: 'Use Sign in with authenticator for this account.' });
+    if (access.StaffMFA) return send(res, 403, { error: 'Use Sign in with email code for this account.' });
     headers['Set-Cookie'] = issueSession(req, person, false);
   }
   send(res, 200, { name: person.name, email: person.email, role: person.role }, headers);
@@ -463,7 +463,7 @@ async function handler(req, res, db, staffMfaEnabled = false) {
 
     if (pathname === '/health') return send(res, 200, { status: 'ok' });
     if (pathname === '/api/sign-in-options' && req.method === 'GET') {
-      return send(res, 200, { authenticator: staffMfaEnabled, password: !staffMfaEnabled || Boolean(pilotEmail) }, { 'Cache-Control': 'no-store' });
+      return send(res, 200, { emailCode: staffMfaEnabled, password: !staffMfaEnabled || Boolean(pilotEmail) }, { 'Cache-Control': 'no-store' });
     }
     if (pathname === '/api/session' && req.method === 'GET') {
       const person = await authorizedFieldSession(req, res, db, staffMfaEnabled);

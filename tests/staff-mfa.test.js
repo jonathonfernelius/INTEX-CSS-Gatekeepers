@@ -17,7 +17,7 @@ const { createStaffMfa } = require('../services/staffMfa');
 const { createAdminRouter, signInAdminWithMfa } = require('../admin/router');
 const field = require('../field-app/server');
 
-test('Cognito requires an enrolled authenticator and a matching, authorized staff account', async () => {
+test('Cognito requires email MFA and a matching, authorized staff account', async () => {
   const records = {
     'admin@example.test': { StaffEmail: 'admin@example.test', StaffFirst: 'Test', StaffLast: 'Admin', Clearance: 'Admin', StaffMFA: true },
     'employee@example.test': { StaffEmail: 'employee@example.test', StaffFirst: 'Test', StaffLast: 'Employee', Clearance: 'FieldStaff', StaffMFA: true },
@@ -27,21 +27,23 @@ test('Cognito requires an enrolled authenticator and a matching, authorized staf
   const testPassword = 'sandbox-only-test-password';
   records['admin@example.test'].StaffPasswordHash = salt.toString('hex') + ':' + scryptSync(testPassword, salt, 64).toString('hex');
   let poolAllowsRegistration = false;
+  const poolMfa = { MfaConfiguration: 'ON', EmailMfaConfiguration: { Subject: 'Sign-in code' } };
   let grants = 0;
   const pool = {
     AdminCreateUserConfig: { AllowAdminCreateUserOnly: true },
+    EmailConfiguration: { EmailSendingAccount: 'DEVELOPER' },
   };
   mock.method(CognitoIdentityProviderClient.prototype, 'send', async (command) => {
     switch (command.constructor.name) {
       case 'DescribeUserPoolCommand':
         return { UserPool: poolAllowsRegistration ? { AdminCreateUserConfig: { AllowAdminCreateUserOnly: false } } : pool };
       case 'GetUserPoolMfaConfigCommand':
-        return { MfaConfiguration: 'ON', SoftwareTokenMfaConfiguration: { Enabled: true } };
+        return poolMfa;
       case 'AdminGetUserCommand': {
         const email = command.input.Username;
         return {
           Username: email, Enabled: true, UserStatus: 'CONFIRMED',
-          UserMFASettingList: email.startsWith('unconfirmed') ? [] : ['SOFTWARE_TOKEN_MFA'],
+          UserMFASettingList: email.startsWith('unconfirmed') ? ['SOFTWARE_TOKEN_MFA'] : ['EMAIL_OTP'],
           UserAttributes: [{ Name: 'sub', Value: email }, { Name: 'email', Value: email }, { Name: 'email_verified', Value: 'true' }],
         };
       }
@@ -126,9 +128,12 @@ test('Cognito requires an enrolled authenticator and a matching, authorized staf
     const blockedPassword = await passwordLogin();
     assert.equal(blockedPassword.status, 403);
     assert.equal(sessionCookie(blockedPassword, 'admin_session'), undefined);
+    assert.match(await blockedPassword.text(), /Sign in with email code/);
+    assert.deepEqual(await (await request('/field/api/sign-in-options')).json(), { emailCode: true, password: false });
     const adminFlow = await start('admin');
     assert.equal((await callback('admin', adminFlow + 'broken')).headers.get('location'), '/admin/login?mfa=failed');
     assert.equal(grants, 0);
+    assert.match(await mfa.enrollmentError('unconfirmed@example.test'), /Enable email MFA/);
     assert.equal((await callback('unconfirmed', adminFlow)).headers.get('location'), '/admin/login?mfa=failed');
     assert.equal((await callback('employee', adminFlow)).headers.get('location'), '/admin/login?mfa=failed');
     const admin = await callback('admin', adminFlow);
@@ -155,6 +160,9 @@ test('Cognito requires an enrolled authenticator and a matching, authorized staf
     records['employee@example.test'].Clearance = 'None';
     assert.equal((await request('/field/api/session', fieldSession)).status, 401);
 
+    poolMfa.SoftwareTokenMfaConfiguration = { Enabled: true };
+    assert.equal((await request('/staff-auth/start/admin')).headers.get('location'), '/admin/login?mfa=failed');
+    poolMfa.SoftwareTokenMfaConfiguration.Enabled = false;
     poolAllowsRegistration = true;
     assert.equal((await request('/staff-auth/start/admin')).headers.get('location'), '/admin/login?mfa=failed');
     assert.equal(createStaffMfa({}), null);
