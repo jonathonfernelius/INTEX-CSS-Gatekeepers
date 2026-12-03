@@ -358,3 +358,20 @@ AI uses the configured newsletter Bedrock model by default. Use
 the model and region. Field requests contain activity types, pillars, and
 metrics. Inquiry requests contain shortened messages with common contact
 details masked. Running an overview performs no database writes or sends.
+
+##### Automatic overview snapshots
+
+Apply `migrations/004_admin_overview_snapshot.sql` as the database owner and
+grant the app's connection role `SELECT`, `INSERT`, and `UPDATE` on
+`public."AdminOverviewSnapshot"`. The server refreshes the past seven days
+once per minute, reuses unchanged snapshots, and keeps the last good response
+if the model is unavailable. Counts cover the entire window and issue review
+covers up to 40 records per queue.
+
+The signed-in list templates receive `savedOverview`. Admins and editors can
+also read `GET /admin/entries/overview.json` and
+`GET /admin/inquiries/overview.json`. Each returns `{ overview: null }` until
+a snapshot is ready, or a snapshot with `from`, `to`, `generatedAt`, `stale`,
+`total`, `groups`, `reviewed`, `sentToAi`, `aiState`, `flags`,
+`duplicates`, and `missing`. Flag IDs link to the corresponding detail
+route. The default details page also reads the same saved snapshot.

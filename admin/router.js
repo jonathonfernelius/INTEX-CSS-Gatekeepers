@@ -1,4 +1,5 @@
-const { fieldReviewData, inquiryReviewData, reviewLimit } = require('../services/adminOverview');
+const { reviewLimit } = require('../services/adminOverview');
+const { currentOverviewRange, loadOverview, applyOverviewAi } = require('../services/adminOverviewCache');
 const crypto = require('node:crypto');
 const express = require('express');
 const multer = require('multer');
@@ -234,7 +235,7 @@ function staffNotice(code) {
   return ({ created: 'Staff account created.', invited: 'Staff account saved. Cognito sign-in is ready.', updated: 'Staff account updated.', 'password-reset': 'Temporary Cognito password set. Share it with the employee through an approved private channel.', deleted: 'Staff account deleted.' })[code] || '';
 }
 
-function createAdminRouter(db, staffMfa, passwordSetup, newsletters, draftNewsletter, notifyInquiryAssignment, reviewOverview) {
+function createAdminRouter(db, staffMfa, passwordSetup, newsletters, draftNewsletter, notifyInquiryAssignment, reviewOverview, overviewCache) {
   const router = express.Router();
   router.use((req, res, next) => {
     res.set('Cache-Control', 'no-store');
@@ -556,13 +557,14 @@ function createAdminRouter(db, staffMfa, passwordSetup, newsletters, draftNewsle
         pillar: String(req.query.pillar || ''),
         search: String(req.query.q || '').trim().slice(0, 100),
       };
-      const [inquiries, staff] = await Promise.all([
+      const [inquiries, staff, savedOverview] = await Promise.all([
         inquiryQuery(db, filters),
         db('Staff').select('StaffEmail', 'StaffFirst', 'StaffLast').orderBy('StaffLast'),
+        res.locals.canEdit && overviewCache ? overviewCache.read('inquiries') : null,
       ]);
       const agedInquiries = inquiries.map((item) => addInquiryAging(item));
       return res.render('admin/inquiries', {
-        title: 'Inquiry manager', inquiries: agedInquiries, filters, staff,
+        title: 'Inquiry manager', inquiries: agedInquiries, filters, staff, savedOverview,
         statuses: inquiryStatuses,
         types: ['donor', 'funder', 'university', 'business', 'volunteer', 'other'],
         pillars: ['education', 'water-shelter', 'jobs', 'humanitarian'],
@@ -620,15 +622,12 @@ function createAdminRouter(db, staffMfa, passwordSetup, newsletters, draftNewsle
   function overview(type) {
     const isField = type === 'entries';
     const title = isField ? 'Field reports overview' : 'Inquiries overview';
-    const group = isField ? 'Pillar' : 'InquiryType';
 
     return async (req, res, next) => {
-      const now = new Date();
-      const today = now.toISOString().slice(0, 10);
-      const weekAgo = new Date(now.getTime() - 6 * 86400000).toISOString().slice(0, 10);
+      const range = currentOverviewRange();
       const input = req.method === 'POST' ? req.body : req.query;
-      const from = typeof input.from === 'string' ? validIsoDate(input.from) : weekAgo;
-      const to = typeof input.to === 'string' ? validIsoDate(input.to) : today;
+      const from = typeof input.from === 'string' ? validIsoDate(input.from) : range.from;
+      const to = typeof input.to === 'string' ? validIsoDate(input.to) : range.to;
       const days = (Date.parse(to) - Date.parse(from)) / 86400000 + 1;
       const view = {
         title, active: type, groupLabel: isField ? 'Pillar' : 'Inquiry type', from, to,
@@ -642,42 +641,18 @@ function createAdminRouter(db, staffMfa, passwordSetup, newsletters, draftNewsle
       }
 
       try {
-        const end = new Date(Date.parse(to) + 86400000).toISOString().slice(0, 10);
-        const suffix = isField ? '' : 'T00:00:00Z';
-        const base = db(isField ? 'Entry' : 'Inquiry')
-          .where('Date', '>=', from + suffix).where('Date', '<', end + suffix);
-        const columns = isField
-          ? ['EntryID', 'ProjOrBus', 'Pillar', 'EntryType', 'Date', 'City', 'Province']
-          : ['InquiryID', 'InquiryType', 'Status', 'Message'];
-        const [counts, records] = await Promise.all([
-          base.clone().select(group).count({ count: '*' }).groupBy(group).orderBy(group),
-          base.clone().select(columns).orderBy('Date', 'desc').orderBy(columns[0], 'desc').limit(reviewLimit),
-        ]);
-        view.groups = counts.map((row) => ({ label: row[group], count: Number(row.count) }));
-        view.total = view.groups.reduce((total, row) => total + row.count, 0);
-        view.reviewed = records.length;
-        let items;
-        if (isField) {
-          const metrics = records.length ? await db('EntryMetric').whereIn('EntryID', records.map(({ EntryID }) => EntryID))
-            .select('EntryID', 'MetricType', 'MetricNum').orderBy('MetricType') : [];
-          const data = fieldReviewData(records, metrics);
-          view.duplicates = data.duplicates;
-          view.missing = data.missing;
-          items = data.items;
-        } else {
-          items = inquiryReviewData(records);
+        if (req.method === 'GET' && from === range.from && to === range.to && overviewCache) {
+          const saved = await overviewCache.read(type);
+          if (saved) return res.render('admin/overview-review', { ...view, ...saved });
         }
+        const { items, summary } = await loadOverview(db, type, from, to);
+        Object.assign(view, summary);
         if (req.method === 'POST' && reviewOverview) {
-          view.sentToAi = items.length;
-          if (!items.length) view.aiState = 'empty';
-          else {
-            try {
-              view.flags = await reviewOverview(type, items);
-              view.aiState = 'complete';
-            } catch (err) {
-              console.warn('Admin overview AI review failed', err.name);
-              view.aiState = 'unavailable';
-            }
+          try {
+            Object.assign(view, await applyOverviewAi(reviewOverview, type, items, summary));
+          } catch (err) {
+            console.warn('Admin overview AI review failed', err.name);
+            view.aiState = 'unavailable';
           }
         }
         return res.render('admin/overview-review', view);
@@ -689,6 +664,10 @@ function createAdminRouter(db, staffMfa, passwordSetup, newsletters, draftNewsle
     const path = '/' + type + '/overview';
     const render = overview(type);
     router.get(path, requireRole('Admin', 'Editor'), render);
+    router.get(path + '.json', requireRole('Admin', 'Editor'), async (req, res) => {
+      const saved = overviewCache ? await overviewCache.read(type) : null;
+      return res.json({ overview: saved });
+    });
     router.post(path, requireRole('Admin', 'Editor'), verifyAdminCsrf, render);
   }
 
@@ -777,12 +756,13 @@ function createAdminRouter(db, staffMfa, passwordSetup, newsletters, draftNewsle
         dateFrom: validIsoDate(String(req.query.from || '')),
         dateTo: validIsoDate(String(req.query.to || '')),
       };
-      const [entries, staffRows, typeRows, pillarRows, provinceRows] = await Promise.all([
+      const [entries, staffRows, typeRows, pillarRows, provinceRows, savedOverview] = await Promise.all([
         entryQuery(db, raw),
         db('Staff').select('StaffEmail', 'StaffFirst', 'StaffLast').orderBy('StaffLast').orderBy('StaffFirst'),
         db('Entry').distinct('EntryType').orderBy('EntryType'),
         db('Entry').distinct('Pillar').orderBy('Pillar'),
         db('Entry').distinct('Province').orderBy('Province'),
+        res.locals.canEdit && overviewCache ? overviewCache.read('entries') : null,
       ]);
       const types = typeRows.map((row) => row.EntryType).filter(Boolean);
       const pillars = pillarRows.map((row) => row.Pillar).filter(Boolean);
@@ -795,7 +775,7 @@ function createAdminRouter(db, staffMfa, passwordSetup, newsletters, draftNewsle
         status: entryStatuses.includes(raw.status) ? raw.status : '',
       };
       return res.render('admin/entries', {
-        title: 'Record review', entries, filters, statuses: entryStatuses, types, pillars, provinces, staff: staffRows,
+        title: 'Record review', entries, filters, statuses: entryStatuses, types, pillars, provinces, staff: staffRows, savedOverview,
         notice: ({
           updated: 'Record status updated.',
           deleted: 'Field record and its linked data were permanently deleted.',

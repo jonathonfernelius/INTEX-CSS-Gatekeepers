@@ -45,6 +45,7 @@ const {
 const { photoReference, publicPhotoPath, renderReportPhoto } = require('./services/newsletterReportPhotos');
 const { createNewsletterDrafts } = require('./services/newsletterDraft');
 const { createAdminOverview } = require('./services/adminOverview');
+const { createOverviewCache } = require('./services/adminOverviewCache');
 const { createInquiryEmails } = require('./services/inquiryEmail');
 const universityProjects = require('./data/university-projects');
 const { getDocumentUrl, documentType } = require('./services/documentService');
@@ -145,10 +146,12 @@ app.get('/health', (req, res) => res.json({ status: 'ok' }));
 
 const newsletters = createNewsletters(knex);
 const inquiryEmails = createInquiryEmails();
+const reviewOverview = createAdminOverview();
+const overviewCache = fieldDb ? createOverviewCache(knex, reviewOverview) : null;
 app.use('/newsletters/unsubscribe', newsletters.unsubscribe);
 app.use('/admin', createAdminRouter(
   knex, staffMfa, passwordSetup, newsletters, createNewsletterDrafts(),
-  inquiryEmails?.notifyAssignment, createAdminOverview(),
+  inquiryEmails?.notifyAssignment, reviewOverview, overviewCache,
 ));
 
 app.get('/', (req, res) => res.render('pages/home', {
@@ -486,4 +489,5 @@ app.use((err, req, res, next) => {
 app.listen(port, '0.0.0.0', () => {
   console.log(`SR&C site running on http://localhost:${port}`);
   newsletters.start();
+  overviewCache?.start();
 });
