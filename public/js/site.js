@@ -660,3 +660,63 @@
     document.addEventListener('keydown', function (event) { if (event.key === 'Escape' && active) hide(); });
   });
 })();
+
+// ----- Site-wide scroll motion -----
+// Content blocks below the fold fade and rise into place as they scroll into
+// view; blocks that share a row come in one after another. Heroes, anything
+// already on screen at load, and parts with their own motion are left alone.
+(function () {
+  'use strict';
+
+  if (!('IntersectionObserver' in window)) return;
+  if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  var main = document.querySelector('main');
+  if (!main) return;
+
+  var blocks = 'h2, h3, h4, p, figure, blockquote, img, picture, table, form, details, ' +
+    '[class*="card"], ul > li, ol > li, .btn, .share-strip';
+  var skip = '[class*="hero"], .work-top, [data-reveal], [data-islands], [data-impact], ' +
+    '.pillar-meaning, nav, dialog, [hidden], [aria-hidden="true"], label, .pillar-ghari';
+
+  var heroes = Array.prototype.filter.call(main.children, function (el, i) {
+    return i === 0 || /hero/.test(el.className);
+  });
+  var fold = window.innerHeight;
+  var tagged = [];
+  var lastParent = null;
+  var step = 0;
+
+  main.querySelectorAll(blocks).forEach(function (el) {
+    if (el.closest(skip) || el.closest('[data-auto-reveal]')) return;
+    if (heroes.some(function (hero) { return hero.contains(el); })) return;
+    var style = getComputedStyle(el);
+    if (style.position === 'fixed' || style.position === 'sticky' || style.display === 'none' || style.animationName !== 'none') return;
+    var box = el.getBoundingClientRect();
+    if (!box.width || box.top < fold) return;
+
+    step = el.parentElement === lastParent ? Math.min(step + 1, 5) : 0;
+    lastParent = el.parentElement;
+    el.setAttribute('data-auto-reveal', /^(IMG|PICTURE|FIGURE)$/.test(el.tagName) ? 'image' : '');
+    if (step) el.style.setProperty('--reveal-delay', step * 80 + 'ms');
+    tagged.push(el);
+  });
+
+  var observer = new IntersectionObserver(function (entries) {
+    entries.forEach(function (entry) {
+      // Reveal on entering view, or if it was skipped past (a fast jump).
+      if (!entry.isIntersecting && entry.boundingClientRect.top > 0) return;
+      var el = entry.target;
+      el.classList.add('is-revealed');
+      observer.unobserve(el);
+      // Once settled, hand the element back to its own styles (hover
+      // transitions on buttons and cards).
+      var wait = (parseFloat(el.style.getPropertyValue('--reveal-delay')) || 0) + 900;
+      setTimeout(function () {
+        el.removeAttribute('data-auto-reveal');
+        el.classList.remove('is-revealed');
+        el.style.removeProperty('--reveal-delay');
+      }, wait);
+    });
+  }, { rootMargin: '0px 0px -8% 0px', threshold: 0.1 });
+  tagged.forEach(function (el) { observer.observe(el); });
+})();

@@ -298,7 +298,7 @@ async function readJson(req, res) {
 function verify(res, email, password) {
   const key = String(email || '').trim().toLowerCase();
   if (tooManyAttempts(key)) {
-    send(res, 429, { error: `Too many tries. Wait ${LOCK_MINUTES} minutes, or ask the office to reset your password.` });
+    send(res, 429, { error: `Too many tries. Wait ${LOCK_MINUTES} minutes and try again, or ask the office for help.` });
     return null;
   }
   const person = auth.loadStaff(STORAGE).find((s) => s.email === key);
@@ -306,7 +306,7 @@ function verify(res, email, password) {
   const ok = auth.checkPassword(String(password || ''), person ? person.passwordHash : auth.hashPassword('x'));
   if (!person || !ok) {
     failedAttempt(key);
-    send(res, 401, { error: 'That email and password don\'t match. Check them and try again.' });
+    send(res, 401, { error: 'Wrong email or password. Try again.' });
     return null;
   }
   attempts.delete(key);

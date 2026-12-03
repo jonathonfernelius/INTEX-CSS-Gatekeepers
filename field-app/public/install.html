@@ -15,20 +15,20 @@
 </head>
 <body>
   <main class="view install-page">
-    <header class="topbar"><h1><img class="lockup" src="icons/field-lockup-white.svg" alt="SR&amp;C Field" width="120" height="44"></h1></header>
+    <header class="install-top">
+      <img class="install-mark" src="icons/field-lockup-white.svg" alt="SR&amp;C Field" width="130" height="48">
+      <img class="install-icon" src="icons/icon-192.png" alt="" width="76" height="76">
+      <h1 class="install-title">Get the app</h1>
+      <p class="install-sub">For your visit reports and photos. It works with no signal.</p>
+    </header>
 
-    <div class="body stack-lg">
-      <div class="install-hero">
-        <img src="icons/icon-192.png" alt="" width="80" height="80">
-        <h2>SR&amp;C Field</h2>
-        <p class="hint center">The SR&amp;C staff app for recording site visits and photos, even without signal.</p>
-      </div>
-
+    <div class="install-sheet">
       <div id="state-ready" class="stack">
         <button type="button" class="btn primary huge" id="install-btn">
           <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg>
           Install
         </button>
+        <p class="hint center">It takes about one minute.</p>
       </div>
 
       <div id="state-installed" class="stack" hidden>
@@ -37,10 +37,59 @@
       </div>
 
       <details class="help" id="help">
-        <summary>Need help installing?</summary>
+        <summary>Need help to install?</summary>
         <ol class="steps" id="manual-steps"></ol>
         <button type="button" class="btn outline" id="copy-for-chrome" hidden>Copy link</button>
       </details>
+
+      <section class="tour" aria-labelledby="tour-title">
+        <h2 id="tour-title" class="tour-title">How to use the app</h2>
+        <p class="hint">Swipe to see each step.</p>
+        <ol class="tour-track" id="tour-track">
+          <li class="tour-slide">
+            <img src="tutorial/1-login.jpg" alt="The log in screen" width="394" height="852" loading="lazy">
+            <div class="tour-text"><span class="tour-num">1</span><div><h3>Log in</h3><p>Use the email and password from the SR&amp;C office. You only do this one time.</p></div></div>
+          </li>
+          <li class="tour-slide">
+            <img src="tutorial/2-home.jpg" alt="Home screen with three reports for today" width="394" height="852" loading="lazy">
+            <div class="tour-text"><span class="tour-num">2</span><div><h3>Your day</h3><p>You see your reports for today. Tap a day at the top to see other days.</p></div></div>
+          </li>
+          <li class="tour-slide">
+            <img src="tutorial/3-picker.jpg" alt="The What did you do? list" width="394" height="852" loading="lazy">
+            <div class="tour-text"><span class="tour-num">3</span><div><h3>New report</h3><p>Tap <strong>New report</strong>. Then tap what you did.</p></div></div>
+          </li>
+          <li class="tour-slide">
+            <img src="tutorial/4-where.jpg" alt="Where and when screen with Today and Burns Creek picked" width="394" height="852" loading="lazy">
+            <div class="tour-text"><span class="tour-num">4</span><div><h3>Where and when</h3><p>Tap the day you went. Tap the place. Then tap <strong>Next</strong>.</p></div></div>
+          </li>
+          <li class="tour-slide">
+            <img src="tutorial/5-count.jpg" alt="How many screen with numbers filled in" width="394" height="852" loading="lazy">
+            <div class="tour-text"><span class="tour-num">5</span><div><h3>How many</h3><p>Tap <strong>+</strong> or <strong>−</strong> to count. Leave it empty if you did not count.</p></div></div>
+          </li>
+          <li class="tour-slide">
+            <img src="tutorial/6-photos.jpg" alt="Photos screen with photos of the work" width="394" height="852" loading="lazy">
+            <div class="tour-text"><span class="tour-num">6</span><div><h3>Photos</h3><p>Add photos of the work. No photos of children's faces.</p></div></div>
+          </li>
+          <li class="tour-slide">
+            <img src="tutorial/7-review.jpg" alt="Check your report screen" width="394" height="852" loading="lazy">
+            <div class="tour-text"><span class="tour-num">7</span><div><h3>Check and save</h3><p>Look at your report. Tap <strong>Edit</strong> to change. Tap <strong>Save report</strong>.</p></div></div>
+          </li>
+          <li class="tour-slide">
+            <img src="tutorial/8-offline.jpg" alt="Home screen with No signal and one report waiting" width="394" height="852" loading="lazy">
+            <div class="tour-text"><span class="tour-num">8</span><div><h3>No signal? That is OK</h3><p>Your report waits on the phone. It sends by itself when you have signal.</p></div></div>
+          </li>
+        </ol>
+        <div class="tour-nav">
+          <button type="button" class="tour-btn" id="tour-prev" aria-label="Back">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>
+          </button>
+          <div class="tour-dots" id="tour-dots" aria-hidden="true"></div>
+          <p class="visually-hidden" id="tour-count" aria-live="polite">1 of 8</p>
+          <button type="button" class="tour-btn" id="tour-next" aria-label="Next">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg>
+          </button>
+        </div>
+      </section>
     </div>
   </main>
 
