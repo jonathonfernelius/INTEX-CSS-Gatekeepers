@@ -1,3 +1,7 @@
+/**
+ * Application module for newsletterReportPhotos; its exports are called by the server or related workflow.
+ */
+
 const { GetObjectCommand, S3Client } = require('@aws-sdk/client-s3');
 const sharp = require('sharp');
 const s3 = new S3Client({ region: process.env.FIELD_PHOTO_REGION || 'us-east-2' });
@@ -39,6 +43,8 @@ function approvedPhotos(db) {
     .where('e.Status', 'Approved');
 }
 
+// Only photos attached to approved field reports are eligible for newsletter
+// drafts. This check is shared by the picker and later render paths.
 async function listReportPhotos(db, references = []) {
   if (!process.env.FIELD_PHOTO_BUCKET) return {};
   const fields = ['e.EntryID', 'e.ProjOrBus', 'e.Date', 'p.PhotoID'];

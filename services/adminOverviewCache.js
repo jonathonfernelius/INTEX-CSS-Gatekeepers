@@ -1,3 +1,7 @@
+/**
+ * Application module for adminOverviewCache; its exports are called by the server or related workflow.
+ */
+
 const { createHash } = require('node:crypto');
 const { fieldReviewData, inquiryReviewData, reviewLimit } = require('./adminOverview');
 
@@ -10,6 +14,8 @@ function currentOverviewRange(now = new Date()) {
   return { from: new Date(now.getTime() - 6 * day).toISOString().slice(0, 10), to: now.toISOString().slice(0, 10) };
 }
 
+// Load counts for the full date range, but send only a bounded set of recent
+// records to the review step so the dashboard stays responsive.
 async function loadOverview(db, type, from, to) {
   const field = type === 'entries';
   const group = field ? 'Pillar' : 'InquiryType';
@@ -63,6 +69,8 @@ function createOverviewCache(db, review) {
     }
   }
 
+  // Serialize refreshes per overview with a PostgreSQL advisory lock. A
+  // fingerprint avoids paying for a new model review when the records did not change.
   async function refresh(type, now = new Date()) {
     const { from, to } = currentOverviewRange(now);
     await db.transaction(async (trx) => {
@@ -93,6 +101,8 @@ function createOverviewCache(db, review) {
     });
   }
 
+  // Refresh after the response finishes, so loading the admin queue never waits
+  // for the background database and model work.
   function refreshAfterResponse(type, res) {
     res.once('finish', () => {
       if (res.statusCode !== 200 || pending.has(type)) return;

@@ -1,3 +1,7 @@
+/**
+ * Application module for newsletterSignup; its exports are called by the server or related workflow.
+ */
+
 const { createHmac, randomBytes, timingSafeEqual } = require('node:crypto');
 
 // Newsletter sign-up without an inquiry. Someone enters an email, we send a
@@ -16,6 +20,9 @@ function normalizeEmail(value) {
   return email.length <= 254 && emailPattern.test(email) ? email : '';
 }
 
+// The public form stores no subscription immediately: it signs a short-lived
+// confirmation token, emails the link, and only changes subscription state
+// after the recipient confirms it.
 function createNewsletterSignup(env = process.env, now = () => Date.now()) {
   const configured = String(env.NEWSLETTER_SIGNUP_SECRET || '').trim();
   const production = env.NODE_ENV === 'production';

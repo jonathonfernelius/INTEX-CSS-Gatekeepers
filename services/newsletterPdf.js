@@ -1,3 +1,7 @@
+/**
+ * Application module for newsletterPdf; its exports are called by the server or related workflow.
+ */
+
 const { basename, join } = require('node:path');
 const { buffer } = require('node:stream/consumers');
 const PDFDocument = require('pdfkit');
@@ -8,6 +12,8 @@ const navy = '#14304F';
 const orange = '#C75B1E';
 const logo = join(__dirname, '../public/img/favicon-192.png');
 
+// Reuse the newsletter layout and report-photo pipeline, then draw that issue
+// into a PDF buffer so route handlers can stream or store the finished file.
 async function createNewsletterPdf(document, db) {
   const layout = newsletterLayout(document.NewsletterEmailBody);
   const reportImages = new Map();

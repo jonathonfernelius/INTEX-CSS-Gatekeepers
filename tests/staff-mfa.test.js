@@ -1,3 +1,7 @@
+/**
+ * Application module for staff mfa.test; its exports are called by the server or related workflow.
+ */
+
 const assert = require('node:assert/strict');
 const { createHmac, scryptSync } = require('node:crypto');
 const { once } = require('node:events');

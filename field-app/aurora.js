@@ -1,3 +1,7 @@
+/**
+ * Application module for aurora; its exports are called by the server or related workflow.
+ */
+
 const fsp = require('node:fs/promises');
 const { randomUUID } = require('node:crypto');
 

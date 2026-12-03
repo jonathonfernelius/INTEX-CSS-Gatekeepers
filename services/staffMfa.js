@@ -1,3 +1,7 @@
+/**
+ * Application module for staffMfa; its exports are called by the server or related workflow.
+ */
+
 const { createHmac, randomBytes, timingSafeEqual } = require('node:crypto');
 const { Router } = require('express');
 const { createBrowserCookie, rememberBrowser, verifyBrowser } = require('./staffBrowser');
@@ -42,6 +46,8 @@ function readFlow(req, secret) {
   return flow;
 }
 
+// Wrap Cognito's challenge flow behind the interface used by both admin and
+// field sign-in. The router receives null when MFA is not configured.
 function createStaffMfa(env = process.env) {
   const { STAFF_MFA_POOL_ID: poolId, STAFF_MFA_CLIENT_ID: clientId,
     STAFF_MFA_CLIENT_SECRET: clientSecret, STAFF_MFA_ORIGIN: origin } = env;

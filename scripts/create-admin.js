@@ -1,3 +1,7 @@
+/**
+ * Application module for create admin; its exports are called by the server or related workflow.
+ */
+
 const crypto = require('node:crypto');
 const knexFactory = require('knex');
 

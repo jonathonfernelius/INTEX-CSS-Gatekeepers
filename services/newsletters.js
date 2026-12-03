@@ -1,3 +1,7 @@
+/**
+ * Application module for newsletters; its exports are called by the server or related workflow.
+ */
+
 const { Router } = require('express');
 const { readFileSync } = require('node:fs');
 const { join } = require('node:path');
@@ -129,6 +133,9 @@ function newsletterEmail(settings, document, recipient, preview = false, browser
   };
 }
 
+// Route factory: the main server mounts these routes for subscription and
+// public issue delivery; admin/newsletterEditor.js handles editing and publish
+// controls. Dependencies are injectable so delivery can be reviewed in tests.
 function createNewsletters(db, env = process.env, dependencies = {}) {
   const settings = loadSettings(env);
   const ses = settings && !dependencies.sendEmail && new SESv2Client({ region: env.NEWSLETTER_REGION || 'us-east-2', maxAttempts: 1 });

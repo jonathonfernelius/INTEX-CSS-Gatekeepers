@@ -1,3 +1,4 @@
+-- Application module for privacy policy; its exports are called by the server or related workflow.
 ALTER TABLE "Inquiry"
     ADD COLUMN IF NOT EXISTS "PrivacyPolicyVersion" VARCHAR(20);
 

@@ -1,3 +1,7 @@
+/**
+ * Application module for staffBrowser; its exports are called by the server or related workflow.
+ */
+
 const { createCipheriv, createDecipheriv, createHmac, randomBytes } = require('node:crypto');
 const { promisify } = require('node:util');
 const { ConfirmDeviceCommand, RespondToAuthChallengeCommand, UpdateDeviceStatusCommand } = require('@aws-sdk/client-cognito-identity-provider');
@@ -8,6 +12,8 @@ const DateHelper = require('amazon-cognito-identity-js/lib/DateHelper').default;
 const trustLifetime = 30 * 24 * 60 * 60 * 1000;
 const cookieName = 'staff_trusted_browser';
 
+// A remembered-browser cookie is authenticated and encrypted so the browser
+// can be recognized without exposing Cognito's device secret to the client.
 function createBrowserCookie(secret, secure) {
   const key = createHmac('sha256', secret).update('staff-trusted-browser:v1').digest();
   const options = { httpOnly: true, secure, sameSite: 'strict', path: '/' };

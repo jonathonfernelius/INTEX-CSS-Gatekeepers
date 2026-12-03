@@ -1,3 +1,7 @@
+/**
+ * Application module for adminOverview; its exports are called by the server or related workflow.
+ */
+
 const { BedrockRuntimeClient, ConverseCommand } = require('@aws-sdk/client-bedrock-runtime');
 
 const reviewLimit = 40;
@@ -17,6 +21,8 @@ function inquiryExcerpt(value) {
     .replace(/(?:\+?\d[\s().-]*){7,}/g, '[phone]');
 }
 
+// Attach each entry's metrics, then flag exact duplicate submissions and
+// reports that arrived without metrics before sending a compact sample to AI.
 function fieldReviewData(entries, metrics) {
   const byEntry = new Map(entries.map((entry) => [entry.EntryID, []]));
   for (const metric of metrics) {
@@ -42,6 +48,8 @@ function fieldReviewData(entries, metrics) {
   };
 }
 
+// Keep only fields needed for triage and remove contact details from message
+// excerpts before any optional model review.
 function inquiryReviewData(inquiries) {
   return inquiries.map((inquiry) => ({
     id: inquiry.InquiryID,
@@ -51,6 +59,8 @@ function inquiryReviewData(inquiries) {
   }));
 }
 
+// Return no reviewer when model configuration is absent. When enabled, this
+// adapter validates model output against the allowed flag types and supplied IDs.
 function createAdminOverview(env = process.env, client) {
   const modelId = env.REPORT_REVIEW_BEDROCK_MODEL_ID?.trim() || env.NEWSLETTER_BEDROCK_MODEL_ID?.trim();
   if (!modelId) return null;

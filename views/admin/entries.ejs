@@ -1,3 +1,4 @@
+<%# Application module for entries; its exports are called by the server or related workflow. %>
 <%- include('partials/head', { title, active: 'entries' }) %>
 <% if (notice) { %><div class="notice notice-success" role="status"><%= notice %></div><% } %>
 <% if (locals.canEdit) { %><%- include('partials/ai-overview', { overview: locals.savedOverview || null, kind: 'entries', href: '/admin/entries/overview' }) %><% } %>

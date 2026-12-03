@@ -1,3 +1,7 @@
+/**
+ * Application module for newsletterDraft; its exports are called by the server or related workflow.
+ */
+
 const { BedrockRuntimeClient, ConverseCommand } = require('@aws-sdk/client-bedrock-runtime');
 const { photos } = require('./newsletterLayout');
 
@@ -6,6 +10,9 @@ function cleanText(value, limit) {
   return value.replace(/\s+/g, ' ').trim().slice(0, limit);
 }
 
+// The editor injects this function into the admin workflow. It sends a limited
+// set of approved report facts to Bedrock, validates the returned JSON, then
+// converts it to the editor's durable plain-text directive format.
 function createNewsletterDrafts(env = process.env, client) {
   const modelId = env.NEWSLETTER_BEDROCK_MODEL_ID?.trim();
   if (!modelId) return null;

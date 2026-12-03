@@ -1,3 +1,7 @@
+/**
+ * Application module for staffPasswords; its exports are called by the server or related workflow.
+ */
+
 const { randomBytes, scryptSync, timingSafeEqual } = require('node:crypto');
 const { Router } = require('express');
 
@@ -26,6 +30,8 @@ function verifyPassword(password, stored) {
   return timingSafeEqual(hash, Buffer.from(match[2], 'hex'));
 }
 
+// Temporary credentials are accepted only through the setup flow; after the
+// staff member chooses a password, the helper stores its hash and resumes sign-in.
 function createPasswordSetup(db, signIn) {
   const pending = new Map();
   const options = { httpOnly: true, secure: process.env.NODE_ENV === 'production', sameSite: 'strict', path: '/staff-password' };

@@ -1,3 +1,7 @@
+/**
+ * Application module for router; its exports are called by the server or related workflow.
+ */
+
 const { reviewLimit } = require('../services/adminOverview');
 const { currentOverviewRange, loadOverview, applyOverviewAi } = require('../services/adminOverviewCache');
 const crypto = require('node:crypto');
@@ -235,6 +239,8 @@ function staffNotice(code) {
   return ({ created: 'Staff account created.', invited: 'Staff account saved. Cognito sign-in is ready.', updated: 'Staff account updated.', 'password-reset': 'Temporary Cognito password set. Share it with the employee through an approved private channel.', deleted: 'Staff account deleted.' })[code] || '';
 }
 
+// server.js supplies database and service dependencies here, keeping each route
+// focused on request validation, authorization, and choosing the next screen.
 function createAdminRouter(db, staffMfa, passwordSetup, newsletters, draftNewsletter, notifyInquiryAssignment, reviewOverview, overviewCache) {
   const router = express.Router();
   router.use((req, res, next) => {
@@ -256,6 +262,8 @@ function createAdminRouter(db, staffMfa, passwordSetup, newsletters, draftNewsle
     return res.status(status).render('admin/login', { title: 'Admin sign in', error, email });
   }
 
+  // Sign-in routes are public. Successful password or MFA checks create the
+  // in-memory admin session used by the protected routes registered below.
   router.get('/login', (req, res) => loginPage(res, {
     error: req.query.mfa === 'failed' ? 'Sign-in could not be completed. Try again or contact the SR&C office.' : '',
   }));
@@ -310,6 +318,8 @@ function createAdminRouter(db, staffMfa, passwordSetup, newsletters, draftNewsle
     return res.redirect('/admin/login');
   }
 
+  // Every route after this middleware requires a live session. The staff row
+  // is reloaded on each request so removed or downgraded accounts lose access.
   router.use(async (req, res, next) => {
     const token = readToken(req);
     const session = sessions.get(token);
@@ -340,6 +350,7 @@ function createAdminRouter(db, staffMfa, passwordSetup, newsletters, draftNewsle
     return res.status(403).send('You do not have permission to perform this action.');
   };
 
+  // Overview: summarize queues and overdue inquiries for the admin landing page.
   router.get('/', async (req, res, next) => {
     const inquiryId = (req.headers.cookie || '').match(/(?:^|; *)admin_inquiry_return=([1-9]\d{0,9})(?=;|$)/)?.[1];
     if (inquiryId && Number(inquiryId) <= 2147483647) {
@@ -371,6 +382,8 @@ function createAdminRouter(db, staffMfa, passwordSetup, newsletters, draftNewsle
     } catch (err) { return next(err); }
   });
 
+  // Staff account maintenance is Admin-only because it changes access to the
+  // entire admin and field-reporting system.
   router.get('/staff', requireRole('Admin'), async (req, res, next) => {
     try { return await renderStaffPage(res, db, { notice: staffNotice(String(req.query.notice || '')) }); }
     catch (err) { return next(err); }
@@ -548,6 +561,8 @@ function createAdminRouter(db, staffMfa, passwordSetup, newsletters, draftNewsle
     }
   });
 
+  // Inquiry workflow: filtered queue, export, AI overview, detail, assignment,
+  // status and notes updates, and Admin-only permanent deletion.
   router.get('/inquiries', async (req, res, next) => {
     try {
       const filters = {
@@ -766,6 +781,8 @@ function createAdminRouter(db, staffMfa, passwordSetup, newsletters, draftNewsle
     } catch (err) { return next(err); }
   });
 
+  // Field-report workflow: filter submissions, inspect evidence, approve or
+  // reject reports, and let Admins permanently remove a report and orphaned photos.
   router.get('/entries', async (req, res, next) => {
     try {
       const raw = {

@@ -1,3 +1,4 @@
+-- Application module for 002 newsletter delivery; its exports are called by the server or related workflow.
 BEGIN;
 
 ALTER TABLE "User"

@@ -1,3 +1,7 @@
+/**
+ * Application module for newsletterLayout; its exports are called by the server or related workflow.
+ */
+
 const { photoReference } = require('./newsletterReportPhotos');
 
 const photos = Object.freeze({
@@ -26,6 +30,9 @@ function newsletterSections(source = '') {
   });
 }
 
+// Drafts can contain a small set of editor-only directives (cover, story
+// photos, and impact stats). Convert those markers into structured data before
+// any HTML renderer sees the content; source-report markers are stripped here.
 function newsletterLayout(source = '', reportPhotoPath) {
   if (!source.startsWith('@design field-notes\n')) {
     return { styled: false, sections: newsletterSections(source) };
@@ -181,6 +188,8 @@ function renderImpactStat({ value, label }, count, index, origin) {
   </td>`;
 }
 
+// Stories use email-safe tables because many email clients do not support
+// modern layout CSS. The same markup is reused for web and PDF output.
 function renderStory(story, index, origin) {
   const { cream, navy, ink, serif, sans } = editorial;
   const photoFirst = index % 2 === 0;

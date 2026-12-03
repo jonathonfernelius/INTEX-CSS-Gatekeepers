@@ -1,3 +1,7 @@
+/**
+ * Application module for newsletters.test; its exports are called by the server or related workflow.
+ */
+
 const assert = require('node:assert/strict');
 const { randomBytes } = require('node:crypto');
 const { readFileSync } = require('node:fs');

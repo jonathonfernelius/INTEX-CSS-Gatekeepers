@@ -1,3 +1,4 @@
+-- Application module for 003 newsletter email content; its exports are called by the server or related workflow.
 BEGIN;
 
 ALTER TABLE "Document"

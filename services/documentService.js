@@ -1,3 +1,7 @@
+/**
+ * Application module for documentService; its exports are called by the server or related workflow.
+ */
+
 const {
     PutObjectCommand,
     GetObjectCommand,

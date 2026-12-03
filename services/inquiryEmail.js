@@ -1,3 +1,7 @@
+/**
+ * Application module for inquiryEmail; its exports are called by the server or related workflow.
+ */
+
 const { readFileSync } = require('node:fs');
 const { join } = require('node:path');
 const { SESv2Client, SendEmailCommand } = require('@aws-sdk/client-sesv2');

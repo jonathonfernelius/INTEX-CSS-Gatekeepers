@@ -1,3 +1,7 @@
+/**
+ * Application module for newsletter draft; its exports are called by the server or related workflow.
+ */
+
 const draft = document.querySelector('[data-newsletter-draft]');
 const preview = document.querySelector('[data-newsletter-preview]');
 const previewStatus = document.querySelector('[data-newsletter-preview-status]');

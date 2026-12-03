@@ -1,3 +1,7 @@
+/**
+ * Application module for s3; its exports are called by the server or related workflow.
+ */
+
 const { S3Client } = require("@aws-sdk/client-s3");
 
 const s3 = new S3Client({

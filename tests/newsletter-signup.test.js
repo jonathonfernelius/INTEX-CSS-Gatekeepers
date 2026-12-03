@@ -1,3 +1,7 @@
+/**
+ * Application module for newsletter signup.test; its exports are called by the server or related workflow.
+ */
+
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { createNewsletterSignup, normalizeEmail } = require('../services/newsletterSignup');

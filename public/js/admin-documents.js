@@ -1,3 +1,7 @@
+/**
+ * Application module for admin documents; its exports are called by the server or related workflow.
+ */
+
 (function () {
   const allowedExtensions = new Set(['pdf', 'doc', 'docx']);
 

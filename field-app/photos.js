@@ -1,3 +1,7 @@
+/**
+ * Application module for photos; its exports are called by the server or related workflow.
+ */
+
 const { S3Client, PutObjectCommand, GetObjectCommand } = require('@aws-sdk/client-s3');
 
 const { getSignedUrl } = require('@aws-sdk/s3-request-presigner');

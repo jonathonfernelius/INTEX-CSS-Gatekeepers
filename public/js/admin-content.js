@@ -1,3 +1,7 @@
+/**
+ * Application module for admin content; its exports are called by the server or related workflow.
+ */
+
 (function () {
   const form = document.querySelector('[data-content-form]');
   if (!form) return;

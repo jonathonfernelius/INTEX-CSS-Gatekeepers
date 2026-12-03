@@ -1,3 +1,7 @@
+/**
+ * Application module for admin staff; its exports are called by the server or related workflow.
+ */
+
 (function () {
   document.querySelectorAll('[data-staff-form]').forEach((form) => {
     const mfa = form.elements.StaffMFA;
