@@ -276,6 +276,12 @@ FieldStaff and Admin can use the Cognito field sign-in with Aurora configured.
 The existing field pilot can still use its password while its staff MFA
 flag is off. Demo report APIs require an authorized staff session when the
 integration is enabled. Offline draft storage stays on the device.
+To brand the staff sign-in email, use the subject
+**Your Solomon Rise & Care sign-in code** and paste
+[`config/staff-mfa-email.html`](config/staff-mfa-email.html) into the staff user
+pool's **Message templates → MFA message** settings. Cognito replaces the
+`{####}` placeholder with the one-time code.
+
 Run `npm run test:staff-mfa` to verify the flow locally with a simulated
 Cognito provider and staff records.
 
