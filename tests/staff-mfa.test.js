@@ -129,7 +129,7 @@ test('Cognito requires email MFA and a matching, authorized staff account', asyn
     assert.equal(blockedPassword.status, 403);
     assert.equal(sessionCookie(blockedPassword, 'admin_session'), undefined);
     assert.match(await blockedPassword.text(), /Sign in with email code/);
-    assert.deepEqual(await (await request('/field/api/sign-in-options')).json(), { emailCode: true, password: false });
+    assert.deepEqual(await (await request('/field/api/sign-in-options')).json(), { emailCode: true, password: false, sessionRequired: true });
     const adminFlow = await start('admin');
     assert.equal((await callback('admin', adminFlow + 'broken')).headers.get('location'), '/admin/login?mfa=failed');
     assert.equal(grants, 0);
@@ -137,7 +137,8 @@ test('Cognito requires email MFA and a matching, authorized staff account', asyn
     assert.equal((await callback('unconfirmed', adminFlow)).headers.get('location'), '/admin/login?mfa=failed');
     assert.equal((await callback('employee', adminFlow)).headers.get('location'), '/admin/login?mfa=failed');
     const admin = await callback('admin', adminFlow);
-    assert.equal(admin.headers.get('location'), '/admin');
+    assert.equal(admin.status, 200);
+    assert.match(await admin.text(), /http-equiv="refresh" content="0;url=\/admin"/);
     const adminSession = sessionCookie(admin, 'admin_session');
     assert.ok(adminSession);
     assert.ok(admin.headers.getSetCookie().some((cookie) => cookie.startsWith('staff_mfa_flow=;')));
@@ -151,10 +152,11 @@ test('Cognito requires email MFA and a matching, authorized staff account', asyn
     assert.equal((await request('/admin/test-protected', legacySession)).headers.get('location'), '/admin/login');
 
     const employee = await callback('employee', await start('field'));
-    assert.equal(employee.headers.get('location'), '/field/#mfa-complete');
+    assert.equal(employee.status, 200);
+    assert.match(await employee.text(), /http-equiv="refresh" content="0;url=\/field\/#mfa-complete"/);
     const fieldSession = sessionCookie(employee, 'field_session');
     assert.ok(fieldSession);
-    assert.deepEqual(await (await request('/field/api/session', fieldSession)).json(),
+    assert.deepEqual(await (await request('/field/api/session?mfa=required', fieldSession)).json(),
       { name: 'Test Employee', email: 'employee@example.test', role: 'FieldStaff' });
     assert.equal((await request('/field/api/session')).status, 401);
     records['employee@example.test'].Clearance = 'None';

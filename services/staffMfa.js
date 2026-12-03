@@ -158,7 +158,16 @@ function createStaffMfa(env = process.env) {
           return res.redirect(routes[flow.portal].error);
         }
         const accepted = await signIn[flow.portal](req, res, email);
-        return res.redirect(accepted ? routes[flow.portal].success : routes[flow.portal].error);
+        if (!accepted) return res.redirect(routes[flow.portal].error);
+
+        // End the cross-site redirect chain before opening the portal so the
+        // browser sends the new SameSite=Strict portal session cookie.
+        const destination = routes[flow.portal].success;
+        return res.set('Content-Security-Policy', "default-src 'none'; base-uri 'none'; frame-ancestors 'none'")
+          .type('html').send(`<!doctype html><html lang="en"><head><meta charset="utf-8">
+          <meta name="viewport" content="width=device-width, initial-scale=1">
+          <meta http-equiv="refresh" content="0;url=${destination}"><title>Sign-in complete</title>
+          </head><body><a href="${destination}">Continue to Solomon Rise &amp; Care</a></body></html>`);
       } catch (error) {
         console.error('Staff MFA callback failed:', error.name);
         return res.redirect(routes[flow?.portal || 'admin'].error);

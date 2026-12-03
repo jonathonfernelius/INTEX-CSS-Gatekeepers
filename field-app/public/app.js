@@ -271,6 +271,7 @@
       signInOptions = await result.json();
       $('#profile-form').hidden = !signInOptions.password;
       renderLoginOffline();
+      return signInOptions;
     } catch (err) {
       // Keep the existing sign-in choices when the connection drops.
     }
@@ -286,14 +287,15 @@
   }
   async function finishEmailCodeLogin() {
     var hash = location.hash;
-    if (hash !== '#mfa-complete' && hash !== '#mfa-error') return;
+    if (hash !== '#mfa-complete' && hash !== '#mfa-error') return false;
+    localStorage.removeItem('srca-profile');
     if (hash === '#mfa-complete') {
       try {
-        var result = await fetch('api/session', { cache: 'no-store' });
+        var result = await fetch('api/session?mfa=required', { cache: 'no-store' });
         if (result.ok) {
           saveProfile(await result.json());
           history.replaceState(null, '', '#home');
-          return;
+          return true;
         }
       } catch (err) {
         // Keep local drafts and show the sign-in screen.
@@ -301,6 +303,26 @@
     }
     showEmailCodeError('Email code sign-in could not be completed. Try again or contact the SR&C office.');
     history.replaceState(null, '', '#profile');
+    return true;
+  }
+  async function verifySavedProfile() {
+    if (!profile() || !navigator.onLine) return;
+    try {
+      var result = await fetch('api/session', { cache: 'no-store' });
+      if (result.ok) {
+        var activeProfile = await result.json();
+        if (profile()?.email === activeProfile.email) {
+          saveProfile(activeProfile);
+          return;
+        }
+      } else if (result.status !== 401) {
+        return;
+      }
+      localStorage.removeItem('srca-profile');
+      history.replaceState(null, '', '#profile');
+    } catch (err) {
+      // A dropped connection still allows the saved profile to work offline.
+    }
   }
   ['online', 'offline'].forEach(function (type) {
     window.addEventListener(type, function () {
@@ -1362,8 +1384,8 @@
   // ---------- Start up ----------
 
   async function init() {
-    refreshSignInOptions();
-    await finishEmailCodeLogin();
+    var signInConfig = refreshSignInOptions();
+    if (!(await finishEmailCodeLogin()) && (await signInConfig)?.sessionRequired) await verifySavedProfile();
     options = await (await fetch('options.json')).json();
     options.provinces.forEach(function (p) { $('#province-input').appendChild(el('option', { value: p, text: p })); });
     localStorage.removeItem('srca-draft'); // drafts from the earlier version lived here
