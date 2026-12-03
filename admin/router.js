@@ -120,7 +120,7 @@ function inquiryQuery(db, filters) {
     .join('User as u', 'i.UserEmail', 'u.UserEmail')
     .select(
       'i.InquiryID', 'i.InquiryType', 'i.Organization', 'i.Role', 'i.Country',
-      'i.SupportType', 'i.GivingRange', 'i.Program', 'i.Message', 'i.SourcePage',
+      'i.GivingRange', 'i.Program', 'i.Message', 'i.SourcePage',
       'i.Date', 'i.Status', 'i.Responder', 'u.UserEmail', 'u.UserFirst', 'u.UserLast',
     )
     .orderBy('i.Date', 'desc');
@@ -587,8 +587,28 @@ function createAdminRouter(db, staffMfa, passwordSetup, newsletters, draftNewsle
       const rows = await inquiryQuery(db, filters);
       const headers = ['Inquiry ID', 'Name', 'Email', 'Type', 'Organization', 'Country', 'Pillars', 'Support types', 'Status', 'Owner', 'Received', 'Message'];
       const output = [headers.map(csvCell).join(',')];
+      const inquiryIds = rows.map((item) => item.InquiryID);
+      const [pillarRows, supportTypeRows] = inquiryIds.length
+        ? await Promise.all([
+          db('InquiryPillar').whereIn('InquiryID', inquiryIds).select('InquiryID', 'Pillar'),
+          db('InquirySupportType').whereIn('InquiryID', inquiryIds).select('InquiryID', 'SupportType'),
+        ])
+        : [[], []];
+      const pillarsByInquiry = new Map();
+      for (const item of pillarRows) {
+        const values = pillarsByInquiry.get(item.InquiryID) || [];
+        values.push(item.Pillar);
+        pillarsByInquiry.set(item.InquiryID, values);
+      }
+      const supportTypesByInquiry = new Map();
+      for (const item of supportTypeRows) {
+        const values = supportTypesByInquiry.get(item.InquiryID) || [];
+        values.push(item.SupportType);
+        supportTypesByInquiry.set(item.InquiryID, values);
+      }
       for (const item of rows) {
-        const pillars = await db('InquiryPillar').where('InquiryID', item.InquiryID).pluck('Pillar');
+        const pillars = pillarsByInquiry.get(item.InquiryID) || [];
+        const supportTypes = supportTypesByInquiry.get(item.InquiryID) || [];
         output.push([
           item.InquiryID,
           [item.UserFirst, item.UserLast].filter(Boolean).join(' '),
@@ -597,7 +617,7 @@ function createAdminRouter(db, staffMfa, passwordSetup, newsletters, draftNewsle
           item.Organization,
           item.Country,
           pillars.join('; '),
-          item.SupportType,
+          supportTypes.join('; '),
           item.Status,
           item.Responder,
           item.Date,

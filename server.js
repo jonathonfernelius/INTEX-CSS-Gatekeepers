@@ -445,7 +445,6 @@ app.post('/inquiry', async (req, res) => {
         Organization: organization,
         Role: role,
         Country: country,
-        SupportType: supportTypes.join(', ').slice(0, 150),
         GivingRange: givingRange,
         Program: program,
         Message: message,

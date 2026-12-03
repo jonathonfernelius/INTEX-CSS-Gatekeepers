@@ -65,7 +65,6 @@ CREATE TABLE "Inquiry" (
     "Organization"  VARCHAR(200),
     "Role"          VARCHAR(150),
     "Country"       VARCHAR(100),
-    "SupportType"   VARCHAR(150) NOT NULL,
     "GivingRange"   VARCHAR(100),
     "Program"       VARCHAR(150),
     "Message"       TEXT,
