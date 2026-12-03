@@ -53,7 +53,23 @@ function readToken(req) {
 
 function setCookie(res, token, age) {
   const secure = process.env.NODE_ENV === 'production' ? '; Secure' : '';
-  res.set('Set-Cookie', 'admin_session=' + token + '; Path=/admin; HttpOnly; SameSite=Strict; Max-Age=' + age + secure);
+  res.append('Set-Cookie', 'admin_session=' + token + '; Path=/admin; HttpOnly; SameSite=Strict; Max-Age=' + age + secure);
+}
+
+function issueSession(req, res, email, mfa) {
+  sessions.delete(readToken(req));
+  const token = crypto.randomBytes(32).toString('hex');
+  sessions.set(token, { email, mfa, expires: Date.now() + sessionDuration });
+  setCookie(res, token, sessionDuration / 1000);
+}
+
+async function signInAdminWithMfa(db, req, res, email) {
+  const staff = await db('Staff').where({ StaffEmail: email, StaffMFA: true })
+    .whereIn('Clearance', adminRoles).first('StaffEmail');
+  if (!staff) return false;
+  lockouts.delete(email);
+  issueSession(req, res, email, true);
+  return true;
 }
 
 function verifyHash(password, stored) {
@@ -215,10 +231,30 @@ function staffNotice(code) {
   return ({ created: 'Staff account created.', updated: 'Staff account updated.', deleted: 'Staff account deleted.' })[code] || '';
 }
 
-function createAdminRouter(db) {
+function createAdminRouter(db, staffMfa) {
   const router = express.Router();
+  router.use((req, res, next) => {
+    res.set('Cache-Control', 'no-store');
+    res.locals.staffMfaAvailable = Boolean(staffMfa);
+    next();
+  });
 
-  router.get('/login', (req, res) => res.render('admin/login', { title: 'Admin sign in', error: '' }));
+  async function mfaEnrollmentError(values, before) {
+    if (!values.StaffMFA) return '';
+    if (before?.StaffMFA) return '';
+    if (!staffMfa) return 'Configure Cognito before enabling MFA for an employee.';
+    try {
+      return await staffMfa.enrollmentError(values.StaffEmail);
+    } catch (err) {
+      console.error('Staff MFA enrollment check failed:', err.name);
+      return 'The Cognito staff account could not be checked. Try again after checking the Cognito configuration.';
+    }
+  }
+
+  router.get('/login', (req, res) => res.render('admin/login', {
+    title: 'Admin sign in',
+    error: req.query.mfa === 'failed' ? 'Email code sign-in could not be completed. Try again or contact the SR&C office.' : '',
+  }));
 
   router.post('/login', async (req, res, next) => {
     try {
@@ -236,14 +272,13 @@ function createAdminRouter(db) {
         return res.status(401).render('admin/login', { title: 'Admin sign in', error: 'Email or password was not recognized.' });
       }
       if (staff.StaffMFA) {
-        return res.status(403).render('admin/login', { title: 'Admin sign in', error: 'This prototype cannot complete MFA yet. Use an account with MFA disabled only for local demonstration.' });
+        return res.status(403).render('admin/login', {
+          title: 'Admin sign in',
+          error: staffMfa ? 'Use Sign in with email code for this account.' : 'Email code sign-in is temporarily unavailable. Contact the SR&C office.',
+        });
       }
       lockouts.delete(email);
-      const old = readToken(req);
-      if (old) sessions.delete(old);
-      const token = crypto.randomBytes(32).toString('hex');
-      sessions.set(token, { email, name: [staff.StaffFirst, staff.StaffLast].filter(Boolean).join(' '), role: staff.Clearance, expires: Date.now() + sessionDuration });
-      setCookie(res, token, sessionDuration / 1000);
+      issueSession(req, res, email, false);
       return res.redirect('/admin');
         } catch (err) {
       console.error('Admin sign-in failed:', err);
@@ -266,8 +301,8 @@ function createAdminRouter(db) {
     }
     try {
       const staff = await db('Staff').where({ StaffEmail: session.email }).whereIn('Clearance', adminRoles)
-        .select('StaffEmail', 'StaffFirst', 'StaffLast', 'Clearance').first();
-      if (!staff) {
+        .select('StaffEmail', 'StaffFirst', 'StaffLast', 'Clearance', 'StaffMFA').first();
+      if (!staff || Boolean(staff.StaffMFA) !== session.mfa || (session.mfa && !staffMfa)) {
         sessions.delete(token);
         setCookie(res, '', 0);
         return res.redirect('/admin/login');
@@ -276,7 +311,6 @@ function createAdminRouter(db) {
       res.locals.adminUser = req.admin;
       res.locals.canEdit = ['Admin', 'Editor'].includes(staff.Clearance);
       res.locals.isAdmin = staff.Clearance === 'Admin';
-      res.set('Cache-Control', 'no-store');
       return next();
     } catch (err) { return next(err); }
   });
@@ -320,7 +354,7 @@ function createAdminRouter(db) {
     try {
       const data = await loadStaffPageData(db);
       const values = normalizeStaffInput(req.body);
-      const error = validateStaffInput(values, data.clearances, true);
+      const error = validateStaffInput(values, data.clearances, true) || await mfaEnrollmentError(values);
       if (error) return await renderStaffPage(res, db, { error, form: values, status: 400 });
       await db.transaction(async (trx) => {
         await trx('Staff').insert({
@@ -351,7 +385,10 @@ function createAdminRouter(db) {
       if (!before) return res.status(404).render('admin/not-found', { title: 'Staff account not found' });
       const data = await loadStaffPageData(db);
       const values = normalizeStaffInput(req.body);
-      const failure = validateStaffInput(values, data.clearances, false);
+      const changedEmail = values.StaffEmail !== oldEmail;
+      const failure = validateStaffInput(values, data.clearances, false)
+        || (before.StaffMFA && changedEmail ? 'Resolve the existing Cognito identity before changing an MFA-enabled staff email.' : '')
+        || await mfaEnrollmentError(values, before);
       if (failure) return res.status(400).render('admin/staff-form', {
         title: 'Edit staff account', active: 'staff', staff: { ...values, StaffEmail: values.StaffEmail || oldEmail }, staffRecordEmail: oldEmail,
         clearances: data.clearances, error: failure,
@@ -363,7 +400,6 @@ function createAdminRouter(db) {
           clearances: data.clearances, error: 'You cannot remove Admin clearance from the last administrator.',
         });
       }
-      const changedEmail = values.StaffEmail !== oldEmail;
       const newHash = values.password ? hashPassword(values.password) : before.StaffPasswordHash;
       await db.transaction(async (trx) => {
         const updated = {
@@ -387,7 +423,6 @@ function createAdminRouter(db) {
       if (changedEmail) for (const session of sessions.values()) {
         if (session.email === oldEmail) {
           session.email = values.StaffEmail;
-          session.name = [values.StaffFirst, values.StaffLast].join(' ');
         }
       }
       return res.redirect('/admin/staff?notice=updated');
@@ -1118,7 +1153,7 @@ function createAdminRouter(db) {
   return router;
 }
 
-module.exports = { createAdminRouter };
+module.exports = { createAdminRouter, signInAdminWithMfa };
 
 
 

@@ -17,12 +17,16 @@
     <h1>Sign in</h1>
     <p class="muted">Sign in with your assigned Admin, Editor, or Viewer account.</p>
     <% if (error) { %><p class="notice notice-error" role="alert"><%= error %></p><% } %>
+    <% if (staffMfaAvailable) { %>
+      <p><a class="button button-primary" href="/staff-auth/start/admin">Sign in with email code</a></p>
+      <p class="login-note">After you enter your password, a code will be sent to your staff email.</p>
+      <p class="muted">If the SR&amp;C office hasn’t enabled MFA for your account, use the password form below.</p>
+    <% } %>
     <form method="post" action="/admin/login" class="stack-form">
       <label>Email address<input type="email" name="email" autocomplete="username" required></label>
       <label>Password<input type="password" name="password" autocomplete="current-password" required></label>
-      <button class="button button-primary" type="submit">Sign in</button>
+      <button class="button <%= staffMfaAvailable ? 'button-secondary' : 'button-primary' %>" type="submit">Sign in</button>
     </form>
-    <p class="notice notice-info">Prototype sign-in uses a password only. Add MFA before public launch.</p><p class="login-note">This admin sign-in is separate from SR&amp;C Field.</p>
     <a class="back-link" href="/">← Return to public site</a>
   </main>
 </body>

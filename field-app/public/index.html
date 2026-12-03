@@ -15,10 +15,7 @@
 </head>
 <body>
 
-  <!-- ===== Log in =====
-       Stand-in until real staff login (with MFA) exists. Real login will need
-       signal once, then stay signed in on the phone for weeks so it works
-       offline in the field. -->
+  <!-- ===== Log in ===== -->
   <section id="view-profile" class="view login-view" hidden>
     <div class="login-top">
       <img class="login-mark" src="icons/field-lockup-white.svg" alt="SR&amp;C Field" width="150" height="55">
@@ -28,6 +25,8 @@
     <div class="login-card">
       <h2 class="visually-hidden">Log in</h2>
       <p class="notice" id="login-offline" hidden>You have no signal. You need signal to log in the first time. After that, the app works without signal.</p>
+      <p id="email-code-sign-in" hidden><a class="btn primary huge" href="/staff-auth/start/field">Sign in with email code</a></p>
+      <p class="error" id="email-code-error" role="alert" hidden></p>
       <form id="profile-form" class="stack" novalidate>
         <label class="field">Email
           <input name="email" type="email" autocomplete="username" inputmode="email" autocapitalize="none" spellcheck="false" maxlength="200">
