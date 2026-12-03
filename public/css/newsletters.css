@@ -88,3 +88,206 @@ dialog.nl-reader::backdrop { background: rgba(14, 36, 64, .6); }
   dialog.nl-reader { width: 100vw; max-width: 100vw; height: 100vh; max-height: 100vh; margin: 0; border-radius: 0; }
 }
 @media (prefers-reduced-motion: reduce) { .nl-paper, .nl-read { transition: none; } }
+
+
+/* ==========================================
+   Newsletter listing layout
+   ========================================== */
+
+/* Reduce excessive page spacing */
+
+.nl-page:not(.nl-confirm) {
+  padding-top: calc(72px + 32px);
+  padding-bottom: 64px;
+}
+
+/* Page heading */
+
+.nl-head {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-items: start;
+  gap: 24px;
+}
+
+.nl-head h1 {
+  margin-bottom: 8px;
+}
+
+.nl-head > .nl-intro > p {
+  max-width: none;
+  margin: 0;
+  line-height: 1.6;
+}
+
+/* Horizontal subscription bar */
+
+.nl-head .nl-sub {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr);
+  align-items: center;
+  gap: 32px;
+
+  min-height: 112px;
+  padding: 20px 24px;
+
+  background: #fff;
+  border: 1px solid #e4e2da;
+  border-radius: 10px;
+
+  box-shadow: 0 4px 16px rgba(14, 36, 64, 0.05);
+}
+
+.nl-sub-copy {
+  min-width: 0;
+  padding-right: 24px;
+  border-right: 1px solid #e4e2da;
+}
+
+.nl-sub-copy h2 {
+  margin: 0 0 5px;
+  font-size: 1.5rem;
+}
+
+.nl-sub-copy p {
+  margin: 0;
+  color: #5d6877;
+  font-size: 0.92rem;
+  line-height: 1.5;
+}
+
+/* Subscription form controls */
+
+.nl-sub-controls {
+  min-width: 0;
+}
+
+.nl-sub-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.nl-sub-row input {
+  flex: 1;
+  min-width: 0;
+  width: 100%;
+  height: 46px;
+}
+
+.nl-sub-row button {
+  flex-shrink: 0;
+  height: 46px;
+}
+
+.nl-sub-controls small {
+  display: block;
+  margin-top: 8px;
+  line-height: 1.4;
+}
+
+.nl-sub-controls small a {
+  color: var(--navy);
+}
+
+/* Subscription confirmation */
+
+.nl-sub-controls .nl-sub-notice {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+
+  margin: 0;
+  padding: 12px 16px;
+
+  border-radius: 8px;
+  background: #edf7f0;
+  color: #1f5c3e;
+
+  font-size: 0.9rem;
+  font-weight: 600;
+  line-height: 1.5;
+}
+
+.nl-sub-controls .nl-sub-notice.is-error {
+  margin-bottom: 10px;
+  background: #fbeeee;
+  color: #8a2d2d;
+}
+
+.nl-sub-check {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+
+  flex-shrink: 0;
+  width: 25px;
+  height: 25px;
+
+  border: 2px solid currentColor;
+  border-radius: 50%;
+  font-size: 0.85rem;
+}
+
+/* Bring the newsletter issues closer */
+
+.nl-shelf-head {
+  margin: 28px 0 18px;
+  padding-top: 20px;
+}
+
+/* Tablet layout */
+
+@media (max-width: 760px) {
+  .nl-head .nl-sub {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 16px;
+    padding: 20px;
+  }
+
+  .nl-sub-copy {
+    padding-right: 0;
+    border-right: none;
+  }
+
+  .nl-head {
+    gap: 20px;
+  }
+
+  .nl-shelf-head {
+    margin-top: 24px;
+  }
+}
+
+/* Mobile layout */
+
+@media (max-width: 480px) {
+  .nl-page:not(.nl-confirm) {
+    padding-top: calc(72px + 24px);
+  }
+
+  .nl-head .nl-sub {
+    padding: 16px;
+  }
+
+  .nl-sub-row {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .nl-sub-row button {
+    width: 100%;
+  }
+
+  .nl-sub-copy h2 {
+    font-size: 1.35rem;
+  }
+}
+
+/* Account for the non-fixed header without JavaScript */
+
+@media (max-width: 64em) {
+  .no-js .nl-page:not(.nl-confirm) {
+    padding-top: 32px;
+  }
+}

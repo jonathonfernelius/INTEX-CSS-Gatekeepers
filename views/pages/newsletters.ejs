@@ -7,26 +7,78 @@
 <section class="nl-page" aria-labelledby="page-heading">
   <div class="nl-wrap">
     <header class="nl-head">
-      <div>
+      <div class="nl-intro">
         <h1 id="page-heading">Newsletters</h1>
         <p><%= description %> Open any issue to read it here.</p>
       </div>
 
       <form class="nl-sub" id="subscribe" method="post" action="/newsletters/subscribe">
-        <h2>Get the next issue</h2>
-        <p>A short email when we publish. No inquiry needed.</p>
-        <% if (subscribe) { %>
-          <p class="nl-sub-notice<%= noticeIsError ? ' is-error' : '' %>" role="<%= noticeIsError ? 'alert' : 'status' %>"><%= subscribeNotices[subscribe] %></p>
-        <% } %>
-        <% if (subscribe !== 'done') { %>
-          <div class="nl-sub-row">
-            <label class="visually-hidden" for="subscribe-email">Email address</label>
-            <input id="subscribe-email" type="email" name="email" placeholder="you@example.com" autocomplete="email" required maxlength="254">
-            <button type="submit">Subscribe</button>
-          </div>
-          <div class="nl-hp" aria-hidden="true"><label>Leave this empty<input type="text" name="website" tabindex="-1" autocomplete="off"></label></div>
-          <small>We’ll send one email to confirm. Unsubscribe anytime.</small>
-        <% } %>
+
+        <div class="nl-sub-copy">
+          <h2>Get the next issue</h2>
+          <p>A short email when we publish.</p>
+        </div>
+
+        <div class="nl-sub-controls">
+
+          <% if (subscribe === 'sent' || subscribe === 'done') { %>
+
+            <div class="nl-sub-notice" role="status">
+              <span class="nl-sub-check" aria-hidden="true">✓</span>
+              <span><%= subscribeNotices[subscribe] %></span>
+            </div>
+
+            <% if (subscribe === 'sent') { %>
+              <small>
+                <a href="/newsletters#subscribe">Use another email or resend.</a>
+              </small>
+            <% } %>
+
+          <% } else { %>
+
+            <% if (subscribe && noticeIsError) { %>
+              <p class="nl-sub-notice is-error" role="alert">
+                <%= subscribeNotices[subscribe] %>
+              </p>
+            <% } %>
+
+            <div class="nl-sub-row">
+              <label class="visually-hidden" for="subscribe-email">
+                Email address
+              </label>
+
+              <input
+                id="subscribe-email"
+                type="email"
+                name="email"
+                placeholder="you@example.com"
+                autocomplete="email"
+                required
+                maxlength="254"
+              >
+
+              <button type="submit">Subscribe</button>
+            </div>
+
+            <div class="nl-hp" aria-hidden="true">
+              <label>
+                Leave this empty
+                <input
+                  type="text"
+                  name="website"
+                  tabindex="-1"
+                  autocomplete="off"
+                >
+              </label>
+            </div>
+
+            <small>
+              We’ll send one email to confirm. Unsubscribe anytime.
+            </small>
+
+          <% } %>
+
+        </div>
       </form>
     </header>
 
