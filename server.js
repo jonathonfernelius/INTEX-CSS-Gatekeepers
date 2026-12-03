@@ -38,7 +38,9 @@ const publicPages = require('./data/public-pages');
 const { createAdminRouter, signInAdminWithMfa, signInAdminWithPassword } = require('./admin/router');
 const { createStaffMfa } = require('./services/staffMfa');
 const { createPasswordSetup } = require('./services/staffPasswords');
-const { createNewsletters, newsletterSections } = require('./services/newsletters');
+const { createNewsletters } = require('./services/newsletters');
+const { newsletterEditorialHtml, newsletterHeroHtml, newsletterLayout, newsletterStyles } = require('./services/newsletterLayout');
+const { createNewsletterDrafts } = require('./services/newsletterDraft');
 const universityProjects = require('./data/university-projects');
 const { getDocumentUrl, documentType } = require('./services/documentService');
 const { createNewsletterPdf } = require('./services/newsletterPdf');
@@ -138,7 +140,7 @@ app.get('/health', (req, res) => res.json({ status: 'ok' }));
 
 const newsletters = createNewsletters(knex);
 app.use('/newsletters/unsubscribe', newsletters.unsubscribe);
-app.use('/admin', createAdminRouter(knex, staffMfa, passwordSetup, newsletters));
+app.use('/admin', createAdminRouter(knex, staffMfa, passwordSetup, newsletters, createNewsletterDrafts()));
 
 app.get('/', (req, res) => res.render('pages/home', {
   ...content, ...publicPages, title: 'Home', isHome: true, currentPage: 'home',
@@ -263,10 +265,14 @@ app.get('/documents/:id/view', async (req, res) => {
       return res.sendStatus(404);
     }
     if (document.Category === 'newsletters' && document.NewsletterEmailBody) {
+      const layout = newsletterLayout(document.NewsletterEmailBody);
       return res.render('pages/newsletter-issue', {
         ...content, ...publicPages, title: document.Title, isHome: false, currentPage: 'newsletters',
         documentId: document.DocumentID,
-        sections: newsletterSections(document.NewsletterEmailBody || ''),
+        sections: layout.sections,
+        editorialHtml: layout.styled ? newsletterEditorialHtml(layout) : null,
+        editorialHero: layout.styled ? newsletterStyles() + '<table role="presentation" width="100%" cellspacing="0" cellpadding="0">'
+          + newsletterHeroHtml(layout, document.Title, '', false) + '</table>' : null,
       });
     }
 

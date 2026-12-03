@@ -307,3 +307,19 @@ database, run `npm run test:newsletters` to test without sending real mail.
 For an isolated inbox rehearsal, test mode also accepts an HTTP loopback
 origin outside production. The email button opens that local site. SES
 one-click headers are included only for HTTPS origins.
+
+#### Claude-assisted newsletter drafts
+
+Set `NEWSLETTER_BEDROCK_MODEL_ID` to a Claude model or inference profile that
+the AWS account can invoke. The tested profile is
+`us.anthropic.claude-haiku-4-5-20251001-v1:0` in `us-east-1`, the default
+for `NEWSLETTER_BEDROCK_REGION`. The application role needs
+`bedrock:InvokeModel` for that model or inference profile and its backing
+models. The editor link is available only when a model ID is configured.
+
+In Admin → Documents → Newsletters, choose **Draft from field reports**.
+Editors select up to five approved reports, confirm that the structured
+facts are cleared for publication, and can add public context and a cover
+photo. Staff email, raw notes, report files and field photos are excluded from
+the model request. The editor previews the email before saving a private
+draft. Publication and email delivery use the existing workflow.

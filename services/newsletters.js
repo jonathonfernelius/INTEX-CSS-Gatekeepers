@@ -8,9 +8,10 @@ const tokenPattern = /^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{
 const emailPattern = /^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+$/;
 const maxEmailBodyLength = 8000;
 const logo = readFileSync(join(__dirname, '../public/img/favicon-192.png'));
-const escapeHtml = (value) => String(value).replace(/[&<>"']/g, (char) => ({
-  '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;',
-})[char]);
+const masthead = readFileSync(join(__dirname, '../public/img/newsletters/masthead.png'));
+const {
+  editorial, escapeHtml, newsletterEditorialHtml, newsletterHeroHtml, newsletterLayout, newsletterSections, newsletterStyles,
+} = require('./newsletterLayout');
 
 function loadSettings(env) {
   if (!env.NEWSLETTER_MODE || env.NEWSLETTER_MODE === 'off') return null;
@@ -29,28 +30,43 @@ function loadSettings(env) {
   return { mode, origin: origin.origin, sender, allowed, localTest };
 }
 
-function newsletterSections(source = '') {
-  return source.trim().split(/\n\s*\n|(?=^## )/m).flatMap((part) => {
-    const block = part.trim();
-    if (!block) return [];
-    if (!block.startsWith('## ')) return [{ text: block, heading: false }];
-    const [title, ...lines] = block.slice(3).split('\n');
-    const remainder = lines.join('\n').trim();
-    return [{ text: title, heading: true }, ...(remainder ? [{ text: remainder, heading: false }] : [])];
-  });
-}
-
-function newsletterEmail(settings, document, recipient, preview = false) {
+function newsletterEmail(settings, document, recipient, preview = false, browserPreview = false) {
   const issueUrl = !preview && document.IsPublished
     ? settings.origin + (document.NewsletterEmailBody ? '/documents/' + document.DocumentID + '/view' : '/newsletters') : '';
   const optOut = settings.origin + '/newsletters/unsubscribe/' + (preview ? 'test/' : '') + recipient.NewsletterUnsubscribeToken;
   const title = String(document.Title).replace(/[\r\n]+/g, ' ').trim();
   const heading = (preview || settings.mode === 'test' ? '[TEST] ' : '') + title;
-  const sections = newsletterSections(document.NewsletterEmailBody || document.Description || 'Read the latest Solomon Rise & Care newsletter on our website.');
-  const html = sections.map((section) => {
+  const layout = newsletterLayout(document.NewsletterEmailBody || document.Description || 'Read the latest Solomon Rise & Care newsletter on our website.');
+  const { sections } = layout;
+  const html = layout.styled ? newsletterEditorialHtml(layout, settings.origin) : sections.map((section) => {
     const tag = section.heading ? 'h2' : 'p';
     return `<${tag} style="margin:0 0 16px">${escapeHtml(section.text).replace(/\r?\n/g, '<br>')}</${tag}>`;
   }).join('');
+  const { ink, navy, paper, cream, terracotta, mist, muted, display, serif } = editorial;
+  const logoSource = browserPreview ? (layout.styled ? '/img/newsletters/masthead.png' : '/img/favicon-192.png') : 'cid:srca-newsletter-logo';
+  const brand = layout.styled ? `
+    <img src="${logoSource}" width="177" alt="Solomon Rise &amp; Care"
+      style="display:block;margin:0 auto;width:177px;max-width:100%;height:auto;border:0">` : `
+    <img src="${logoSource}" width="40" height="40" alt="" style="vertical-align:middle;margin-right:10px">
+    <strong style="vertical-align:middle">Solomon Rise &amp; Care</strong>`;
+
+  const hero = layout.styled ? newsletterHeroHtml(layout, heading, settings.origin) : '';
+  const legacyTitle = layout.styled ? '' : `<h1 style="font-size:28px;line-height:1.2;margin:0 0 24px">${escapeHtml(heading)}</h1>`;
+  const buttonStyle = `display:block;padding:13px 23px;background:${terracotta};color:${paper};font:600 14px/1.35 ${display};text-decoration:none`;
+  const buttonLabel = 'Read the full issue&nbsp;&nbsp; &#8594;';
+  const callToAction = layout.styled && (issueUrl || browserPreview) ? `
+    <table role="presentation" align="center" cellspacing="0" cellpadding="0" style="margin:0 auto">
+      <tr><td align="center" bgcolor="${terracotta}">${browserPreview
+        ? `<span style="${buttonStyle}">${buttonLabel}</span>`
+        : `<a href="${issueUrl}" style="${buttonStyle}">${buttonLabel}</a>`}</td></tr>
+    </table>` : issueUrl && !layout.styled ? `<p><a href="${issueUrl}" style="color:#14304f">View newsletter on the website</a></p>` : '';
+  const pattern = escapeHtml(settings.origin + '/img/newsletters/pattern-fade.png');
+  const closing = layout.styled ? `
+    <tr><td class="newsletter-inset" align="center" bgcolor="${cream}"
+      style="padding:35px 28px 36px;background:${cream} url('${pattern}') right top / 151px auto no-repeat">
+      <p style="margin:0 auto 19px;max-width:380px;color:${navy};font:italic 24px/1.35 ${serif}">Thank you for supporting Solomon Rise &amp; Care.</p>
+      ${callToAction}
+    </td></tr>` : '';
   return {
     FromEmailAddress: 'Solomon Rise & Care <' + settings.sender + '>',
     Destination: { ToAddresses: [recipient.UserEmail] },
@@ -59,20 +75,26 @@ function newsletterEmail(settings, document, recipient, preview = false) {
       Body: {
         Text: { Data: heading + '\n\n' + sections.map(({ text }) => text).join('\n\n')
           + (issueUrl ? '\n\nRead online: ' + issueUrl : '') + '\n\nUnsubscribe: ' + optOut, Charset: 'UTF-8' },
-        Html: { Data: `<table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="background:#edf1f5;font-family:Arial,sans-serif;color:#14304f">
+        Html: { Data: `${layout.styled ? newsletterStyles(settings.origin) : ''}
+        <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="table-layout:fixed;background:${layout.styled ? mist : '#edf1f5'};font-family:Arial,sans-serif;color:${layout.styled ? ink : '#14304f'}">
         <tr><td align="center" style="padding:16px 8px">
-          <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="max-width:600px;background:#fff">
-            <tr><td style="background:#14304f;color:#fff;border-bottom:4px solid #c75b1e;padding:20px 24px">
-              <img src="cid:srca-newsletter-logo" width="40" height="40" alt="" style="vertical-align:middle;margin-right:10px">
-              <strong style="vertical-align:middle">Solomon Rise &amp; Care</strong>
+          <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="table-layout:fixed;max-width:${layout.styled ? 632 : 600}px;background:#fff">
+            <tr><td align="${layout.styled ? 'center' : 'left'}" bgcolor="${layout.styled ? paper : '#14304f'}"
+              style="${layout.styled ? 'padding:29px 24px 28px' : 'color:#fff;border-bottom:4px solid #c75b1e;padding:15px 24px'}">
+              ${brand}
             </td></tr>
-            <tr><td style="padding:28px 24px;font-size:16px;line-height:1.6">
-              <h1 style="font-size:28px;line-height:1.2;margin:0 0 24px">${escapeHtml(heading)}</h1>
+            ${hero}
+            <tr><td class="newsletter-inset" style="padding:${layout.styled ? '32px 35px 8px' : '29px 26px 31px'};font-size:16px;line-height:1.6">
+              ${legacyTitle}
               ${html}
-              ${issueUrl ? `<p><a href="${issueUrl}" style="color:#14304f">View newsletter on the website</a></p>` : ''}
+              ${layout.styled ? '' : callToAction}
             </td></tr>
-            <tr><td style="background:#f6f7f9;padding:20px 24px;font-size:14px">
-              <a href="${optOut}" style="display:inline-block;padding:10px 14px;background:#14304f;color:#fff;text-decoration:none">Unsubscribe</a>
+            ${closing}
+            <tr><td align="${layout.styled ? 'center' : 'left'}" style="background:${layout.styled ? paper : '#f6f7f9'};padding:21px 24px;font-size:13px">
+              ${browserPreview ? `<span style="color:${muted};text-decoration:underline">Unsubscribe</span>`
+                : layout.styled
+                  ? `<a href="${optOut}" style="color:${muted};text-decoration:underline">Unsubscribe</a>`
+                  : `<a href="${optOut}" style="display:inline-block;padding:10px 14px;background:#14304f;color:#fff;text-decoration:none">Unsubscribe</a>`}
             </td></tr>
           </table>
         </td></tr></table>`, Charset: 'UTF-8' },
@@ -82,7 +104,7 @@ function newsletterEmail(settings, document, recipient, preview = false) {
         { Name: 'List-Unsubscribe-Post', Value: 'List-Unsubscribe=One-Click' },
       ],
       Attachments: [
-        { FileName: 'srca-logo.png', RawContent: logo, ContentType: 'image/png',
+        { FileName: 'srca-logo.png', RawContent: layout.styled ? masthead : logo, ContentType: 'image/png',
           ContentDisposition: 'INLINE', ContentTransferEncoding: 'BASE64', ContentId: 'srca-newsletter-logo' },
       ],
     } },
@@ -206,4 +228,10 @@ function createNewsletters(db, env = process.env, dependencies = {}) {
   return { mode: settings?.mode || 'off', previewAvailable: Boolean(settings?.allowed.length), sendTest, queuePublication, runOnce, start, unsubscribe };
 }
 
-module.exports = { createNewsletters, maxEmailBodyLength, newsletterSections };
+function newsletterBrowserPreview(document) {
+  return newsletterEmail(
+    { origin: '', sender: '', mode: 'live' }, document, { UserEmail: '', NewsletterUnsubscribeToken: '' }, false, true,
+  ).Content.Simple.Body.Html.Data;
+}
+
+module.exports = { createNewsletters, maxEmailBodyLength, newsletterBrowserPreview, newsletterSections };

@@ -42,6 +42,10 @@
           : 'First publication queues a newsletter email for opted-in subscribers.' %></p>
       <% } %>
 
+      <% if (section.key === 'newsletters' && canEdit && newsletterDraftAvailable) { %>
+        <p><a class="button" href="/admin/documents/newsletters/draft">Draft from field reports</a></p>
+      <% } %>
+
       <div class="document-search" role="search">
         <label>
           Search documents
