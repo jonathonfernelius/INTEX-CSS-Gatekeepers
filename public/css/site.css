@@ -349,6 +349,8 @@ figcaption {
   .pillars { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 28px; }
 }
 .pillar { text-align: center; }
+.pillar-art-link { display: block; color: inherit; text-decoration: none; }
+.pillar-art-link:focus-visible { outline: 2px solid var(--sun); outline-offset: 4px; border-radius: 4px; }
 .pillar-art-wrap {
   position: relative;
   display: grid;

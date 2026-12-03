@@ -49,7 +49,9 @@
       <% pillars.forEach((p) => { %>
         <li class="pillar">
           <h3 class="pillar-name"><span class="pillar-ghari" tabindex="0"><span lang="gri"><%= p.ghari %></span><span class="pillar-meaning">&ldquo;<%= p.ghariMeaning %>&rdquo;</span></span><span class="pillar-en"><%= p.name %></span></h3>
-          <div class="pillar-art-wrap" aria-hidden="true"><%- include('../partials/illustration-' + p.slug) %></div>
+          <a class="pillar-art-link" href="/our-work" aria-label="Explore our work on <%= p.name %>">
+            <div class="pillar-art-wrap" aria-hidden="true"><%- include('../partials/illustration-' + p.slug) %></div>
+          </a>
           <div class="pillar-copy">
             <p class="pillar-summary"><%= p.summary %></p>
           </div>
