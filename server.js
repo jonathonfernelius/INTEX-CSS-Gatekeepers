@@ -297,7 +297,10 @@ app.post('/inquiry', async (req, res) => {
   const list = (value) => (Array.isArray(value) ? value : value ? [value] : []).map((item) => String(item).trim());
   const pillars = list(req.body.pillars);
   const supportTypes = list(req.body.supportType);
-  const required = ['name', 'email', 'country', 'message'].every((field) => String(req.body[field] || '').trim());
+  const userFirst = String(req.body.firstName || '').trim().replace(/\s+/g, ' ').slice(0, 100);
+  const userLast = String(req.body.lastName || '').trim().replace(/\s+/g, ' ').slice(0, 100) || null;
+  const required = Boolean(userFirst)
+    && ['email', 'country', 'message'].every((field) => String(req.body[field] || '').trim());
   const email = String(req.body.email || '').trim().toLowerCase();
   const validEmail = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);
   const validChoices = pillars.length > 0 && pillars.every((item) => validPillars.includes(item))
@@ -327,9 +330,6 @@ app.post('/inquiry', async (req, res) => {
     });
   }
 
-  const words = String(req.body.name).trim().replace(/\s+/g, ' ').split(' ');
-  const userFirst = words.shift().slice(0, 100);
-  const userLast = words.join(' ').slice(0, 100) || null;
   const phone = String(req.body.phone || '').trim().slice(0, 30) || null;
   const organization = String(req.body.organization || '').trim().slice(0, 200) || null;
   const role = String(req.body.role || '').trim().slice(0, 150) || null;

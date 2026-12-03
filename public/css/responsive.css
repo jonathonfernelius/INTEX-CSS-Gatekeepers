@@ -329,18 +329,29 @@ fieldset {
 /* ---------- Forms ---------- */
 
 .inquiry-layout {
+  min-width: 0;
+  max-width: 100%;
   grid-template-columns:
-    repeat(auto-fit, minmax(min(100%, 340px), 1fr));
+    repeat(auto-fit, minmax(min(100%, 320px), 1fr));
 }
 
 .form-two-col,
 .checkbox-grid {
+  min-width: 0;
   grid-template-columns:
-    repeat(auto-fit, minmax(min(100%, 200px), 1fr));
+    repeat(auto-fit, minmax(min(100%, 180px), 1fr));
 }
 
 .inquiry-form {
+  width: 100%;
+  min-width: 0;
   padding: clamp(16px, 3vw, 34px);
+}
+
+.inquiry-layout > *,
+.form-two-col > *,
+.checkbox-grid > * {
+  min-width: 0;
 }
 
 .inquiry-aside {
