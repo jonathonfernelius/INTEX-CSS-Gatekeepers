@@ -38,8 +38,10 @@ const publicPages = require('./data/public-pages');
 const { createAdminRouter, signInAdminWithMfa, signInAdminWithPassword } = require('./admin/router');
 const { createStaffMfa } = require('./services/staffMfa');
 const { createPasswordSetup } = require('./services/staffPasswords');
+const { createNewsletters, newsletterSections } = require('./services/newsletters');
 const universityProjects = require('./data/university-projects');
-const { getDocumentUrl } = require('./services/documentService');
+const { getDocumentUrl, documentType } = require('./services/documentService');
+const { createNewsletterPdf } = require('./services/newsletterPdf');
 
 const app = express();
 const port = Number(process.env.PORT ?? 3000);
@@ -72,6 +74,7 @@ app.disable('x-powered-by');
 app.set('trust proxy', 1);
 
 app.use(compression());
+app.use('/admin/documents', express.urlencoded({ extended: false, limit: '100kb' }));
 app.use(express.urlencoded({ extended: false, limit: '16kb' }));
 
 app.use((req, res, next) => {
@@ -133,7 +136,9 @@ app.locals.asset = (file) => {
 
 app.get('/health', (req, res) => res.json({ status: 'ok' }));
 
-app.use('/admin', createAdminRouter(knex, staffMfa, passwordSetup));
+const newsletters = createNewsletters(knex);
+app.use('/newsletters/unsubscribe', newsletters.unsubscribe);
+app.use('/admin', createAdminRouter(knex, staffMfa, passwordSetup, newsletters));
 
 app.get('/', (req, res) => res.render('pages/home', {
   ...content, ...publicPages, title: 'Home', isHome: true, currentPage: 'home',
@@ -179,7 +184,8 @@ async function renderDocuments(req, res, category, title, description) {
         'Title',
         'Description',
         'PublishedAt',
-        'OriginalFilename'
+        'OriginalFilename',
+        knex.raw('"NewsletterEmailBody" IS NOT NULL AS "HasNewsletterContent"')
       )
       .where({
         Category: category,
@@ -256,6 +262,13 @@ app.get('/documents/:id/view', async (req, res) => {
     if (!document) {
       return res.sendStatus(404);
     }
+    if (document.Category === 'newsletters' && document.NewsletterEmailBody) {
+      return res.render('pages/newsletter-issue', {
+        ...content, ...publicPages, title: document.Title, isHome: false, currentPage: 'newsletters',
+        documentId: document.DocumentID,
+        sections: newsletterSections(document.NewsletterEmailBody || ''),
+      });
+    }
 
     const url = await getDocumentUrl(
       document.Category,
@@ -269,6 +282,29 @@ app.get('/documents/:id/view', async (req, res) => {
     return res.status(503).type('text').send(
       'This document is temporarily unavailable. Please try again later.'
     );
+  }
+});
+
+app.get('/newsletters/:id/pdf', async (req, res) => {
+  res.set('Cache-Control', 'no-store');
+  const id = Number(req.params.id);
+  if (!Number.isInteger(id) || id <= 0 || id > 2147483647) return res.sendStatus(404);
+
+  try {
+    const issue = await knex('Document').where({ DocumentID: id, Category: 'newsletters', IsPublished: true }).first();
+    if (!issue) return res.sendStatus(404);
+    if (issue.NewsletterEmailBody) {
+      const filename = issue.Title.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 100);
+      const pdf = await createNewsletterPdf(issue);
+      return res.attachment((filename || 'srca-newsletter-' + id) + '.pdf').send(pdf);
+    }
+    if (documentType(issue.StorageKey) === 'pdf') {
+      return res.redirect(await getDocumentUrl(issue.Category, issue.StorageKey, issue.OriginalFilename, true));
+    }
+    return res.sendStatus(404);
+  } catch (error) {
+    console.error('Newsletter PDF failed:', error.code || error.name);
+    return res.status(503).type('text').send('The newsletter PDF is temporarily unavailable.');
   }
 });
 
@@ -403,4 +439,7 @@ app.use((err, req, res, next) => {
   res.status(500).type('text').send('Something went wrong. Please try again.');
 });
 
-app.listen(port, '0.0.0.0', () => console.log(`SR&C site running on http://localhost:${port}`));
+app.listen(port, '0.0.0.0', () => {
+  console.log(`SR&C site running on http://localhost:${port}`);
+  newsletters.start();
+});

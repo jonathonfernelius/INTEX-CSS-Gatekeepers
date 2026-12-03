@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#14304f">
+  <title>Newsletter preferences · Solomon Rise &amp; Care</title>
+  <link rel="stylesheet" href="<%= asset('/css/admin.css') %>">
+</head>
+<body class="login-body">
+  <main class="login-card">
+    <a class="login-brand" href="/"><img src="/img/mark-navy.svg" alt="" width="44" height="44"><span>Solomon Rise &amp; Care</span></a>
+    <% if (complete) { %>
+      <h1>You’re unsubscribed</h1>
+      <p><%= testLink ? 'You won’t receive future newsletter previews at this address.' : 'You won’t receive future SR&C newsletters at this address.' %></p>
+    <% } else { %>
+      <h1>Unsubscribe from the newsletter</h1>
+      <p><%= testLink ? 'This changes only the test email list.' : 'Stop receiving SR&C newsletters at this email address.' %></p>
+      <form method="post" action="<%= formPath %>">
+        <button name="confirm" value="yes" class="button button-primary" type="submit">Unsubscribe</button>
+      </form>
+    <% } %>
+    <a class="back-link" href="/newsletters">View newsletters</a>
+  </main>
+</body>
+</html>

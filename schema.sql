@@ -234,6 +234,47 @@ BEFORE UPDATE ON "Document"
 FOR EACH ROW
 EXECUTE FUNCTION set_document_updated_at();
 
+ALTER TABLE "User"
+    ADD COLUMN "NewsletterUnsubscribeToken" UUID NOT NULL DEFAULT gen_random_uuid(),
+    ADD CONSTRAINT "UQ_User_NewsletterUnsubscribeToken" UNIQUE ("NewsletterUnsubscribeToken");
 
+CREATE TABLE "NewsletterIssue" (
+    "DocumentID" INTEGER PRIMARY KEY REFERENCES "Document" ("DocumentID") ON DELETE CASCADE,
+    "QueuedAt" TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE TABLE "NewsletterDelivery" (
+    "DocumentID" INTEGER NOT NULL REFERENCES "NewsletterIssue" ("DocumentID") ON DELETE CASCADE,
+    "RecipientEmail" VARCHAR(254) NOT NULL REFERENCES "User" ("UserEmail") ON UPDATE CASCADE ON DELETE CASCADE,
+    "Status" VARCHAR(16) NOT NULL DEFAULT 'pending'
+        CHECK ("Status" IN ('pending', 'sending', 'sent', 'skipped', 'failed')),
+    "Attempts" INTEGER NOT NULL DEFAULT 0,
+    "NextAttemptAt" TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    "ClaimedAt" TIMESTAMPTZ,
+    "MessageID" TEXT,
+    "LastError" TEXT,
+    PRIMARY KEY ("DocumentID", "RecipientEmail")
+);
+
+CREATE INDEX "IX_NewsletterDelivery_Pending"
+    ON "NewsletterDelivery" ("NextAttemptAt") WHERE "Status" = 'pending';
+
+ALTER TABLE "Document"
+    ADD COLUMN "NewsletterEmailBody" TEXT,
+    ALTER COLUMN "StorageKey" DROP NOT NULL,
+    ALTER COLUMN "OriginalFilename" DROP NOT NULL,
+    ADD CONSTRAINT "CK_Document_Content"
+        CHECK (("StorageKey" IS NOT NULL AND "OriginalFilename" IS NOT NULL)
+            OR ("Category" = 'newsletters' AND "StorageKey" IS NULL
+                AND "OriginalFilename" IS NULL AND NULLIF(btrim("NewsletterEmailBody"), '') IS NOT NULL)),
+    ADD CONSTRAINT "CK_Document_NewsletterEmailBody"
+        CHECK ("NewsletterEmailBody" IS NULL
+            OR ("Category" = 'newsletters' AND char_length("NewsletterEmailBody") <= 8000));
+
+CREATE TABLE "NewsletterTestRecipient" (
+    "UserEmail" VARCHAR(254) PRIMARY KEY,
+    "NewsletterUnsubscribeToken" UUID NOT NULL UNIQUE DEFAULT gen_random_uuid(),
+    "Newsletter" BOOLEAN NOT NULL DEFAULT TRUE
+);
 
 COMMIT;

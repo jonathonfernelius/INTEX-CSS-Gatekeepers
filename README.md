@@ -268,3 +268,42 @@ flag is off. Demo report APIs require an authorized staff session when the
 integration is enabled. Offline draft storage stays on the device.
 Run `npm run test:staff-mfa` to verify the flow locally with a simulated
 Cognito provider and staff records.
+
+### Emailing published newsletters
+
+Apply `migrations/002_newsletter_delivery.sql` and
+`migrations/003_newsletter_email_content.sql` first. The Beanstalk database
+user needs access to create issue and delivery rows, update delivery status,
+and read and update newsletter preferences on `User`. The Beanstalk instance
+role needs `ses:SendEmail` scoped to the verified sender identity and must
+already be able to read the newsletter files from S3.
+
+Sending defaults to off. For a test, set `NEWSLETTER_MODE=test`,
+`NEWSLETTER_ORIGIN` to the site's HTTPS origin, `NEWSLETTER_FROM` to a verified
+sender address, and `NEWSLETTER_TEST_RECIPIENTS` to one or two comma-separated
+test inboxes. `NEWSLETTER_REGION` defaults to `us-east-2`. Use test inboxes that
+have explicitly opted in on the inquiry form. Confirm the newsletter use
+case with AWS before setting `NEWSLETTER_MODE=live`.
+
+Write the complete issue in the **Email content** field in Admin → Documents
+→ Newsletters. Separate paragraphs with blank lines and start section headings
+with `##`. The app renders the content as branded HTML and plain text. Staff
+can save a draft without a file. The published web issue offers a PDF generated
+from the same editor content. The email links to the website. Archived
+PDF-only issues still use the uploaded file on the website.
+
+Save a draft, reopen **Edit details**, and choose **Send test email** to send the
+current editor content to the configured test inboxes. Test unsubscribe applies
+to the preview list only. To test scheduled delivery, publish a test issue,
+unsubscribe one inbox from that issue, and publish another. Saving a draft,
+re-publishing the same issue, and publishing a governance document do not queue
+newsletter mail.
+
+Use `NewsletterDelivery` to review queued, sent, skipped, and failed messages.
+A delivery left in `sending` by an interrupted process requires checking SES
+activity before retrying, since SES may already have accepted the message.
+With `NEWSLETTER_TEST_DATABASE_URL` pointing to a disposable local PostgreSQL
+database, run `npm run test:newsletters` to test without sending real mail.
+For an isolated inbox rehearsal, test mode also accepts an HTTP loopback
+origin outside production. The email button opens that local site. SES
+one-click headers are included only for HTTPS origins.

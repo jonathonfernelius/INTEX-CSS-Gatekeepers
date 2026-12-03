@@ -42,13 +42,12 @@
           <article class="document-card">
 
             <% const fileType = document.OriginalFilename
-              .split('.')
+              ?.split('.')
               .pop()
               .toUpperCase(); %>
 
-            <span class="document-type">
-              <%= fileType %> DOCUMENT
-            </span>
+            <% const webIssue = category === 'newsletters' && document.HasNewsletterContent; %>
+            <span class="document-type"><%= webIssue || !fileType ? 'NEWSLETTER' : fileType + ' DOCUMENT' %></span>
 
             <h3><%= document.Title %></h3>
 
@@ -71,19 +70,23 @@
 
             <a class="document-link"
                href="/documents/<%= document.DocumentID %>/view"
-               <% if (fileType === 'PDF') { %>
+               <% if (fileType === 'PDF' && !webIssue) { %>
                  target="_blank"
                  rel="noopener noreferrer"
                <% } %>
-               aria-label="<%= fileType === 'PDF' ? 'View' : 'Download' %> <%= document.Title %> (<%= fileType %>)">
+               aria-label="<%= webIssue || !fileType ? 'Read' : fileType === 'PDF' ? 'View' : 'Download' %> <%= document.Title %>">
 
-              <%= fileType === 'PDF'
+              <%= webIssue ? 'Read newsletter' : fileType === 'PDF'
                 ? 'View PDF'
-                : 'Download ' + fileType %>
+                : fileType ? 'Download ' + fileType : 'Read newsletter' %>
 
               <span aria-hidden="true">&rarr;</span>
 
             </a>
+            <% if (category === 'newsletters' && (webIssue || fileType === 'PDF')) { %>
+              <a class="document-link" href="/newsletters/<%= document.DocumentID %>/pdf"
+                 aria-label="Download PDF for <%= document.Title %>">Download PDF</a>
+            <% } %>
 
           </article>
 

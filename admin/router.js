@@ -1,6 +1,7 @@
 const crypto = require('node:crypto');
 const express = require('express');
 const multer = require('multer');
+const { maxEmailBodyLength } = require('../services/newsletters');
 const { hashPassword, managedPassword, requiresPasswordChange, verifyPassword } = require('../services/staffPasswords');
 
 const {
@@ -227,7 +228,7 @@ function staffNotice(code) {
   return ({ created: 'Staff account created.', invited: 'Staff account saved. Cognito sign-in is ready.', updated: 'Staff account updated.', deleted: 'Staff account deleted.' })[code] || '';
 }
 
-function createAdminRouter(db, staffMfa, passwordSetup) {
+function createAdminRouter(db, staffMfa, passwordSetup, newsletters) {
   const router = express.Router();
   router.use((req, res, next) => {
     res.set('Cache-Control', 'no-store');
@@ -741,9 +742,9 @@ function createAdminRouter(db, staffMfa, passwordSetup) {
     limits: {
       fileSize: MAX_FILE_SIZE,
       files: 1,
-      fields: 5,
-      parts: 7,
-      fieldSize: 16384
+      fields: 6,
+      parts: 8,
+      fieldSize: 32768
     }
   }).single('file');
 
@@ -764,6 +765,7 @@ function createAdminRouter(db, staffMfa, passwordSetup) {
     updated: 'Document updated.',
     deleted: 'Document deleted.',
     published: 'Document published.',
+    'newsletter-test': 'Test email sent to the configured inboxes.',
     unpublished: 'Document unpublished.',
     cleanup: 'Document removed from the website, but storage cleanup failed. Contact an administrator.'
   };
@@ -784,6 +786,8 @@ function createAdminRouter(db, staffMfa, passwordSetup) {
       newsletters: rows.filter(
         row => row.Category === 'newsletters'
       ),
+      newsletterDeliveryMode: newsletters?.mode || 'off',
+      newsletterPreviewAvailable: Boolean(newsletters?.previewAvailable),
       governance: rows.filter(
         row => row.Category === 'governance'
       ),
@@ -808,7 +812,7 @@ function createAdminRouter(db, staffMfa, passwordSetup) {
     });
   }
 
-  function documentValues(body) {
+  function documentValues(body, category) {
     const title = typeof body.title === 'string'
       ? body.title.trim()
       : '';
@@ -825,10 +829,16 @@ function createAdminRouter(db, staffMfa, passwordSetup) {
       return null;
     }
 
-    return {
+    const values = {
       Title: title,
       Description: description || null
     };
+    if (category === 'newsletters') {
+      const emailBody = typeof body.emailContent === 'string' ? body.emailContent.replace(/\r\n/g, '\n').trim() : '';
+      if (emailBody.length > maxEmailBodyLength) return null;
+      values.NewsletterEmailBody = emailBody || null;
+    }
+    return values;
   }
 
   // Display the real document library.
@@ -855,13 +865,15 @@ function createAdminRouter(db, staffMfa, passwordSetup) {
     verifyAdminCsrf,
     async (req, res, next) => {
       const category = req.params.category;
-      const values = documentValues(req.body);
+      const values = documentValues(req.body, category);
 
-      if (!values || !req.file) {
+      if (!values || (!req.file && !values.NewsletterEmailBody)) {
         try {
           return await renderDocumentLibrary(
             req, res,
-            'Enter a title and choose a document.',
+            category === 'newsletters'
+              ? 'Enter a title and add email content or choose a document.'
+              : 'Enter a title and choose a document.',
             400
           );
         } catch (err) {
@@ -872,12 +884,11 @@ function createAdminRouter(db, staffMfa, passwordSetup) {
       let key;
 
       try {
-        const filename = req.file.originalname
-          .replace(/[\x00-\x1f\x7f/\\]/g, '_');
+        const filename = req.file?.originalname.replace(/[\x00-\x1f\x7f/\\]/g, '_') || null;
 
         const published = req.body.publish === 'yes';
 
-        key = await uploadDocument(category, req.file);
+        key = req.file ? await uploadDocument(category, req.file) : null;
 
         await db.transaction(async (trx) => {
           const [row] = await trx('Document')
@@ -894,6 +905,7 @@ function createAdminRouter(db, staffMfa, passwordSetup) {
             })
             .returning('DocumentID');
 
+          await newsletters?.queuePublication(trx, row.DocumentID, category, published);
           await addAudit(
             trx,
             req.admin.email,
@@ -965,7 +977,7 @@ function createAdminRouter(db, staffMfa, passwordSetup) {
           .where('DocumentID', id)
           .first();
 
-        if (!row) return res.sendStatus(404);
+        if (!row?.StorageKey) return res.sendStatus(404);
 
         return res.redirect(await getDocumentUrl(
           row.Category,
@@ -987,14 +999,15 @@ function createAdminRouter(db, staffMfa, passwordSetup) {
     async (req, res, next) => {
       try {
         const id = documentId(req);
-        const values = documentValues(req.body);
-
         if (!id) return res.sendStatus(404);
+        const row = await db('Document').where('DocumentID', id).first('Category', 'StorageKey');
+        if (!row) return res.sendStatus(404);
+        const values = documentValues(req.body, row.Category);
 
-        if (!values) {
+        if (!values || (!row.StorageKey && !values.NewsletterEmailBody)) {
           return await renderDocumentLibrary(
             req, res,
-            'Enter a valid title and description.',
+            'Enter a valid title and keep email content for a newsletter without a file.',
             400
           );
         }
@@ -1025,6 +1038,30 @@ function createAdminRouter(db, staffMfa, passwordSetup) {
       }
     }
   );
+
+  router.post('/documents/:id/test-email', documentWriter, verifyAdminCsrf, async (req, res, next) => {
+    try {
+      const id = documentId(req);
+      if (!id) return res.sendStatus(404);
+      const row = await db('Document').where({ DocumentID: id, Category: 'newsletters' }).first('DocumentID');
+      if (!row) return res.sendStatus(404);
+      if (!newsletters?.previewAvailable) return res.sendStatus(404);
+      const draft = documentValues(req.body, 'newsletters');
+      if (!draft?.NewsletterEmailBody) {
+        return await renderDocumentLibrary(req, res, 'Enter a title and email content before sending a test.', 400);
+      }
+      const sent = await newsletters.sendTest(draft);
+      if (!sent) return await renderDocumentLibrary(req, res, 'All configured test inboxes have unsubscribed from test sends.', 400);
+      return res.redirect(303, '/admin/documents?notice=newsletter-test');
+    } catch (error) {
+      console.error('Newsletter test send failed:', error.name);
+      try {
+        return await renderDocumentLibrary(req, res, 'SES did not complete the test send. Check the test inboxes and try again if needed.', 502);
+      } catch (renderError) {
+        return next(renderError);
+      }
+    }
+  });
 
   // Publish or unpublish a document.
   router.post(
@@ -1061,6 +1098,7 @@ function createAdminRouter(db, staffMfa, passwordSetup) {
                   : null
               });
 
+            await newsletters?.queuePublication(trx, id, row.Category, published);
             await addAudit(
               trx,
               req.admin.email,
@@ -1129,7 +1167,7 @@ function createAdminRouter(db, staffMfa, passwordSetup) {
         if (!row) return res.sendStatus(404);
 
         try {
-          await deleteDocument(
+          if (row.StorageKey) await deleteDocument(
             row.Category,
             row.StorageKey
           );
