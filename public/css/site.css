@@ -668,10 +668,10 @@ button.btn.btn-ghost, button.btn.btn-outline { border: 1.5px solid; }
     right: 0; bottom: auto; top: 50%;
     padding: 18px 12px; border-radius: 8px 0 0 8px;
     writing-mode: vertical-rl;
-    transform: translate(4px, -50%);
+    transform: translateY(-50%);
     letter-spacing: 0.04em;
   }
-  .donate-tab:hover { transform: translate(0, -50%); }
+  .donate-tab:hover { transform: translateY(-50%); }
 }
 .has-intro:not(.intro-landed) .donate-tab, .donate-open .donate-tab { opacity: 0; pointer-events: none; }
 

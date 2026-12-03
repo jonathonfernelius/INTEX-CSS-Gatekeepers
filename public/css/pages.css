@@ -1556,7 +1556,7 @@
   mask-image: linear-gradient(to bottom, transparent, #000 30%, #000 70%, transparent);
   pointer-events: none;
 }
-.inquiry-aside::after { --band: 96px; }
+.inquiry-aside::after { --band: 96px; right: 0; }
 @media (max-width: 699px) {
   .page-cta::after { --band: 26vw; right: -12vw; }
 }
