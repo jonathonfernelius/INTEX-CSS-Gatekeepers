@@ -10,6 +10,16 @@ const { createNewsletters } = require('../services/newsletters');
 
 const url = process.env.NEWSLETTER_TEST_DATABASE_URL;
 
+test('an HTTP loopback sender is available only outside production in test mode', () => {
+  const settings = {
+    NEWSLETTER_MODE: 'test', NEWSLETTER_ORIGIN: 'http://127.0.0.1:3032',
+    NEWSLETTER_FROM: 'newsletter@example.test', NEWSLETTER_TEST_RECIPIENTS: 'first@example.test',
+  };
+  assert.equal(createNewsletters(null, settings, { sendEmail() {} }).mode, 'test');
+  assert.throws(() => createNewsletters(null, { ...settings, NODE_ENV: 'production' }), /Invalid newsletter settings/);
+  assert.throws(() => createNewsletters(null, { ...settings, NEWSLETTER_MODE: 'live' }), /Invalid newsletter settings/);
+});
+
 test('publishing emails only opted-in test recipients and honors unsubscribe', { skip: !url }, async () => {
   assert.ok(['127.0.0.1', 'localhost', '[::1]'].includes(new URL(url).hostname));
   const schema = 'newsletter_test_' + randomBytes(6).toString('hex');

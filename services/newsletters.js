@@ -15,12 +15,14 @@ function loadSettings(env) {
   const origin = new URL(env.NEWSLETTER_ORIGIN || '');
   const sender = env.NEWSLETTER_FROM?.trim();
   const allowed = [...new Set((env.NEWSLETTER_TEST_RECIPIENTS || '').toLowerCase().split(',').map((email) => email.trim()).filter(Boolean))];
-  if (!['test', 'live'].includes(mode) || origin.protocol !== 'https:'
+  const localTest = mode === 'test' && env.NODE_ENV !== 'production' && origin.protocol === 'http:'
+    && ['localhost', '127.0.0.1', '[::1]'].includes(origin.hostname);
+  if (!['test', 'live'].includes(mode) || (origin.protocol !== 'https:' && !localTest)
     || origin.origin !== env.NEWSLETTER_ORIGIN || !sender || !emailPattern.test(sender)
     || (mode === 'test' && (!allowed.length || allowed.length > 2 || allowed.some((email) => !emailPattern.test(email))))) {
     throw new Error('Invalid newsletter settings. Test mode requires one or two explicit recipients.');
   }
-  return { mode, origin: origin.origin, sender, allowed };
+  return { mode, origin: origin.origin, sender, allowed, localTest };
 }
 
 function newsletterEmail(settings, document, recipient, attachment) {
@@ -43,7 +45,7 @@ function newsletterEmail(settings, document, recipient, attachment) {
           <p style="margin-top:28px"><a href="${optOut}" style="display:inline-block;padding:10px 14px;background:#14304f;color:white;text-decoration:none">Unsubscribe</a></p>
         </div>`, Charset: 'UTF-8' },
       },
-      Headers: [
+      Headers: settings.localTest ? [] : [
         { Name: 'List-Unsubscribe', Value: '<' + optOut + '>' },
         { Name: 'List-Unsubscribe-Post', Value: 'List-Unsubscribe=One-Click' },
       ],

@@ -294,3 +294,6 @@ A delivery left in `sending` by an interrupted process requires checking SES
 activity before retrying, since SES may already have accepted the message.
 With `NEWSLETTER_TEST_DATABASE_URL` pointing to a disposable local PostgreSQL
 database, run `npm run test:newsletters` to test without sending real mail.
+For an isolated inbox rehearsal, test mode also accepts an HTTP loopback
+origin outside production. The email button opens that local site. SES
+one-click headers are included only for HTTPS origins.
