@@ -7,7 +7,7 @@
   <section class="panel document-section">
     <h2>Review the draft</h2>
     <p class="form-hint">Check the facts and photos before saving. Your draft stays private until you publish it from the newsletter library.</p>
-    <form class="document-upload" method="post" action="/admin/documents/upload/newsletters" enctype="multipart/form-data">
+    <form class="document-upload" method="post" action="/admin/documents/upload/newsletters" enctype="multipart/form-data" rel="noopener" data-newsletter-draft>
       <input type="hidden" name="csrf" value="<%= csrf %>">
       <label>Public title <input type="text" name="title" value="<%= draft.title %>" maxlength="200" required></label>
       <label>Email content <textarea name="emailContent" rows="15" maxlength="8000" required><%= draft.emailContent %></textarea></label>
@@ -18,10 +18,12 @@
       <div class="document-upload-controls">
         <button class="button button-primary" type="submit">Save private draft</button>
         <button class="button" type="submit" formaction="/admin/documents/newsletters/preview"
-          formenctype="application/x-www-form-urlencoded" formtarget="newsletter-preview">Preview email</button>
+          formenctype="application/x-www-form-urlencoded" formtarget="_blank" data-preview-email>Preview email</button>
       </div>
     </form>
-    <iframe class="newsletter-draft-preview" name="newsletter-preview" title="Newsletter email preview" srcdoc="<%= previewHtml %>" sandbox></iframe>
+    <p class="form-hint" role="status" data-newsletter-preview-status></p>
+    <iframe class="newsletter-draft-preview" title="Newsletter email preview" srcdoc="<%= previewHtml %>" sandbox data-newsletter-preview></iframe>
+    <script src="<%= asset('/js/newsletter-draft.js') %>" defer></script>
   </section>
 <% } %>
 
