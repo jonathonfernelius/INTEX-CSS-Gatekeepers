@@ -345,18 +345,16 @@ the browser's cookies or reaching the expiry returns to email verification.
 Only deploy the pool's opt-in device configuration with an application
 release that supports it.
 
-#### Admin field report review
+#### Admin review overviews
 
-In Admin → Record review, open a record and choose **Run review**. Editors
-and admins can check for missing metrics, notes, and photos and see up to
-five records with the same project, activity, date, and location. Staff
-decide whether any matching records are duplicates and save the review
-status separately.
+Open **Field reports overview** under Field records or **Inquiries overview**
+under Inquiries. Editors and admins can select dates, see counts for the whole
+period, and run an AI review of the 40 most recent records in that period.
+Field report checks also link matching reports and records missing metrics.
+Both overviews link flags back to the original record for a staff decision.
 
-AI metric questions use the configured newsletter Bedrock model by default.
-Use `REPORT_REVIEW_BEDROCK_MODEL_ID` to select a different model or inference
-profile that the application role can invoke. Set
-`REPORT_REVIEW_BEDROCK_REGION` if needed. It defaults to the configured
-newsletter Bedrock region or `us-east-1`. The newsletter model and AWS role
-can be reused. The AI request includes only the pillar, activity type,
-metric names, and values. Running a review performs no database writes.
+AI uses the configured newsletter Bedrock model by default. Use
+`REPORT_REVIEW_BEDROCK_MODEL_ID` and `REPORT_REVIEW_BEDROCK_REGION` to override
+the model and region. Field requests contain activity types, pillars, and
+metrics. Inquiry requests contain shortened messages with common contact
+details masked. Running an overview performs no database writes or sends.

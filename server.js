@@ -44,7 +44,7 @@ const {
 } = require('./services/newsletterLayout');
 const { photoReference, publicPhotoPath, renderReportPhoto } = require('./services/newsletterReportPhotos');
 const { createNewsletterDrafts } = require('./services/newsletterDraft');
-const { createReportReview } = require('./services/reportReview');
+const { createAdminOverview } = require('./services/adminOverview');
 const { createInquiryEmails } = require('./services/inquiryEmail');
 const universityProjects = require('./data/university-projects');
 const { getDocumentUrl, documentType } = require('./services/documentService');
@@ -148,7 +148,7 @@ const inquiryEmails = createInquiryEmails();
 app.use('/newsletters/unsubscribe', newsletters.unsubscribe);
 app.use('/admin', createAdminRouter(
   knex, staffMfa, passwordSetup, newsletters, createNewsletterDrafts(),
-  inquiryEmails?.notifyAssignment, createReportReview(),
+  inquiryEmails?.notifyAssignment, createAdminOverview(),
 ));
 
 app.get('/', (req, res) => res.render('pages/home', {
