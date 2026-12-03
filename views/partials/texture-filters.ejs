@@ -1,0 +1,45 @@
+<%# Shared textures, used from CSS with filter: url(#...).
+    #paper: the ink picks up the tooth of a real paper scan
+    (public/img/paper-texture.jpg): the animated drawings.
+    #paper-grain: the same paper plus small specks where the ink missed
+    (the Ghari words in What we do).
+    #paper-strong: a finer, higher-contrast paper with specks, so the
+    texture still shows on the small impact marks.
+    #paper-card: #paper with a taller region so the word pop-ups keep
+    their little arrow. %>
+<svg class="visually-hidden" aria-hidden="true" focusable="false" width="0" height="0">
+  <filter id="paper" x="-10%" y="-10%" width="120%" height="120%" color-interpolation-filters="sRGB">
+    <feImage href="/img/paper-texture.jpg" x="0" y="0" width="700" height="700" preserveAspectRatio="none" result="sheet"/>
+    <feTile in="sheet" result="paper"/>
+    <feColorMatrix in="paper" type="matrix" values="3 0 0 0 -1.9  3 0 0 0 -1.9  3 0 0 0 -1.9  0 0 0 1 0" result="tooth"/>
+    <feComposite in="SourceGraphic" in2="tooth" operator="arithmetic" k1="0" k2="1" k3="0.38" k4="-0.12" result="inked"/>
+    <feComposite in="inked" in2="SourceGraphic" operator="in"/>
+  </filter>
+  <filter id="paper-card" x="-5%" y="-30%" width="110%" height="170%" color-interpolation-filters="sRGB">
+    <feImage href="/img/paper-texture.jpg" x="0" y="0" width="700" height="700" preserveAspectRatio="none" result="sheet"/>
+    <feTile in="sheet" result="paper"/>
+    <feColorMatrix in="paper" type="matrix" values="3 0 0 0 -1.9  3 0 0 0 -1.9  3 0 0 0 -1.9  0 0 0 1 0" result="tooth"/>
+    <feComposite in="SourceGraphic" in2="tooth" operator="arithmetic" k1="0" k2="1" k3="0.45" k4="-0.08" result="inked"/>
+    <feComposite in="inked" in2="SourceGraphic" operator="in"/>
+  </filter>
+  <filter id="paper-grain" x="-5%" y="-15%" width="110%" height="130%" color-interpolation-filters="sRGB">
+    <feImage href="/img/paper-texture.jpg" x="0" y="0" width="700" height="700" preserveAspectRatio="none" result="sheet"/>
+    <feTile in="sheet" result="paper"/>
+    <feColorMatrix in="paper" type="matrix" values="3 0 0 0 -1.9  3 0 0 0 -1.9  3 0 0 0 -1.9  0 0 0 1 0" result="tooth"/>
+    <feComposite in="SourceGraphic" in2="tooth" operator="arithmetic" k1="0" k2="1" k3="0.38" k4="-0.12" result="inked"/>
+    <feTurbulence type="fractalNoise" baseFrequency="1.2" numOctaves="1" seed="9" result="grain"/>
+    <feColorMatrix in="grain" type="matrix" values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 -2.6 2.45" result="specks"/>
+    <feComposite in="inked" in2="specks" operator="in" result="speckled"/>
+    <feComposite in="speckled" in2="SourceGraphic" operator="in"/>
+  </filter>
+  <filter id="paper-strong" x="-2%" y="-2%" width="104%" height="104%" color-interpolation-filters="sRGB">
+    <feImage href="/img/paper-texture.jpg" x="0" y="0" width="420" height="420" preserveAspectRatio="none" result="sheet"/>
+    <feTile in="sheet" result="paper"/>
+    <feColorMatrix in="paper" type="matrix" values="5 0 0 0 -3.3  5 0 0 0 -3.3  5 0 0 0 -3.3  0 0 0 1 0" result="tooth"/>
+    <feComposite in="SourceGraphic" in2="tooth" operator="arithmetic" k1="0" k2="1" k3="0.5" k4="-0.2" result="inked"/>
+    <feTurbulence type="fractalNoise" baseFrequency="1.5" numOctaves="1" seed="5" result="grain"/>
+    <feColorMatrix in="grain" type="matrix" values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 -3 2.7" result="specks"/>
+    <feComposite in="inked" in2="specks" operator="in" result="speckled"/>
+    <feComposite in="speckled" in2="SourceGraphic" operator="in"/>
+  </filter>
+</svg>
