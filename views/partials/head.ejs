@@ -13,9 +13,7 @@
       try {
         var calm = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
         var home = <%= isHome ? 'true' : 'false' %>;
-        // On a local preview (localhost) the intro replays on every refresh.
-        var local = /^(localhost|127\.0\.0\.1)$/.test(location.hostname);
-        if (home && !calm && window.scrollY === 0 && !location.hash && (local || !sessionStorage.getItem('srca-intro-seen'))) {
+        if (home && !calm && window.scrollY === 0 && !location.hash && !sessionStorage.getItem('srca-intro-seen')) {
           root.classList.add('has-intro');
           sessionStorage.setItem('srca-intro-seen', '1');
         }
