@@ -1069,3 +1069,47 @@ td small {
 }
 
 .staff-table tr[hidden] { display:none !important }
+
+
+/* Document library controls */
+
+.document-upload label,
+.document-edit label {
+    display: grid;
+    gap: 6px;
+}
+
+.document-upload label:has(input[type="checkbox"]) {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.document-upload input[type="text"],
+.document-upload textarea,
+.document-edit input,
+.document-edit textarea {
+    width: 100%;
+    padding: 8px;
+    border: 1px solid #cbd3dc;
+    border-radius: 5px;
+    font: inherit;
+}
+
+.document-edit {
+    margin-top: 8px;
+}
+
+.document-edit form {
+    display: grid;
+    gap: 8px;
+    margin-top: 8px;
+}
+
+.document-actions {
+    flex-wrap: wrap;
+}
+
+.document-actions form {
+    margin: 0;
+}

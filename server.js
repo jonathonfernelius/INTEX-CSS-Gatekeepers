@@ -160,7 +160,13 @@ async function renderDocuments(req, res, category, title, description) {
 
   try {
     const documents = await knex('Document')
-      .select('DocumentID', 'Title', 'Description', 'PublishedAt')
+      .select(
+        'DocumentID',
+        'Title',
+        'Description',
+        'PublishedAt',
+        'OriginalFilename'
+      )
       .where({
         Category: category,
         IsPublished: true
@@ -239,7 +245,8 @@ app.get('/documents/:id/view', async (req, res) => {
 
     const url = await getDocumentUrl(
       document.Category,
-      document.StorageKey
+      document.StorageKey,
+      document.OriginalFilename
     );
 
     return res.redirect(url);

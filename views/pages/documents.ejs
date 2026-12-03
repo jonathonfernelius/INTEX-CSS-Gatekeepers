@@ -2,16 +2,23 @@
 
 <section class="section-pad" aria-labelledby="page-heading">
   <div class="wrap">
-    <h1 class="section-title" id="page-heading"><%= title %></h1>
+    <h1 class="section-title" id="page-heading">
+      <%= title %>
+    </h1>
+
     <p class="page-deck"><%= description %></p>
   </div>
 </section>
 
-<section class="section-pad documents-section" aria-labelledby="documents-heading">
+<section class="section-pad documents-section"
+         aria-labelledby="documents-heading">
+
   <div class="wrap">
 
     <h2 class="section-title" id="documents-heading">
-      <%= category === 'newsletters' ? 'Latest newsletters' : 'Governance documents' %>
+      <%= category === 'newsletters'
+        ? 'Latest newsletters'
+        : 'Governance documents' %>
     </h2>
 
     <% if (documentError) { %>
@@ -29,15 +36,24 @@
     <% } else { %>
 
       <div class="documents-grid">
+
         <% documents.forEach(document => { %>
 
           <article class="document-card">
 
-            <span class="document-type">PDF DOCUMENT</span>
+            <% const fileType = document.OriginalFilename
+              .split('.')
+              .pop()
+              .toUpperCase(); %>
+
+            <span class="document-type">
+              <%= fileType %> DOCUMENT
+            </span>
 
             <h3><%= document.Title %></h3>
 
             <% if (document.PublishedAt) { %>
+
               <p class="document-date">
                 <%= new Date(document.PublishedAt).toLocaleDateString('en-US', {
                   year: 'numeric',
@@ -46,6 +62,7 @@
                   timeZone: 'UTC'
                 }) %>
               </p>
+
             <% } %>
 
             <% if (document.Description) { %>
@@ -54,20 +71,30 @@
 
             <a class="document-link"
                href="/documents/<%= document.DocumentID %>/view"
-               target="_blank"
-               rel="noopener noreferrer"
-               aria-label="View <%= document.Title %> (PDF, opens in a new tab)">
-              View PDF <span aria-hidden="true">&rarr;</span>
+               <% if (fileType === 'PDF') { %>
+                 target="_blank"
+                 rel="noopener noreferrer"
+               <% } %>
+               aria-label="<%= fileType === 'PDF' ? 'View' : 'Download' %> <%= document.Title %> (<%= fileType %>)">
+
+              <%= fileType === 'PDF'
+                ? 'View PDF'
+                : 'Download ' + fileType %>
+
+              <span aria-hidden="true">&rarr;</span>
+
             </a>
 
           </article>
 
         <% }); %>
+
       </div>
 
     <% } %>
 
   </div>
+
 </section>
 
 <%- include('../partials/footer') %>

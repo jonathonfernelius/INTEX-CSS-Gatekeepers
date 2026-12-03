@@ -1,5 +1,13 @@
 const crypto = require('node:crypto');
 const express = require('express');
+const multer = require('multer');
+
+const {
+    uploadDocument,
+    getDocumentUrl,
+    deleteDocument,
+    MAX_FILE_SIZE
+} = require('../services/documentService');
 const { S3Client, GetObjectCommand } = require('@aws-sdk/client-s3');
 const { getSignedUrl } = require('@aws-sdk/s3-request-presigner');
 const photoBucket = process.env.FIELD_PHOTO_BUCKET;
@@ -517,18 +525,453 @@ function createAdminRouter(db) {
     } catch (err) { return next(err); }
   });
 
-  router.get('/documents', (req, res) => {
-    const newsletters = [
-      { name: 'Community Newsletter — Spring 2026.pdf', size: '1.4 MB', date: 'Demo record' },
-      { name: 'Community Newsletter — Winter 2025.pdf', size: '980 KB', date: 'Demo record' },
-    ];
-    const governance = [
-      { name: 'Annual Report 2025.pdf', size: '2.1 MB', date: 'Demo record' },
-      { name: 'Constitution and Bylaws.pdf', size: '640 KB', date: 'Demo record' },
-      { name: 'Child Safeguarding Policy.pdf', size: '510 KB', date: 'Demo record' },
-    ];
-    return res.render('admin/documents', { title: 'Document library', active: 'documents', newsletters, governance });
+    const documentCategories = ['newsletters', 'governance'];
+
+  const documentUpload = multer({
+    storage: multer.memoryStorage(),
+    limits: {
+      fileSize: MAX_FILE_SIZE,
+      files: 1,
+      fields: 5,
+      parts: 7,
+      fieldSize: 16384
+    }
+  }).single('file');
+
+  const documentWriter = requireRole('Admin', 'Editor');
+
+  const csrfFor = (req) => crypto
+    .createHmac('sha256', readToken(req))
+    .update('document-management')
+    .digest('hex');
+
+  function verifyDocumentCsrf(req, res, next) {
+    const supplied = req.body?.csrf;
+
+    if (
+      typeof supplied !== 'string' ||
+      !/^[a-f0-9]{64}$/.test(supplied) ||
+      !crypto.timingSafeEqual(
+        Buffer.from(supplied, 'hex'),
+        Buffer.from(csrfFor(req), 'hex')
+      )
+    ) {
+      return res.status(403).send(
+        'Invalid form token. Reload the document library and try again.'
+      );
+    }
+
+    return next();
+  }
+
+  function documentId(req) {
+    const value = Number(req.params.id);
+
+    return Number.isInteger(value) &&
+      value > 0 &&
+      value <= 2147483647
+      ? value
+      : null;
+  }
+
+  const notices = {
+    uploaded: 'Document uploaded successfully.',
+    updated: 'Document updated.',
+    deleted: 'Document deleted.',
+    published: 'Document published.',
+    unpublished: 'Document unpublished.',
+    cleanup: 'Document removed from the website, but storage cleanup failed. Contact an administrator.'
+  };
+
+  async function renderDocumentLibrary(
+    req,
+    res,
+    error = '',
+    status = 200
+  ) {
+    const rows = await db('Document')
+      .select('*')
+      .orderBy('CreatedAt', 'desc');
+
+    return res.status(status).render('admin/documents', {
+      title: 'Document library',
+      active: 'documents',
+      newsletters: rows.filter(
+        row => row.Category === 'newsletters'
+      ),
+      governance: rows.filter(
+        row => row.Category === 'governance'
+      ),
+      csrf: csrfFor(req),
+      notice: Object.hasOwn(notices, req.query.notice)
+        ? notices[req.query.notice]
+        : '',
+      error
+    });
+  }
+
+  function uploadMiddleware(req, res, next) {
+    documentUpload(req, res, (err) => {
+      if (!err) return next();
+
+      const message = err.code === 'LIMIT_FILE_SIZE'
+        ? 'Files must be 10 MB or smaller.'
+        : 'Choose one valid document and try again.';
+
+      renderDocumentLibrary(req, res, message, 400)
+        .catch(next);
+    });
+  }
+
+  function documentValues(body) {
+    const title = typeof body.title === 'string'
+      ? body.title.trim()
+      : '';
+
+    const description = typeof body.description === 'string'
+      ? body.description.trim()
+      : '';
+
+    if (
+      !title ||
+      title.length > 200 ||
+      description.length > 4000
+    ) {
+      return null;
+    }
+
+    return {
+      Title: title,
+      Description: description || null
+    };
+  }
+
+  // Display the real document library.
+  router.get('/documents', async (req, res, next) => {
+    try {
+      return await renderDocumentLibrary(req, res);
+    } catch (err) {
+      return next(err);
+    }
   });
+
+  // Upload a new document.
+  router.post(
+    '/documents/upload/:category',
+    documentWriter,
+    (req, res, next) => {
+      if (!documentCategories.includes(req.params.category)) {
+        return res.sendStatus(404);
+      }
+
+      return next();
+    },
+    uploadMiddleware,
+    verifyDocumentCsrf,
+    async (req, res, next) => {
+      const category = req.params.category;
+      const values = documentValues(req.body);
+
+      if (!values || !req.file) {
+        try {
+          return await renderDocumentLibrary(
+            req, res,
+            'Enter a title and choose a document.',
+            400
+          );
+        } catch (err) {
+          return next(err);
+        }
+      }
+
+      let key;
+
+      try {
+        const filename = req.file.originalname
+          .replace(/[\x00-\x1f\x7f/\\]/g, '_');
+
+        const published = req.body.publish === 'yes';
+
+        key = await uploadDocument(category, req.file);
+
+        await db.transaction(async (trx) => {
+          const [row] = await trx('Document')
+            .insert({
+              ...values,
+              StaffEmail: req.admin.email,
+              Category: category,
+              StorageKey: key,
+              OriginalFilename: filename,
+              IsPublished: published,
+              PublishedAt: published
+                ? trx.fn.now()
+                : null
+            })
+            .returning('DocumentID');
+
+          await addAudit(
+            trx,
+            req.admin.email,
+            'Document',
+            row.DocumentID,
+            'uploaded',
+            { category, published }
+          );
+        });
+
+        return res.redirect(
+          303,
+          '/admin/documents?notice=uploaded'
+        );
+
+      } catch (err) {
+        // Clean up the S3 object if the database insert failed.
+        if (key) {
+          try {
+            const saved = await db('Document')
+              .where({
+                Category: category,
+                StorageKey: key
+              })
+              .first('DocumentID');
+
+            if (!saved) {
+              await deleteDocument(category, key);
+            }
+          } catch (cleanupError) {
+            console.error(
+              'Document upload cleanup failed:',
+              key,
+              cleanupError
+            );
+          }
+        }
+
+        console.error('Document upload failed:', err);
+
+        try {
+          return await renderDocumentLibrary(
+            req,
+            res,
+            err.status === 400
+              ? err.message
+              : 'Upload could not be saved. Please try again.',
+            err.status === 400 ? 400 : 503
+          );
+        } catch (renderError) {
+          return next(renderError);
+        }
+      }
+    }
+  );
+
+  // Download a document from the admin library.
+  router.get(
+    '/documents/:id/download',
+    async (req, res, next) => {
+      res.set('Cache-Control', 'no-store');
+
+      try {
+        const id = documentId(req);
+
+        if (!id) return res.sendStatus(404);
+
+        const row = await db('Document')
+          .where('DocumentID', id)
+          .first();
+
+        if (!row) return res.sendStatus(404);
+
+        return res.redirect(await getDocumentUrl(
+          row.Category,
+          row.StorageKey,
+          row.OriginalFilename,
+          true
+        ));
+      } catch (err) {
+        return next(err);
+      }
+    }
+  );
+
+  // Edit document details.
+  router.post(
+    '/documents/:id/edit',
+    documentWriter,
+    verifyDocumentCsrf,
+    async (req, res, next) => {
+      try {
+        const id = documentId(req);
+        const values = documentValues(req.body);
+
+        if (!id) return res.sendStatus(404);
+
+        if (!values) {
+          return await renderDocumentLibrary(
+            req, res,
+            'Enter a valid title and description.',
+            400
+          );
+        }
+
+        const changed = await db.transaction(async (trx) => {
+          const count = await trx('Document')
+            .where('DocumentID', id)
+            .update(values);
+
+          if (count) {
+            await addAudit(
+              trx, req.admin.email,
+              'Document', id, 'edited', {}
+            );
+          }
+
+          return count;
+        });
+
+        if (!changed) return res.sendStatus(404);
+
+        return res.redirect(
+          303,
+          '/admin/documents?notice=updated'
+        );
+      } catch (err) {
+        return next(err);
+      }
+    }
+  );
+
+  // Publish or unpublish a document.
+  router.post(
+    '/documents/:id/publication',
+    documentWriter,
+    verifyDocumentCsrf,
+    async (req, res, next) => {
+      try {
+        const id = documentId(req);
+
+        if (!id) return res.sendStatus(404);
+
+        if (!['yes', 'no'].includes(req.body.publish)) {
+          return res.sendStatus(400);
+        }
+
+        const published = req.body.publish === 'yes';
+
+        const changed = await db.transaction(async (trx) => {
+          const row = await trx('Document')
+            .where('DocumentID', id)
+            .forUpdate()
+            .first();
+
+          if (!row) return false;
+
+          if (row.IsPublished !== published) {
+            await trx('Document')
+              .where('DocumentID', id)
+              .update({
+                IsPublished: published,
+                PublishedAt: published
+                  ? trx.fn.now()
+                  : null
+              });
+
+            await addAudit(
+              trx,
+              req.admin.email,
+              'Document',
+              id,
+              published ? 'published' : 'unpublished',
+              {}
+            );
+          }
+
+          return true;
+        });
+
+        if (!changed) return res.sendStatus(404);
+
+        return res.redirect(
+          303,
+          '/admin/documents?notice=' +
+            (published ? 'published' : 'unpublished')
+        );
+
+      } catch (err) {
+        return next(err);
+      }
+    }
+  );
+
+  // Delete a document.
+  router.post(
+    '/documents/:id/delete',
+    documentWriter,
+    verifyDocumentCsrf,
+    async (req, res, next) => {
+      try {
+        const id = documentId(req);
+
+        if (!id) return res.sendStatus(404);
+
+        const row = await db.transaction(async (trx) => {
+          const record = await trx('Document')
+            .where('DocumentID', id)
+            .forUpdate()
+            .first();
+
+          if (!record) return null;
+
+          await trx('Document')
+            .where('DocumentID', id)
+            .del();
+
+          await addAudit(
+            trx,
+            req.admin.email,
+            'Document',
+            id,
+            'deleted',
+            {
+              category: record.Category,
+              storageKey: record.StorageKey
+            }
+          );
+
+          return record;
+        });
+
+        if (!row) return res.sendStatus(404);
+
+        try {
+          await deleteDocument(
+            row.Category,
+            row.StorageKey
+          );
+        } catch (err) {
+          console.error(
+            'Document storage cleanup failed:',
+            row.StorageKey,
+            err
+          );
+
+          return res.redirect(
+            303,
+            '/admin/documents?notice=cleanup'
+          );
+        }
+
+        return res.redirect(
+          303,
+          '/admin/documents?notice=deleted'
+        );
+
+      } catch (err) {
+        return next(err);
+      }
+    }
+  );
+
 
   router.get('/content', requireRole('Admin', 'Editor'), (req, res) => res.render('admin/content', { title: 'Content publishing preview', active: 'content' }));
 
