@@ -1282,3 +1282,35 @@ tbody tr:last-child td { border-bottom: 0; }
   .nav-icon { width: 17px; height: 17px; }
   .admin-nav a.is-active { box-shadow: inset 0 -2px #fff; }
 }
+
+/* Saved AI overview card above the filters (Field records, Inquiries).
+   The whole card is one link to the details page. */
+.ai-overview { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; margin: 0 0 16px; padding: 16px 18px; border: 1px solid var(--border, var(--line)); border-radius: 10px; background: #fff; box-shadow: var(--card-shadow, none); color: var(--text); text-decoration: none; transition: border-color .15s, box-shadow .15s; }
+.ai-overview:hover { border-color: #c5ccd5; box-shadow: 0 2px 8px rgba(16, 24, 40, .06); }
+.ai-overview:focus-visible { outline: 2px solid var(--navy); outline-offset: 2px; }
+.ai-overview-main { display: grid; gap: 4px; min-width: 0; }
+.ai-overview-head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.ai-overview-title { color: var(--muted); font-size: .78rem; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; }
+.ai-overview-tag { padding: 2px 8px; border-radius: 999px; background: #f1f3f6; color: var(--muted); font-size: .75rem; font-weight: 600; }
+.ai-overview-takeaway { color: var(--navy); font-size: 1.02rem; font-weight: 600; line-height: 1.4; }
+.ai-overview-meta { display: flex; flex-wrap: wrap; gap: 4px 14px; color: var(--muted); font-size: .84rem; }
+.ai-overview-stats { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 22px; }
+.ai-stat { display: grid; gap: 1px; }
+.ai-stat strong { color: var(--navy); font-size: 1.25rem; line-height: 1.1; font-variant-numeric: tabular-nums; }
+.ai-stat small { color: var(--muted); font-size: .76rem; white-space: nowrap; }
+.ai-stat:not(.has-some):not(:first-child) strong { color: #8a94a1; }
+.ai-overview-flags { display: flex; flex-wrap: wrap; gap: 6px; }
+.ai-flag { display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; border-radius: 999px; background: #f1f3f6; color: #3b4757; font-size: .8rem; font-weight: 600; white-space: nowrap; }
+.ai-flag b { font-variant-numeric: tabular-nums; }
+.ai-flag-urgent { background: #fdf3e7; color: #8a4510; }
+.ai-flag-spam { background: #f6eef0; color: #85323f; }
+.ai-overview-cta { justify-self: start; color: var(--navy); font-size: .88rem; font-weight: 600; white-space: nowrap; }
+.ai-overview:hover .ai-overview-cta { text-decoration: underline; text-underline-offset: 3px; }
+.ai-overview.is-preparing .ai-overview-takeaway { color: var(--text); font-weight: 500; }
+@media (min-width: 900px) {
+  .ai-overview { grid-template-columns: minmax(280px, 1fr) minmax(0, max-content) auto; align-items: center; gap: 28px; padding: 16px 22px; }
+  .ai-overview-stats.is-field .ai-overview-flags { flex-basis: 100%; }
+  .ai-overview.is-preparing { grid-template-columns: minmax(0, 1fr) auto; }
+  .ai-overview-stats { padding-left: 26px; border-left: 1px solid var(--border, var(--line)); }
+  .ai-overview-cta { justify-self: end; }
+}

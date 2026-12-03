@@ -1,0 +1,101 @@
+<%#
+  Saved AI overview card, above the filters on Field records and Inquiries.
+  Rendered from the saved snapshot only: no AI request, no fetch.
+  Locals: overview (the saved snapshot or null), kind ('entries' | 'inquiries'),
+  href (the details page).
+  A flag is a suggestion for staff to review, so the wording stays careful,
+  and no flags never reads as "all clear".
+%>
+<%
+  const o = overview || null;
+  const isField = kind === 'entries';
+  const noun = (n) => isField ? (n === 1 ? 'report' : 'reports') : (n === 1 ? 'inquiry' : 'inquiries');
+  const list = (v) => Array.isArray(v) ? v : [];
+  const num = (v) => Number.isFinite(Number(v)) ? Number(v) : 0;
+
+  const day = (v) => { const d = new Date(v); return isNaN(d) ? '' : d.toLocaleDateString('en-US', { month: 'short', day: 'numeric' }); };
+  const full = (v) => { const d = new Date(v); return isNaN(d) ? '' : d.toLocaleString('en-US', { month: 'short', day: 'numeric', year: 'numeric', hour: 'numeric', minute: '2-digit' }); };
+  const ago = (v) => {
+    const d = new Date(v);
+    if (isNaN(d)) return '';
+    const mins = Math.max(0, Math.round((Date.now() - d) / 60000));
+    if (mins < 1) return 'just now';
+    if (mins < 60) return mins + (mins === 1 ? ' minute ago' : ' minutes ago');
+    const hours = Math.round(mins / 60);
+    if (hours < 24) return hours + (hours === 1 ? ' hour ago' : ' hours ago');
+    const days = Math.round(hours / 24);
+    return days < 7 ? days + (days === 1 ? ' day ago' : ' days ago') : 'on ' + day(d);
+  };
+
+  // Flag kinds become plain labels. Unknown kinds are shown as written.
+  const label = (k) => {
+    const s = String(k || '').toLowerCase().replace(/[_-]+/g, ' ').trim();
+    if (/spam/.test(s)) return 'Possible spam';
+    if (/urgent|time|deadline/.test(s)) return 'Time-sensitive';
+    if (/dup/.test(s)) return 'Possible duplicate';
+    if (/missing|metric/.test(s)) return 'Missing details';
+    if (/attention|review|follow/.test(s) || !s) return 'Needs attention';
+    return s.charAt(0).toUpperCase() + s.slice(1);
+  };
+  const tone = (l) => l === 'Possible spam' ? 'spam' : l === 'Time-sensitive' ? 'urgent' : 'note';
+
+  let flags = [], total = 0, reviewed = 0, dupes = [], missing = [], aiRan = true, cats = [];
+  if (o) {
+    flags = list(o.flags);
+    total = num(o.total);
+    reviewed = num(o.reviewed);
+    dupes = list(o.duplicates).filter((g) => Array.isArray(g) && g.length > 1);
+    missing = list(o.missing);
+    aiRan = !/fail|error|unavailable|skip|off|disabled/i.test(String(o.aiState || ''));
+    const counts = new Map();
+    for (const f of flags) { const l = label(f && f.kind); counts.set(l, (counts.get(l) || 0) + 1); }
+    // Spam and time-sensitive first, then the rest by count.
+    const rank = (l) => l === 'Time-sensitive' ? 0 : l === 'Possible spam' ? 1 : 2;
+    cats = [...counts].sort((a, b) => rank(a[0]) - rank(b[0]) || b[1] - a[1]).slice(0, 4);
+  }
+%>
+<a class="ai-overview<%= o ? '' : ' is-preparing' %><%= o && o.stale ? ' is-stale' : '' %>" href="<%= href %>">
+  <span class="ai-overview-main">
+    <span class="ai-overview-head">
+      <span class="ai-overview-title">AI overview</span>
+      <% if (o && o.stale) { %><span class="ai-overview-tag">Showing last saved review</span><% } %>
+    </span>
+    <% if (!o) { %>
+      <span class="ai-overview-takeaway">Overview is being prepared.</span>
+      <span class="ai-overview-meta">Check back shortly, or open the details page.</span>
+    <% } else { %>
+      <span class="ai-overview-takeaway">
+        <% if (!aiRan) { %>
+          The AI review didn’t run this time. The counts below are still current.
+        <% } else if (flags.length) { %>
+          <%= flags.length %> <%= noun(flags.length) %> suggested for a closer look<%= reviewed ? ' out of the ' + reviewed + ' reviewed' : '' %>.
+        <% } else { %>
+          The AI review didn’t suggest any of the <%= reviewed %> it read. Staff still check each one.
+        <% } %>
+      </span>
+      <span class="ai-overview-meta">
+        <% const range = [day(o.from), day(o.to)].filter(Boolean).join(' – '); %>
+        <% if (range) { %><span><%= range %></span><% } %>
+        <% if (reviewed && total > reviewed) { %><span>Reviewed the latest <%= reviewed %> of <%= total %></span><% } %>
+        <% if (o.generatedAt) { %><span><time datetime="<%= isNaN(new Date(o.generatedAt)) ? '' : new Date(o.generatedAt).toISOString() %>" title="<%= full(o.generatedAt) %>">Refreshed <%= ago(o.generatedAt) %></time></span><% } %>
+      </span>
+    <% } %>
+  </span>
+
+  <% if (o) { %>
+  <span class="ai-overview-stats<%= isField ? ' is-field' : '' %>">
+    <span class="ai-stat"><strong><%= total %></strong><small><%= isField ? 'Reports' : 'Inquiries' %> in range</small></span>
+    <% if (isField) { %>
+      <span class="ai-stat<%= dupes.length ? ' has-some' : '' %>"><strong><%= dupes.length %></strong><small>Possible duplicate <%= dupes.length === 1 ? 'group' : 'groups' %></small></span>
+      <span class="ai-stat<%= missing.length ? ' has-some' : '' %>"><strong><%= missing.length %></strong><small>Missing metrics</small></span>
+    <% } %>
+    <% if (cats.length) { %>
+      <span class="ai-overview-flags">
+        <% cats.forEach(([name, count]) => { %><span class="ai-flag ai-flag-<%= tone(name) %>"><%= name %> <b><%= count %></b></span><% }) %>
+      </span>
+    <% } %>
+  </span>
+  <% } %>
+
+  <span class="ai-overview-cta">View details <span aria-hidden="true">→</span></span>
+</a>
