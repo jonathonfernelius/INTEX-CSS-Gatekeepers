@@ -1,0 +1,282 @@
+/* Impact map on Our work (views/partials/impact-map.ejs).
+   Blue paper islands drawn in ink on flat site cream (the water). Provinces are shaded
+   navy by approved reports (one hue, light to dark); pins are navy circles
+   for projects and orange diamonds for businesses, so type never relies on
+   colour alone. public/js/impact-map.js adds .is-ready and the zoom tour. */
+
+.imap-section {
+  --imap-paper: #f5f1ea; /* same cream as the field-impact section above */
+  --imap-ink: #14304f;
+  --imap-land: #ebe1cd;
+  --imap-step-0: #bccbd8;
+  --imap-step-1: #9fb4c9;
+  --imap-step-2: #7d98b5;
+  --imap-step-3: #57779a;
+  padding: clamp(56px, 8vw, 104px) 0;
+  /* Flat site cream, no texture: this is the water. Only the islands are paper. */
+  background: var(--imap-paper);
+  color: var(--navy);
+}
+
+.imap-head { max-width: 42rem; margin-bottom: clamp(22px, 3vw, 34px); }
+.imap-eyebrow {
+  margin: 0 0 0.6em;
+  color: var(--sun-text);
+  font-size: 0.8rem;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+.imap-head .section-title { margin: 0 0 0.35em; }
+.imap-deck { margin: 0; color: var(--text); max-width: 36rem; }
+
+/* ----- Map ----- */
+/* No sea: the paper islands sit straight on the page's paper. */
+.imap {
+  position: relative;
+  overflow: hidden;
+}
+.imap-stage { position: relative; }
+/* Soft edges, so zoomed islands fade into the page instead of being cut. */
+.imap-svg {
+  -webkit-mask-image: linear-gradient(to right, transparent, #000 5%, #000 95%, transparent), linear-gradient(transparent, #000 6%, #000 94%, transparent);
+  -webkit-mask-composite: source-in;
+  mask-image: linear-gradient(to right, transparent, #000 5%, #000 95%, transparent), linear-gradient(transparent, #000 6%, #000 94%, transparent);
+  mask-composite: intersect;
+}
+.imap-svg { display: block; width: 100%; height: auto; aspect-ratio: 1000 / 554; }
+
+.imap-grid line {
+  stroke: rgba(20, 48, 79, 0.1);
+  stroke-width: 1;
+  stroke-dasharray: 2 6;
+  vector-effect: non-scaling-stroke;
+}
+.imap-province-labels text {
+  transition: opacity 400ms ease;
+  font-family: var(--serif);
+  font-size: 13px;
+  font-style: italic;
+  fill: rgba(20, 48, 79, 0.72);
+  text-anchor: middle;
+  paint-order: stroke;
+  stroke: rgba(243, 236, 224, 0.85);
+  stroke-width: 3px;
+  stroke-linejoin: round;
+}
+.imap-section.is-zoomed .imap-province-labels text { opacity: 0; }
+
+/* Blue paper islands on see-through water: the page shows between them.
+   Provinces with more reports get a deeper blue. */
+.imap-province {
+  fill: url(#imap-paper-0);
+  stroke: var(--imap-ink);
+  stroke-width: 1;
+  stroke-linejoin: round;
+  vector-effect: non-scaling-stroke;
+}
+.imap-province.imap-step-1 { fill: url(#imap-paper-1); }
+.imap-province.imap-step-2 { fill: url(#imap-paper-2); }
+.imap-province.imap-step-3 { fill: url(#imap-paper-3); }
+.imap-swatch.imap-step-0 { background: var(--imap-step-0); }
+.imap-swatch.imap-step-1 { background: var(--imap-step-1); }
+.imap-swatch.imap-step-2 { background: var(--imap-step-2); }
+.imap-swatch.imap-step-3 { background: var(--imap-step-3); }
+
+/* Pins keep the same on-screen size at every zoom (the script scales them). */
+.imap-pin { cursor: pointer; }
+.imap-pin-mark {
+  stroke: #fbf7ef;
+  stroke-width: 2.5;
+  transition: transform 220ms var(--ease);
+}
+.imap-pin-project .imap-pin-mark { fill: var(--navy); }
+.imap-pin-business .imap-pin-mark { fill: var(--sun); }
+.imap-pin-label {
+  font-family: var(--sans);
+  font-size: 13px;
+  font-weight: 700;
+  fill: var(--navy);
+  paint-order: stroke;
+  stroke: #fbf7ef;
+  stroke-width: 4px;
+  stroke-linejoin: round;
+  opacity: 0;
+  transition: opacity 200ms ease;
+  pointer-events: none;
+}
+.imap-pin:hover .imap-pin-label,
+.imap-pin.is-active .imap-pin-label { opacity: 1; }
+.imap-pin:hover .imap-pin-mark,
+.imap-pin.is-active .imap-pin-mark { transform: scale(1.35); }
+.imap-pin.is-active .imap-pin-mark { stroke: #fff; stroke-width: 3; filter: drop-shadow(0 2px 3px rgba(14, 36, 64, 0.35)); }
+.imap-pin-halo {
+  fill: none;
+  stroke: var(--sun);
+  stroke-width: 2;
+  opacity: 0;
+  transform-box: fill-box;
+  transform-origin: center;
+}
+.imap-pin.is-active .imap-pin-halo { opacity: 0.8; }
+@media (prefers-reduced-motion: no-preference) {
+  .imap-pin.is-active .imap-pin-halo { animation: imap-halo 1.8s ease-out infinite; }
+}
+@keyframes imap-halo {
+  from { transform: scale(0.7); opacity: 0.9; }
+  to { transform: scale(2.2); opacity: 0; }
+}
+
+/* Legend */
+.imap-legend {
+  position: absolute;
+  right: 12px;
+  bottom: 12px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 6px 14px;
+  max-width: calc(100% - 24px);
+  padding: 7px 12px;
+  border-radius: 999px;
+  background: rgba(251, 247, 239, 0.92);
+  box-shadow: 0 2px 8px rgba(14, 36, 64, 0.12);
+  font-size: 0.75rem;
+  color: var(--text);
+}
+.imap-key { display: inline-flex; align-items: center; gap: 6px; }
+.imap-key-mark { width: 11px; height: 11px; border: 2px solid #fbf7ef; box-shadow: 0 0 0 1px rgba(20, 48, 79, 0.2); }
+.imap-key-project { border-radius: 50%; background: var(--navy); }
+.imap-key-business { border-radius: 2px; background: var(--sun); transform: rotate(45deg) scale(0.9); }
+.imap-key-scale { gap: 4px; }
+.imap-swatch { width: 14px; height: 10px; margin-left: 4px; border-radius: 2px; box-shadow: 0 0 0 1px rgba(20, 48, 79, 0.25) inset; }
+
+/* ----- Panel ----- */
+.imap-panel { padding: 18px; }
+.imap-empty,
+.imap-overview,
+.imap-card {
+  margin: 0;
+  padding: 20px 22px;
+  border-radius: 12px;
+  background: #fffdf8;
+  box-shadow: 0 14px 34px -18px rgba(14, 36, 64, 0.45), 0 0 0 1px rgba(20, 48, 79, 0.08);
+}
+.imap-empty { color: var(--text); }
+.imap-overview p { margin: 0 0 0.7em; color: var(--text); }
+.imap-overview .imap-overview-count { font-family: var(--serif); font-size: 1.5rem; line-height: 1.25; color: var(--navy); }
+.imap-overview-count strong { color: var(--sun-text); font-weight: 500; }
+.imap-start { margin-top: 0.4em; }
+.imap-start-arrow { margin-left: 0.45em; }
+
+.imap-places { display: grid; gap: 12px; margin: 14px 0 0; padding: 0; list-style: none; }
+.imap-card { outline-offset: 3px; }
+.imap-card h3 { margin: 0.35em 0 0.1em; font-family: var(--serif); font-size: 1.55rem; font-weight: 500; line-height: 1.15; color: var(--navy); }
+.imap-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  margin: 0;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: var(--mist);
+  font-size: 0.75rem;
+  font-weight: 700;
+  color: var(--navy);
+}
+.imap-chip-mark { width: 9px; height: 9px; border-radius: 50%; background: var(--navy); }
+.imap-card-business .imap-chip { background: #fbe9dc; }
+.imap-card-business .imap-chip-mark { border-radius: 1px; background: var(--sun); transform: rotate(45deg); }
+.imap-where { margin: 0; color: var(--text); font-size: 0.9rem; }
+.imap-approx { color: #6b7686; }
+
+.imap-metrics {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(84px, 1fr));
+  gap: 10px;
+  margin: 16px 0 14px;
+  padding: 14px 0 0;
+  border-top: 1px solid var(--line);
+}
+.imap-metrics div { display: flex; flex-direction: column-reverse; gap: 2px; }
+.imap-metrics dt { font-size: 0.72rem; line-height: 1.3; color: var(--text); }
+.imap-metrics dd { margin: 0; font-family: var(--serif); font-size: 1.6rem; line-height: 1; color: var(--navy); font-variant-numeric: tabular-nums; }
+.imap-meta { margin: 0; font-size: 0.8rem; color: #6b7686; }
+
+.imap-nav {
+  display: flex;
+  padding: 6px;
+  border-radius: 999px;
+  background: rgba(255, 253, 248, 0.94);
+  box-shadow: 0 6px 18px -10px rgba(14, 36, 64, 0.4);
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-top: 12px;
+}
+.imap-nav[hidden], .imap-tools[hidden], .imap-start[hidden] { display: none; }
+.imap-step { flex: 1; overflow: hidden; margin: 0; text-align: center; text-overflow: ellipsis; white-space: nowrap; font-size: 0.85rem; font-weight: 700; color: var(--navy); }
+.imap-arrow,
+.imap-tool {
+  border: 1px solid rgba(20, 48, 79, 0.22);
+  background: #fffdf8;
+  color: var(--navy);
+  font: inherit;
+  cursor: pointer;
+  transition: background var(--interaction-duration) ease, border-color var(--interaction-duration) ease;
+}
+.imap-arrow { flex: none; width: 44px; height: 44px; border-radius: 50%; font-size: 1.1rem; }
+.imap-tools { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+.imap-tool { min-height: 40px; box-shadow: 0 4px 12px -8px rgba(14, 36, 64, 0.4); padding: 0 14px; border-radius: 999px; font-size: 0.82rem; font-weight: 700; }
+.imap-arrow:hover, .imap-tool:hover { background: var(--mist); border-color: rgba(20, 48, 79, 0.4); }
+.imap-arrow:focus-visible, .imap-tool:focus-visible, .imap-card:focus-visible { outline: 3px solid var(--sun-soft); }
+.imap-tool[aria-pressed="true"] { background: var(--navy); border-color: var(--navy); color: #fff; }
+
+.imap-source { margin: 14px 0 0; font-size: 0.78rem; color: #6b7686; }
+
+/* With the script: one card at a time, sliding in. */
+.imap-section.is-ready .imap-places { display: block; margin: 0; }
+.imap-section.is-ready .imap-card { display: none; }
+.imap-section.is-ready .imap-card.is-active { display: block; }
+.imap-section.is-ready.has-active .imap-overview { display: none; }
+@media (prefers-reduced-motion: no-preference) {
+  .imap-section.is-ready .imap-card.is-active { animation: imap-card-in 420ms var(--ease) both; }
+}
+@keyframes imap-card-in {
+  from { opacity: 0; transform: translateY(10px); }
+  to { opacity: 1; transform: none; }
+}
+
+/* Wide screens: the card floats over the left of the map, like a field
+   notebook laid on the chart. The script keeps pins clear of it. */
+@media (min-width: 900px) {
+  .imap-section.is-ready .imap-panel {
+    position: absolute;
+    top: 22px;
+    left: 22px;
+    width: min(350px, 34%);
+    max-height: calc(100% - 44px);
+    padding: 0;
+    overflow: auto;
+  }
+  .imap-section.is-ready .imap-svg { aspect-ratio: auto; height: clamp(480px, 46vw, 580px); }
+}
+
+@media (forced-colors: active) {
+  .imap-province { fill: Canvas; stroke: CanvasText; }
+  .imap-step-1, .imap-step-2, .imap-step-3 { fill: GrayText; }
+  .imap-pin-mark { fill: Highlight; stroke: Canvas; }
+}
+
+/* Phones and tablets: a taller map, with the legend under it. */
+@media (max-width: 899px) {
+  .imap-section.is-ready .imap-svg { aspect-ratio: 5 / 4; }
+  .imap-legend {
+    position: static;
+    justify-content: flex-start;
+    max-width: none;
+    margin: 0 12px;
+    border-radius: 10px;
+  }
+}

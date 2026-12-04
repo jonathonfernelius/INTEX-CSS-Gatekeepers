@@ -1,0 +1,136 @@
+<%#
+  Impact map on Our work: the islands drawn on paper, each province shaded
+  by its approved field reports, with a pin for every project and business.
+  Places come from services/impactMap.js; outlines from data/province-map.js.
+
+  Without JavaScript this is the map plus a plain list of every place.
+  public/js/impact-map.js turns the list into a card that the map zooms to.
+%>
+<%
+  const places = impactPlaces?.places || [];
+  const byProvince = impactPlaces?.reportsByProvince || {};
+  const step = (n) => (!n ? 0 : n < 5 ? 1 : n < 20 ? 2 : 3);
+  const provinceCount = Object.keys(byProvince).length;
+  const businesses = places.filter((p) => p.kind === 'business').length;
+  const kindLabel = (p) => (p.kind === 'business' ? 'Business' : 'Project');
+%>
+<section class="imap-section" id="impact-map" aria-labelledby="imap-heading" data-impact-map>
+  <div class="wrap">
+    <header class="imap-head">
+      <p class="imap-eyebrow">Impact map</p>
+      <h2 class="section-title" id="imap-heading">Where the work happens</h2>
+      <p class="imap-deck">Every pin is a place our field officers have reported from. Darker provinces have more approved reports.</p>
+    </header>
+
+    <div class="imap">
+      <div class="imap-stage">
+        <svg class="imap-svg" viewBox="0 0 <%= provinceMap.width %> <%= provinceMap.height %>"
+             data-imap-svg role="img" aria-labelledby="imap-svg-title" focusable="false">
+          <title id="imap-svg-title">Map of the Solomon Islands showing <%= places.length %> places with approved field reports</title>
+          <g class="imap-grid" aria-hidden="true">
+            <% provinceMap.grid.lon.forEach(([lon, x]) => { %>
+              <line x1="<%= x %>" x2="<%= x %>" y1="0" y2="<%= provinceMap.height %>"/>
+            <% }) %>
+            <% provinceMap.grid.lat.forEach(([lat, y]) => { %>
+              <line x1="0" x2="<%= provinceMap.width %>" y1="<%= y %>" y2="<%= y %>"/>
+            <% }) %>
+          </g>
+          <defs>
+            <%# The islands are cut from the site's paper texture tinted blue;
+                provinces with more reports get a deeper blue. %>
+            <% [[0, 0.42, '#8fb0d0'], [1, 0.5, '#5f86ae'], [2, 0.58, '#3d6a95'], [3, 0.7, '#24486f']].forEach(([n, wash, ink]) => { %>
+              <pattern id="imap-paper-<%= n %>" patternUnits="userSpaceOnUse" width="180" height="180">
+                <image href="/img/paper-texture.jpg" width="180" height="180" preserveAspectRatio="xMidYMid slice"/>
+                <rect width="180" height="180" fill="<%= ink %>" fill-opacity="<%= wash %>"/>
+              </pattern>
+            <% }) %>
+            <filter id="imap-lift" x="-5%" y="-5%" width="110%" height="110%">
+              <feDropShadow dx="0" dy="1.5" stdDeviation="1.6" flood-color="#0e2440" flood-opacity="0.3"/>
+            </filter>
+          </defs>
+          <g class="imap-land" aria-hidden="true" filter="url(#imap-lift)">
+            <% provinceMap.provinces.forEach((p) => { %>
+              <path class="imap-province imap-step-<%= step(byProvince[p.name]) %>" data-province="<%= p.name %>" d="<%= p.d %>"/>
+            <% }) %>
+          </g>
+          <g class="imap-province-labels" aria-hidden="true">
+            <% provinceMap.provinces.filter((p) => p.name !== 'Honiara').forEach((p) => { %>
+              <g transform="translate(<%= p.x %> <%= p.y %>)"><text class="imap-fixed" y="<%= p.name === 'Central' ? -12 : 20 %>"><%= p.name %></text></g>
+            <% }) %>
+          </g>
+          <g class="imap-pins" aria-hidden="true">
+            <% places.forEach((p) => { %>
+              <g class="imap-pin imap-pin-<%= p.kind %>" data-pin="<%= p.id %>" transform="translate(<%= p.x %> <%= p.y %>)">
+                <g class="imap-pin-scale">
+                  <circle class="imap-pin-halo" r="11"/>
+                  <% if (p.kind === 'business') { %>
+                    <rect class="imap-pin-mark" x="-6" y="-6" width="12" height="12" rx="2" transform="rotate(45)"/>
+                  <% } else { %>
+                    <circle class="imap-pin-mark" r="7"/>
+                  <% } %>
+                  <text class="imap-pin-label" x="13" y="5" aria-hidden="true"><%= p.town %></text>
+                </g>
+              </g>
+            <% }) %>
+          </g>
+        </svg>
+
+        <div class="imap-legend" aria-hidden="true">
+          <span class="imap-key"><span class="imap-key-mark imap-key-project"></span>Project</span>
+          <span class="imap-key"><span class="imap-key-mark imap-key-business"></span>Business</span>
+          <span class="imap-key imap-key-scale">
+            Reports
+            <span class="imap-swatch imap-step-0"></span>None
+            <span class="imap-swatch imap-step-1"></span>1–4
+            <span class="imap-swatch imap-step-2"></span>5–19
+            <span class="imap-swatch imap-step-3"></span>20+
+          </span>
+        </div>
+      </div>
+
+      <div class="imap-panel">
+        <% if (!impactPlaces) { %>
+          <p class="imap-empty">Field results are currently unavailable. The map will show our places again soon.</p>
+        <% } else if (!places.length) { %>
+          <p class="imap-empty">Places will appear here as field reports are approved.</p>
+        <% } else { %>
+          <div class="imap-overview" data-imap-overview>
+            <p class="imap-overview-count"><strong><%= places.length %></strong> <%= places.length === 1 ? 'place' : 'places' %> across <strong><%= provinceCount %></strong> <%= provinceCount === 1 ? 'province' : 'provinces' %></p>
+            <p><%= places.length - businesses %> <%= places.length - businesses === 1 ? 'project' : 'projects' %> and <%= businesses %> local <%= businesses === 1 ? 'business' : 'businesses' %>, counted from approved field reports.</p>
+            <button class="btn btn-sun imap-start" type="button" data-imap-start hidden>Take the tour<span class="imap-start-arrow" aria-hidden="true">&rarr;</span></button>
+          </div>
+
+          <ol class="imap-places" data-imap-places>
+            <% places.forEach((p, i) => { %>
+              <li class="imap-card imap-card-<%= p.kind %>" id="place-<%= p.id %>" data-place="<%= p.id %>" tabindex="-1">
+                <p class="imap-chip"><span class="imap-chip-mark" aria-hidden="true"></span><%= kindLabel(p) %> &middot; <%= p.pillar %></p>
+                <h3><%= p.town %></h3>
+                <p class="imap-where"><%= p.province === 'Honiara' ? 'Honiara Capital Territory' : `${p.province} Province` %><% if (!p.placed) { %><span class="imap-approx"> &middot; marked at the province</span><% } %></p>
+                <% if (p.metrics.length) { %>
+                  <dl class="imap-metrics">
+                    <% p.metrics.forEach((m) => { %>
+                      <div><dt><%= m.label %></dt><dd><%= m.value %></dd></div>
+                    <% }) %>
+                  </dl>
+                <% } %>
+                <p class="imap-meta"><%= p.reports %> approved <%= p.reports === 1 ? 'report' : 'reports' %><% if (p.latest) { %> &middot; latest <time datetime="<%= p.latestIso %>"><%= p.latest %></time><% } %></p>
+              </li>
+            <% }) %>
+          </ol>
+
+          <div class="imap-nav" data-imap-nav hidden>
+            <button class="imap-arrow" type="button" data-imap-prev aria-label="Previous place">&larr;</button>
+            <p class="imap-step" aria-live="polite" data-imap-status></p>
+            <button class="imap-arrow" type="button" data-imap-next aria-label="Next place">&rarr;</button>
+          </div>
+          <div class="imap-tools" data-imap-tools hidden>
+            <button class="imap-tool" type="button" data-imap-reset>Show all islands</button>
+            <button class="imap-tool" type="button" data-imap-play aria-pressed="false">Play tour</button>
+          </div>
+        <% } %>
+      </div>
+    </div>
+
+    <p class="imap-source">Counted from approved field reports only. Province outlines: geoBoundaries / Natural Earth (public domain). Pins are approximate.</p>
+  </div>
+</section>
