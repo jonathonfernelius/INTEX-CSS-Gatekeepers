@@ -177,8 +177,7 @@ image before launch, as required by the project brief.
 ## Admin prototype
 
 The administrator area is isolated under /admin and does not change the
-field app under /field. It includes inquiry management, field-record review,
-and a frontend-only preview of the content editor.
+field app under /field. It includes inquiry management and field-record review.
 
 For a fresh database, schema.sql includes the inquiry workflow, privacy-policy
 version, support-type, and admin-audit structures. Existing databases should

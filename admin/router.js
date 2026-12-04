@@ -1550,9 +1550,6 @@ function createAdminRouter(db, staffMfa, passwordSetup, newsletters, draftNewsle
     }
   );
 
-
-  router.get('/content', requireRole('Admin', 'Editor'), (req, res) => res.render('admin/content', { title: 'Content publishing preview', active: 'content' }));
-
   router.use((err, req, res, next) => {
     console.error('Admin request failed:', err);
     if (res.headersSent) return next(err);
