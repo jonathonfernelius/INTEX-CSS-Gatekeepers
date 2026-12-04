@@ -51,6 +51,8 @@ const { createNewsletterSignup, normalizeEmail } = require('./services/newslette
 const universityProjects = require('./data/university-projects');
 const { getDocumentUrl, documentType } = require('./services/documentService');
 const { getFieldImpact } = require('./services/fieldImpact');
+const { getImpactPlaces, sampleImpactPlaces } = require('./services/impactMap');
+const provinceMap = require('./data/province-map');
 const { createNewsletterPdf } = require('./services/newsletterPdf');
 
 const app = express();
@@ -176,16 +178,19 @@ app.get('/solomon-islands', (req, res) => res.render('pages/solomon-islands', {
 app.get('/our-work', async (req, res) => {
   res.set('Cache-Control', 'no-store');
   let fieldImpact = null;
+  let impactPlaces = null;
   if (fieldDb) {
-    try {
-      fieldImpact = await getFieldImpact(fieldDb);
-    } catch (error) {
-      console.error('Public field results unavailable:', error.code || error.name);
-    }
+    const [totals, places] = await Promise.allSettled([getFieldImpact(fieldDb), getImpactPlaces(fieldDb)]);
+    if (totals.status === 'fulfilled') fieldImpact = totals.value;
+    else console.error('Public field results unavailable:', totals.reason.code || totals.reason.name);
+    if (places.status === 'fulfilled') impactPlaces = places.value;
+    else console.error('Impact map places unavailable:', places.reason.code || places.reason.name);
+  } else if (process.env.IMPACT_MAP_SAMPLE === '1' && process.env.NODE_ENV !== 'production') {
+    impactPlaces = sampleImpactPlaces();
   }
   return res.render('pages/work', {
     ...content, ...publicPages, title: 'Our work', isHome: false, currentPage: 'work',
-    fieldImpact,
+    fieldImpact, impactPlaces, provinceMap,
   });
 });
 
