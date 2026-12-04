@@ -13,9 +13,9 @@
   color: #f5f1ea;
 }
 
-/* The site's Solomon pattern as a white block in the top-left corner,
-   fading out toward the middle and downward, drifting slowly (same as the
-   About page FAQ and the home Get involved section). */
+/* The site's Solomon pattern as a horizontal white block in the top-right
+   corner, fading out toward the middle and downward, drifting slowly (same
+   as the footer and the Solomon Islands "barriers" section). */
 .field-impact::before {
   --h: clamp(240px, 30vw, 400px);
   content: "";
@@ -25,11 +25,11 @@
   left: 0;
   right: 0;
   height: var(--h);
-  background: url("/img/tribal-mid-white-v2.svg") left top / auto 100% repeat-x;
+  background: url("/img/tribal-mid-white-v2.svg") right top / auto 100% repeat-x;
   opacity: 0.06;
-  -webkit-mask-image: linear-gradient(to right, #000, transparent 55%), linear-gradient(to bottom, #000 30%, transparent);
+  -webkit-mask-image: linear-gradient(to left, #000, transparent 60%), linear-gradient(to bottom, #000 30%, transparent);
   -webkit-mask-composite: source-in;
-  mask-image: linear-gradient(to right, #000, transparent 55%), linear-gradient(to bottom, #000 30%, transparent);
+  mask-image: linear-gradient(to left, #000, transparent 60%), linear-gradient(to bottom, #000 30%, transparent);
   mask-composite: intersect;
   pointer-events: none;
 }
