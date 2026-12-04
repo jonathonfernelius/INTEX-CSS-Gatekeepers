@@ -7,7 +7,7 @@
   isolation: isolate;
   overflow: hidden;
   padding: clamp(56px, 8vw, 104px) 0;
-  background: #f5f1ea;
+  background: var(--mist); /* site blue-gray: apart from the white section above and the cream impact map below */
   color: var(--navy);
 }
 
