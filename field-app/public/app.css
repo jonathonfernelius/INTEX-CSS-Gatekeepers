@@ -538,3 +538,29 @@ body, .view { background: var(--mist); }
 .login-card input:focus { background: #fff; border-color: var(--navy); }
 .login-card .btn.huge { margin-top: 6px; border-radius: 999px; }
 .login-help { color: var(--muted); }
+
+
+/* Give the installation prompt room on phones */
+@media (max-width: 480px) {
+  .install-card {
+    display: grid;
+    grid-template-columns: 48px minmax(0, 1fr) 36px;
+    gap: 10px;
+  }
+
+  .install-card > div {
+    min-width: 0;
+  }
+
+  .install-card .btn {
+    grid-column: 2;
+    grid-row: 2;
+    justify-self: start;
+  }
+
+  .install-card .dismiss {
+    grid-column: 3;
+    grid-row: 1;
+    align-self: start;
+  }
+}

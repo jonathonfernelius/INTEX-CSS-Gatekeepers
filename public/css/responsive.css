@@ -496,3 +496,14 @@ fieldset {
   }
 
 }
+
+/* University project filters on tablets */
+@media (min-width: 700px) and (max-width: 999px) {
+  .board-filters {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .filter-row {
+    grid-column: 1;
+  }
+}
