@@ -193,13 +193,16 @@
 
 .imap-metrics {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(84px, 1fr));
-  gap: 10px;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  align-items: start;
+  gap: 10px 14px;
   margin: 16px 0 14px;
   padding: 14px 0 0;
   border-top: 1px solid var(--line);
 }
-.imap-metrics div { display: flex; flex-direction: column-reverse; gap: 2px; }
+/* Numbers on one line across the top; labels hang below and may wrap. */
+.imap-metrics div { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.imap-metrics dd { order: -1; }
 .imap-metrics dt { font-size: 0.72rem; line-height: 1.3; color: var(--text); }
 .imap-metrics dd { margin: 0; font-family: var(--serif); font-size: 1.6rem; line-height: 1; color: var(--navy); font-variant-numeric: tabular-nums; }
 .imap-meta { margin: 0; font-size: 0.8rem; color: #6b7686; }
