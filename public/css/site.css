@@ -25,6 +25,7 @@
   --paper: #ffffff;
   --text: #4a5565;
   --line: #d9dee5;
+  --control-border: #798597;
 
   --serif: 'Newsreader', Georgia, 'Times New Roman', serif;
   --sans: 'Montserrat', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
@@ -64,7 +65,11 @@ img { max-width: 100%; height: auto; display: block; }
 figure { margin: 0; }
 ul, ol { margin: 0; padding: 0; list-style: none; }
 
-:focus-visible { outline: 3px solid var(--sun); outline-offset: 3px; }
+:focus-visible {
+  outline: 3px solid var(--navy);
+  outline-offset: 3px;
+  box-shadow: 0 0 0 3px var(--paper);
+}
 
 .visually-hidden {
   position: absolute !important;
@@ -297,6 +302,11 @@ figcaption {
 .map .impact-map-image { position: absolute; inset: 0; height: 100%; object-fit: contain; transition: opacity 0.6s ease; }
 .map.is-live .impact-map-image { opacity: 0; pointer-events: none; }
 .map .maplibregl-canvas { outline: none; }
+.map:has(.maplibregl-canvas:focus-visible) {
+  outline: 3px solid var(--navy);
+  outline-offset: 3px;
+  box-shadow: 0 0 0 3px var(--paper);
+}
 .map .maplibregl-ctrl-attrib { font-size: 0.68rem; }
 
 /* The Honiara pin: a sun with rays that pulse out, like the logo. */
@@ -712,16 +722,16 @@ button.btn.btn-ghost, button.btn.btn-outline { border: 1.5px solid; }
 .donate-amount input { position: absolute; opacity: 0; }
 .donate-amount span {
   display: block; padding: 14px; text-align: center;
-  border: 1.5px solid var(--line); border-radius: 8px;
+  border: 1.5px solid var(--control-border); border-radius: 8px;
   font-family: var(--serif); font-size: 1.4rem; color: var(--navy);
   cursor: pointer; transition: background-color 0.25s, border-color 0.25s, color 0.25s;
 }
 .donate-amount input:checked + span { background: var(--navy); border-color: var(--navy); color: #fff; }
-.donate-amount input:focus-visible + span { outline: 3px solid var(--sun); outline-offset: 2px; }
+.donate-amount input:focus-visible + span { outline: 3px solid var(--navy); outline-offset: 2px; }
 .donate-custom-field { grid-column: 1 / -1; display: grid; gap: 8px; color: var(--text); font-size: 0.9rem; font-weight: 600; }
 .donate-custom-field[hidden] { display: none; }
-.donate-custom-control { display: flex; align-items: center; gap: 8px; min-height: 52px; padding: 8px 14px; border: 1.5px solid var(--line); border-radius: 8px; background: #fff; color: var(--navy); font-size: 1.1rem; }
-.donate-custom-control:focus-within { outline: 3px solid var(--sun); outline-offset: 2px; }
+.donate-custom-control { display: flex; align-items: center; gap: 8px; min-height: 52px; padding: 8px 14px; border: 1.5px solid var(--control-border); border-radius: 8px; background: #fff; color: var(--navy); font-size: 1.1rem; }
+.donate-custom-control:focus-within { outline: 3px solid var(--navy); outline-offset: 2px; }
 .donate-custom-control input { width: 100%; min-width: 0; border: 0; outline: 0; background: transparent; color: inherit; font: inherit; }
 .donate-custom-hint { margin: 0; color: #637083; font-size: 0.82rem; font-weight: 400; }
 .donate-go[aria-disabled="true"] { opacity: 0.55; cursor: not-allowed; pointer-events: none; }

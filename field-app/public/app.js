@@ -520,7 +520,7 @@
     return new Date(iso + 'T12:00:00').toLocaleDateString(undefined, { weekday: 'long' });
   }
 
-  // This week, Monday to Sunday. Days with reports get a dot; days still to
+  // This week, Monday to Sunday. Days with reports get a marker; days still to
   // come can't be picked.
   function renderWeek(entries, drafts) {
     var busy = {};
@@ -543,7 +543,7 @@
       }, [
         el('span', { text: d.toLocaleDateString(undefined, { weekday: 'narrow' }) }),
         el('b', { text: String(d.getDate()) }),
-        el('i', { class: busy[iso] ? 'has' : '' }),
+        el('i', { class: busy[iso] ? 'has' : '', 'aria-hidden': 'true' }),
       ]);
       btn.disabled = iso > today();
       btn.addEventListener('click', (function (day) {

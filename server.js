@@ -393,7 +393,7 @@ app.get('/documents/:id/view', async (req, res) => {
         (ref, variant) => publicPhotoPath(document.DocumentID, ref, variant));
       if (req.query.embed === '1') res.set('X-Frame-Options', 'SAMEORIGIN');
       return res.render(req.query.embed === '1' ? 'pages/newsletter-embed' : 'pages/newsletter-issue', {
-        ...content, ...publicPages, title: document.Title, isHome: false, currentPage: 'newsletters',
+        ...content, ...publicPages, title: document.Title, isHome: false, currentPage: 'newsletters', newsletterPage: true,
         documentId: document.DocumentID,
         sections: layout.sections,
         editorialHtml: layout.styled ? newsletterEditorialHtml(layout) : null,

@@ -216,7 +216,7 @@ function newsletterEditorialHtml(layout, origin = '') {
   const { ink, cream, navy, serif, display } = editorial;
   const intro = layout.introduction.map((text) => `<p style="margin:0 0 12px">${escapeHtml(text).replace(/\r?\n/g, '<br>')}</p>`).join('');
   const stats = layout.stats.map((stat, index) => renderImpactStat(stat, layout.stats.length, index, origin)).join('');
-  return `${intro ? `<div style="margin:0 auto 34px;max-width:475px;text-align:center;color:${ink};font:21px/1.5 ${serif}">${intro}</div>` : ''}
+  return `${intro ? `<div class="newsletter-intro" style="margin:0 auto 34px;max-width:475px;text-align:center;color:${ink};font:21px/1.5 ${serif}">${intro}</div>` : ''}
     ${stats ? `<table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="table-layout:fixed;margin:0 0 34px;background:${cream}">
       <tr><td colspan="${layout.stats.length}" align="center" style="padding:19px 12px 6px">
         <h2 style="margin:0;color:${navy};font:600 16px/1.4 ${display}">Impact in numbers</h2>

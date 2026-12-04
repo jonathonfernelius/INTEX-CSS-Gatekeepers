@@ -37,10 +37,19 @@
           <defs>
             <%# The islands are cut from the site's paper texture tinted blue;
                 provinces with more reports get a deeper blue. %>
-            <% [[0, 0.42, '#8fb0d0'], [1, 0.5, '#5f86ae'], [2, 0.58, '#3d6a95'], [3, 0.7, '#24486f']].forEach(([n, wash, ink]) => { %>
-              <pattern id="imap-paper-<%= n %>" patternUnits="userSpaceOnUse" width="180" height="180">
+            <pattern id="imap-hatch" patternUnits="userSpaceOnUse" width="6" height="6">
+              <path d="M-1 1L1 -1M0 6L6 0M5 7L7 5" stroke="#fff" stroke-opacity=".65" stroke-width="1"/>
+            </pattern>
+            <pattern id="imap-dots" patternUnits="userSpaceOnUse" width="6" height="6">
+              <circle cx="3" cy="3" r="1" fill="#fff" fill-opacity=".8"/>
+            </pattern>
+            <% [0, 1, 2, 3].forEach((n) => { %>
+              <pattern id="imap-paper-<%= n %>" class="imap-paper-<%= n %>" patternUnits="userSpaceOnUse" width="180" height="180">
                 <image href="/img/paper-texture.jpg" width="180" height="180" preserveAspectRatio="xMidYMid slice"/>
-                <rect width="180" height="180" fill="<%= ink %>" fill-opacity="<%= wash %>"/>
+                <rect width="180" height="180" class="imap-paper-wash"/>
+                <% if (n > 1) { %>
+                  <rect width="180" height="180" fill="url(#imap-<%= n === 2 ? 'hatch' : 'dots' %>)"/>
+                <% } %>
               </pattern>
             <% }) %>
             <filter id="imap-lift" x="-5%" y="-5%" width="110%" height="110%">
@@ -63,8 +72,10 @@
                 <g class="imap-pin-scale">
                   <circle class="imap-pin-halo" r="11"/>
                   <% if (p.kind === 'business') { %>
+                    <rect class="imap-pin-edge" x="-6" y="-6" width="12" height="12" rx="2" transform="rotate(45)"/>
                     <rect class="imap-pin-mark" x="-6" y="-6" width="12" height="12" rx="2" transform="rotate(45)"/>
                   <% } else { %>
+                    <circle class="imap-pin-edge" r="7"/>
                     <circle class="imap-pin-mark" r="7"/>
                   <% } %>
                   <text class="imap-pin-label" x="13" y="5" aria-hidden="true"><%= p.town %></text>
