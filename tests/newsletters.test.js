@@ -24,6 +24,78 @@ test('an HTTP loopback sender is available only outside production in test mode'
   assert.throws(() => createNewsletters(null, { ...settings, NEWSLETTER_MODE: 'live' }), /Invalid newsletter settings/);
 });
 
+test('the newsletter worker waits for a committed publication or a scheduled retry', async (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout', 'setInterval'] });
+  const settle = () => new Promise((resolve) => setImmediate(resolve));
+  let queueChecks = 0;
+  let nextDelay = null;
+  const query = (first) => ({
+    where() { return this; },
+    whereIn() { return this; },
+    orderBy() { return this; },
+    forUpdate() { return this; },
+    skipLocked() { return this; },
+    first,
+  });
+  const db = () => query(async () => {
+    if (nextDelay === null) return undefined;
+    const delayMs = nextDelay;
+    nextDelay = null;
+    return { delayMs };
+  });
+  db.raw = () => {};
+  db.transaction = (work) => work(Object.assign(() => query(async () => {
+    queueChecks++;
+    return undefined;
+  }), { fn: { now() {} } }));
+  const newsletters = createNewsletters(db, {
+    NEWSLETTER_MODE: 'test', NEWSLETTER_ORIGIN: 'https://newsletter.example.test',
+    NEWSLETTER_FROM: 'newsletter@example.test', NEWSLETTER_TEST_RECIPIENTS: 'first@example.test',
+  }, { sendEmail() { assert.fail('The simulated queue has no sendable job'); } });
+
+  function publication() {
+    const completion = Promise.withResolvers();
+    const issue = { insert: () => issue, onConflict: () => issue, ignore: () => issue, async returning() { return [1]; } };
+    const recipients = Object.assign(query(), { select: () => recipients });
+    const trx = (table) => table === 'NewsletterIssue' ? issue : recipients;
+    trx.raw = async () => ({ rowCount: 1 });
+    trx.executionPromise = completion.promise;
+    return { ...completion, enqueue: () => newsletters.queuePublication(trx, 1, 'newsletters', true) };
+  }
+
+  newsletters.start();
+  await settle();
+  assert.equal(queueChecks, 1);
+  t.mock.timers.tick(600_000);
+  await settle();
+  assert.equal(queueChecks, 1, 'An empty queue schedules no periodic check');
+
+  const rollback = publication();
+  await rollback.enqueue();
+  rollback.reject(new Error('publish rolled back'));
+  await settle();
+  assert.equal(queueChecks, 1);
+
+  const committed = publication();
+  await committed.enqueue();
+  await settle();
+  assert.equal(queueChecks, 1, 'The worker does not check before the commit');
+  nextDelay = 30_000;
+  committed.resolve();
+  await settle();
+  assert.equal(queueChecks, 2, 'A successful commit wakes the worker');
+
+  t.mock.timers.tick(29_999);
+  await settle();
+  assert.equal(queueChecks, 2);
+  t.mock.timers.tick(1);
+  await settle();
+  assert.equal(queueChecks, 3, 'The worker checks when the retry is due');
+  t.mock.timers.tick(600_000);
+  await settle();
+  assert.equal(queueChecks, 3);
+});
+
 test('publishing emails only opted-in test recipients and honors unsubscribe', { skip: !url }, async () => {
   assert.ok(['127.0.0.1', 'localhost', '[::1]'].includes(new URL(url).hostname));
   const schema = 'newsletter_test_' + randomBytes(6).toString('hex');

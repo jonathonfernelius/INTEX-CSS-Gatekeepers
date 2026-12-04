@@ -11,6 +11,9 @@ const { SESv2Client, SendEmailCommand } = require('@aws-sdk/client-sesv2');
 const tokenPattern = /^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i;
 const emailPattern = /^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+$/;
 const maxEmailBodyLength = 8000;
+const batchSize = 5;
+const batchDelayMs = 10_000;
+const queueErrorDelayMs = 60_000;
 const logo = readFileSync(join(__dirname, '../public/img/favicon-192.png'));
 const masthead = readFileSync(join(__dirname, '../public/img/newsletters/masthead.png'));
 const {
@@ -140,6 +143,7 @@ function createNewsletters(db, env = process.env, dependencies = {}) {
   const settings = loadSettings(env);
   const ses = settings && !dependencies.sendEmail && new SESv2Client({ region: env.NEWSLETTER_REGION || 'us-east-2', maxAttempts: 1 });
   const sendEmail = dependencies.sendEmail || ((message) => ses.send(new SendEmailCommand(message)));
+  let wakeDelivery;
 
   async function sendTest(document) {
     if (!settings?.allowed.length || !document.NewsletterEmailBody) return 0;
@@ -159,15 +163,23 @@ function createNewsletters(db, env = process.env, dependencies = {}) {
     if (!inserted.length) return;
     const recipients = trx('User').select(trx.raw('?::integer', [documentId]), 'UserEmail').where('Newsletter', true);
     if (settings.mode === 'test') recipients.whereIn('UserEmail', settings.allowed);
-    await trx.raw('INSERT INTO "NewsletterDelivery" ("DocumentID", "RecipientEmail") ?', [recipients]);
+    const { rowCount } = await trx.raw('INSERT INTO "NewsletterDelivery" ("DocumentID", "RecipientEmail") ?', [recipients]);
+    if (rowCount > 0 && wakeDelivery) {
+      // The worker must see the committed publication and its recipients.
+      trx.executionPromise.then(wakeDelivery, () => {});
+    }
+  }
+
+  function pendingDeliveries(connection) {
+    const pending = connection('NewsletterDelivery').where('Status', 'pending');
+    return settings.mode === 'test' ? pending.whereIn('RecipientEmail', settings.allowed) : pending;
   }
 
   async function runOnce() {
     if (!settings) return false;
     const job = await db.transaction(async (trx) => {
-      let pending = trx('NewsletterDelivery').where('Status', 'pending')
+      const pending = pendingDeliveries(trx)
         .where('NextAttemptAt', '<=', trx.fn.now());
-      if (settings.mode === 'test') pending = pending.whereIn('RecipientEmail', settings.allowed);
       const row = await pending.orderBy('NextAttemptAt').orderBy('DocumentID').forUpdate().skipLocked().first();
       if (!row) return null;
       await trx('NewsletterDelivery').where({ DocumentID: row.DocumentID, RecipientEmail: row.RecipientEmail })
@@ -206,20 +218,58 @@ function createNewsletters(db, env = process.env, dependencies = {}) {
   }
 
   function start() {
-    if (!settings) return;
+    if (!settings || wakeDelivery) return;
     let busy = false;
-    const timer = setInterval(async () => {
-      if (busy) return;
+    let requested = false;
+    let pacing = false;
+    let timer;
+
+    function schedule(delay, paceBatch = false) {
+      pacing = paceBatch;
+      timer = setTimeout(() => {
+        timer = undefined;
+        pacing = false;
+        void drain();
+      }, delay);
+      timer.unref();
+    }
+
+    async function drain() {
       busy = true;
+      requested = false;
+      let delay;
+      let processed = 0;
       try {
-        for (let count = 0; count < 5 && await runOnce(); count++) {}
+        while (processed < batchSize && await runOnce()) processed++;
+        if (processed === batchSize) {
+          delay = batchDelayMs;
+        } else {
+          // Look once for a future retry. With no pending jobs, leave the
+          // worker idle until the next committed publication.
+          const next = await pendingDeliveries(db).orderBy('NextAttemptAt').first(
+            db.raw('EXTRACT(EPOCH FROM ("NextAttemptAt" - now())) * 1000 AS "delayMs"'),
+          );
+          if (next) delay = Math.max(batchDelayMs, Math.min(2 ** 31 - 1, Math.ceil(Number(next.delayMs))));
+        }
       } catch (error) {
         console.error('Newsletter delivery queue failed:', error.code || error.name);
+        delay = queueErrorDelayMs;
       } finally {
         busy = false;
       }
-    }, 10000);
-    timer.unref();
+      if (requested && processed < batchSize) delay = 0;
+      if (delay !== undefined) schedule(delay, processed === batchSize);
+    }
+
+    wakeDelivery = () => {
+      if (busy) {
+        requested = true;
+      } else if (!pacing) {
+        clearTimeout(timer);
+        void drain();
+      }
+    };
+    wakeDelivery();
   }
 
   const unsubscribe = Router();
