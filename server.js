@@ -187,6 +187,8 @@ app.get('/our-work', async (req, res) => {
     else console.error('Impact map places unavailable:', places.reason.code || places.reason.name);
   } else if (process.env.IMPACT_MAP_SAMPLE === '1' && process.env.NODE_ENV !== 'production') {
     impactPlaces = sampleImpactPlaces();
+    const sample = (art, label, n) => ({ art, label, detail: label, value: String(n), count: n });
+    fieldImpact = { metrics: [sample('books', 'Books', 430), sample('uniforms', 'Uniforms', 127), sample('water', 'Water stations', 29)], staffHours: '64' };
   }
   return res.render('pages/work', {
     ...content, ...publicPages, title: 'Our work', isHome: false, currentPage: 'work',

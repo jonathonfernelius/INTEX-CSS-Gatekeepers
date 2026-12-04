@@ -5,7 +5,7 @@
    colour alone. public/js/impact-map.js adds .is-ready and the zoom tour. */
 
 .imap-section {
-  --imap-paper: #f5f1ea; /* site cream; the results section above is blue-gray */
+  --imap-paper: #f5f1ea; /* site cream; the results section above is deep navy */
   --imap-ink: #14304f;
   --imap-land: #ebe1cd;
   --imap-step-0: #bccbd8;
