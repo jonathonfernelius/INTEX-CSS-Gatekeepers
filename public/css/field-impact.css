@@ -7,13 +7,15 @@
   isolation: isolate;
   overflow: hidden;
   padding: clamp(56px, 8vw, 104px) 0;
-  background: #f5f1ea;
-  color: var(--navy);
+  /* Deep navy, like the footer: apart from the white section above and the
+     cream impact map below, and warm enough to sit beside the cream. */
+  background: var(--navy-deep);
+  color: #f5f1ea;
 }
 
 /* The site's Solomon pattern as a vertical band down the right side, in
    the space beside the sentence, fading in at top and bottom and drifting
-   slowly (same band as the donate panel and About quote). */
+   slowly (same band as the donate panel and About quote; white on navy). */
 .field-impact::before {
   --band: clamp(120px, 16vw, 230px);
   content: "";
@@ -23,8 +25,8 @@
   bottom: 0;
   right: clamp(16px, 6vw, 110px);
   width: var(--band);
-  background: url("/img/tribal-band-vertical-navy-v3.svg") 50% 0 / 100% auto repeat-y;
-  opacity: 0.045;
+  background: url("/img/tribal-band-vertical-v3.svg") 50% 0 / 100% auto repeat-y;
+  opacity: 0.06;
   -webkit-mask-image: linear-gradient(to bottom, transparent, #000 18%, #000 82%, transparent);
   mask-image: linear-gradient(to bottom, transparent, #000 18%, #000 82%, transparent);
   pointer-events: none;
@@ -39,7 +41,7 @@
 .field-impact-sentence {
   margin: 0;
   max-width: 26ch;
-  color: var(--navy);
+  color: #f5f1ea;
   font: 400 clamp(1.7rem, 3.3vw, 2.9rem) / 1.22 var(--serif);
   letter-spacing: -0.015em;
 }
@@ -52,6 +54,7 @@
   font-weight: 800;
   letter-spacing: -0.03em;
   white-space: nowrap;
+  color: var(--sun-soft);
 }
 
 /* Hold each number's final width while it counts, so the sentence
@@ -65,16 +68,16 @@
 
 .field-impact-source {
   margin: clamp(22px, 3vw, 32px) 0 0;
-  color: var(--text);
+  color: #b9c5d4;
   line-height: 1.55;
 }
 
 .field-impact-source strong {
-  color: var(--navy);
+  color: #fff;
   font-weight: 600;
 }
 
 .field-impact-empty {
   margin: 0;
-  color: var(--text);
+  color: #b9c5d4;
 }
