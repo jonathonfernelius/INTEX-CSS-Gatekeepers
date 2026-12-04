@@ -1095,7 +1095,16 @@
     var box = $('#step-error');
     box.textContent = message;
     box.hidden = !message;
-    if (message) box.scrollIntoView({ block: 'center', behavior: 'smooth' });
+    if (message) {
+      var reducedMotion = window.matchMedia(
+        '(prefers-reduced-motion: reduce)'
+      ).matches;
+
+      box.scrollIntoView({
+        block: 'center',
+        behavior: reducedMotion ? 'instant' : 'smooth'
+      });
+    }
   }
 
   function next() {

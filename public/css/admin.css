@@ -1463,3 +1463,14 @@ tbody tr:last-child td { border-bottom: 0; }
     display: none;
   }
 }
+
+/* Accessible keyboard focus for form controls */
+.filter-form :is(input, select, textarea):focus-visible,
+.stack-form :is(input, select, textarea):focus-visible {
+  outline: 3px solid var(--navy);
+  outline-offset: 2px;
+}
+
+html {
+  scroll-padding-top: 100px;
+}

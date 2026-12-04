@@ -507,3 +507,18 @@ fieldset {
     grid-column: 1;
   }
 }
+
+/* Accessibility improvements */
+.map .maplibregl-canvas:focus-visible {
+  outline: 3px solid var(--navy);
+  outline-offset: -4px;
+}
+
+.site-footer .footer-privacy-link:is(:hover, :focus-visible) {
+  color: var(--sun-soft);
+}
+
+.nl-sub input:focus-visible {
+  outline: 3px solid var(--navy);
+  outline-offset: 2px;
+}

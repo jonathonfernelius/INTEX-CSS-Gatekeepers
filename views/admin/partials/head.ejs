@@ -1,7 +1,6 @@
 <%# Application module for head; its exports are called by the server or related workflow. %>
 <!doctype html>
 <html lang="en">
-<script src="<%= asset('/js/admin-menu.js') %>" defer></script>
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -17,6 +16,7 @@
     @font-face { font-family: 'Montserrat'; src: url('<%= asset('/fonts/montserrat-latin.woff2') %>') format('woff2'); font-style: normal; font-weight: 400 700; font-display: swap; }
   </style>
   <link rel="stylesheet" href="<%= asset('/css/admin.css') %>">
+<script src="<%= asset('/js/admin-menu.js') %>" defer></script>
 </head>
 <body class="admin-body">
   <a class="skip-link" href="#main-content">Skip to main content</a>

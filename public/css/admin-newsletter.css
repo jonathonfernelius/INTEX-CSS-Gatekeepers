@@ -341,3 +341,16 @@ a.studio-source:hover { border-color: var(--navy); }
 .nl-form, .nl-form > *, .studio, .studio-editor, .studio-block, .studio-stories, .studio-story { min-width: 0; }
 .nl-form, .studio, .studio-editor, .studio-block, .studio-stories, .studio-story, .nl-field { grid-template-columns: minmax(0, 1fr); }
 .nl-field input, .studio-input { width: 100%; min-width: 0; box-sizing: border-box; }
+
+
+.nl-context textarea:focus-visible,
+.nl-field input:focus-visible,
+.studio-input:focus-visible {
+  outline: 3px solid var(--navy);
+  outline-offset: 2px;
+}
+
+.nl-search:focus-within {
+  outline: 3px solid var(--navy);
+  outline-offset: 2px;
+}
